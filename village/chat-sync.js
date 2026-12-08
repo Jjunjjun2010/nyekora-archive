@@ -278,7 +278,7 @@
   }
 
   function pushSnapshot(messages, memory) {
-    // 쓰기는 소유자(barami77j@gmail.com)만 가능하다. 방문자는 읽기 전용.
+    // 쓰기는 개발자만 가능하다. 방문자는 읽기 전용.
     if (!S.sb || !S.owner || !S.uid) {
       if (!S.owner) S.dirty = false;
       return Promise.resolve();

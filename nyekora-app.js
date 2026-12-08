@@ -82,7 +82,7 @@ function srow(s,i){const c=s[0].startsWith("custom:"),u=s[0]&&!c&&!SRC[s[0]];ret
 function fsync(){if(!FM)return;const d=FM.d,g=i=>{const x=document.getElementById(i);return x?x.value:""};d.t=g("f-t").trim();d.claim=g("f-claim");d.ex=g("f-ex");d.c=g("f-c");d.s=g("f-s");d.v=+g("f-v");d.tags=g("f-tags").split(/[,，]/).map(x=>x.trim()).filter(Boolean);FM.why=g("f-why");d.src=[...document.querySelectorAll(".srow")].map(r=>{let v=r.querySelector("select").value;if(v==="custom")v="custom:"+(r.querySelector(".cs")?r.querySelector(".cs").value.trim():"");return[v,r.querySelector(".sl").value]})}
 function addSrc(){fsync();FM.d.src.push(["",""]);route()}
 function rmSrc(i){fsync();FM.d.src.splice(i,1);route()}
-function formView(e){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 읽기 전용</div><h2>읽기 전용</h2><p class="note">공식 기록관은 소유자(barami77j@gmail.com)만 수정할 수 있습니다. 방문자는 열람만 가능합니다.</p></main>`;if(!FM){const d=e?clone(e):{id:"n-"+Date.now().toString(36),t:"",c:"language",s:"Proposal",v:2,lg:"ko",tags:[],claim:"",src:[],ex:""};FM={o:e?clone(e):null,d,why:"",err:""}}
+function formView(e){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 읽기 전용</div><h2>읽기 전용</h2><p class="note">공식 기록관은 개발자만 수정할 수 있습니다. 방문자는 열람만 가능합니다.</p></main>`;if(!FM){const d=e?clone(e):{id:"n-"+Date.now().toString(36),t:"",c:"language",s:"Proposal",v:2,lg:"ko",tags:[],claim:"",src:[],ex:""};FM={o:e?clone(e):null,d,why:"",err:""}}
 const d=FM.d,o=(x,v)=>`<option value="${x}"${v===x?" selected":""}>`;
 return `<main><div class="crumb"><a href="#">처음</a> / ${e?`<a href="#${e.id}">${esc(e.t)}</a> / 편집`:"새 설정"}</div><h2>${e?"설정 편집":"새 설정 추가"}</h2>${FM.err?`<p class="note err">${esc(FM.err)}</p>`:""}
 <form class="fm" onsubmit="return fsave(event)"><label>제목<input id="f-t" value="${esc(d.t)}"></label>
@@ -108,7 +108,7 @@ function parseDB(txt){try{const o=JSON.parse(txt),d=o.db||o;if(d&&d.v===1&&d.ent
 function stageImp(txt){const d=parseDB(txt);if(!d){MG.err="백업 형식이 올바르지 않습니다. 복구 파일을 그대로 붙여 넣어 주세요.";MG.imp=null}else{MG.err="";MG.imp=d}route()}
 function doImp(){if(isRO()){FL="읽기 전용입니다.";route();return}if(!MG.imp)return;abk("복구 전");DB=MG.imp;save();rebuild();MG={};FL="복구했습니다. 이전 상태는 자동 백업에 남았습니다.";route()}
 function doReset(){if(isRO()){FL="읽기 전용입니다.";route();return}abk("초기화 전");DB={v:1,ent:{},del:{},log:[]};save();rebuild();MG={};FL="HTML 원본 데이터로 되돌렸습니다. 이전 상태는 자동 백업에 남았습니다.";route()}
-function manage(){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 관리</div><h2>관리</h2><p class="note">읽기 전용 모드입니다. 공식 기록관의 백업·복구·이력 관리는 소유자(barami77j@gmail.com)만 할 수 있습니다.</p><p class="note">방문자는 공식 기록관을 실시간으로 열람합니다. <a href="#">처음으로</a></p></main>`;let sz=0;try{sz=(localStorage.getItem(KEY)||"").length}catch(x){}const ab=abl(),L=DB.log.slice(-30).reverse(),T=Object.keys(DB.del),er=MG.err?`<p class="note err">${esc(MG.err)}</p>`:"";
+function manage(){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 관리</div><h2>관리</h2><p class="note">읽기 전용 모드입니다. 공식 기록관의 백업·복구·이력 관리는 개발자만 할 수 있습니다.</p><p class="note">방문자는 공식 기록관을 실시간으로 열람합니다. <a href="#">처음으로</a></p></main>`;let sz=0;try{sz=(localStorage.getItem(KEY)||"").length}catch(x){}const ab=abl(),L=DB.log.slice(-30).reverse(),T=Object.keys(DB.del),er=MG.err?`<p class="note err">${esc(MG.err)}</p>`:"";
 const ttl=id=>{const x=cur(id)||((DB.log.find(l=>l.id===id&&l.b)||{}).b)||{};return x.t||id};
 return `<main><div class="crumb"><a href="#">처음</a> / 관리</div><h2>관리: 백업·복구·이력</h2>
 <p class="note">저장 상태: ${storeOk?"이 브라우저에 자동 저장 중":"저장할 수 없음(새로고침하면 사라집니다)"} · 수정·추가 ${Object.keys(DB.ent).length}개 · 삭제 ${T.length}개 · 이력 ${DB.log.length}건 · 저장 용량 약 ${Math.round(sz/1024)}KB<br>편집 내용은 이 브라우저에 저장되고, ☁ 클라우드에 로그인하면 내 계정에도 저장됩니다. 사이트 파일 속 원본 데이터는 바뀌지 않습니다. 백업을 복사해 보관해 두면 더 안전합니다.</p>
@@ -137,7 +137,7 @@ else if(h==="all")html=list("전체 기록",E);
 else if(CATS[h]){const a=E.filter(x=>x.c===h);html=list(CATS[h],a,`<p class="note">${CATNOTE[h]}</p>`)}
 else html=home();
 const w=storeOk?"":'<div class="flash warn" role="alert">이 환경에서는 브라우저 저장이 되지 않습니다. 수정 내용은 새로고침하면 사라지니 관리 화면에서 백업을 복사해 두세요.</div>';
-const ro=isRO()?'<div class="flash warn" role="status">🔒 읽기 전용 — 공식 기록관은 소유자(barami77j@gmail.com)만 수정할 수 있습니다. 방문자는 실시간 열람만 가능합니다.</div>':'';
+const ro=isRO()?'<div class="flash warn" role="status">🔒 읽기 전용 — 공식 기록관은 개발자만 수정할 수 있습니다. 방문자는 실시간 열람만 가능합니다.</div>':'';
 $("#app").innerHTML=ro+w+(FL?`<div class="flash" role="status">${esc(FL)}</div>`:"")+html;FL="";
 if(!known)location.hash="";
 document.title=(h==="priority"?"검토 우선순위 추천 · ":"")+(e?e.t+" · ":"")+"니에코라 기록관 · Nyekora Archive";

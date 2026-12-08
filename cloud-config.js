@@ -5,7 +5,6 @@
 //       "service_role" 키(또는 secret 키)는 절대 넣지 마세요. 인터넷에 공개되는 파일입니다.
 window.NYEKORA_CLOUD = {
   url: "https://yzytuvsjsbmyxsybixru.supabase.co",      // 예: "https://abcdefghijklmn.supabase.co"
-  anonKey: "sb_publishable_WO2hIwK5QIkW7ALtsBfA_g_7bkTicGF",   // Project Settings → API 의 anon public 키 (또는 publishable 키)
-  // 공식 기록관/마을을 수정할 수 있는 소유자 계정 (공개 값입니다. 비밀번호가 아닙니다.)
-  ownerEmail: "barami77j@gmail.com"
+  anonKey: "sb_publishable_WO2hIwK5QIkW7ALtsBfA_g_7bkTicGF"   // Project Settings → API 의 anon public 키 (또는 publishable 키)
+  // ownerEmail: "barami77j@gmail.com"  // 개발자 계정 이메일 (소유자 전용 수정 판별용). 필요 시 주석 해제.
 };
