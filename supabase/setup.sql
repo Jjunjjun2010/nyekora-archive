@@ -77,3 +77,7 @@ grant select, insert, update on public.village_chats to authenticated;
 
 -- 참고: 두 표 모두 로그인하지 않은 방문자(anon)는 접근할 수 없습니다.
 --       실제 데이터 접근 권한은 위 Row Level Security 규칙이 담당합니다.
+
+-- 참고: 방문자 공개 읽기·실시간 동기화·소유자 전용 수정을 쓰려면
+--       이 파일 실행 후 supabase/setup_public_read.sql 도 한 번 실행하세요.
+

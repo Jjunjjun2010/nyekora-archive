@@ -601,6 +601,7 @@ var npcSchedules = {
     var base;
 
     if (status === "synced") base = "대화가 내 계정에 클라우드로 동기화됩니다.";
+    else if (status === "readonly") base = "공식 대화를 실시간으로 불러옵니다. 방문자의 대화는 이 브라우저에만 저장됩니다.";
     else if (status === "syncing") base = "클라우드와 대화를 맞추는 중입니다.";
     else if (status === "dirty") base = "변경된 대화를 클라우드에 저장할 예정입니다.";
     else if (status === "error") base = "대화는 이 브라우저에 저장됩니다. 클라우드 동기화는 잠시 후 다시 시도합니다.";

@@ -15,7 +15,8 @@
 | `nyekora-data.js` | 설정 데이터 (자동 생성 파일, 직접 고치지 마세요) |
 | `cloud-config.js` | **내가 채워야 하는 파일**: Supabase 주소와 공개 키 |
 | `data/entries.json` 외 2개 | 설정 데이터의 **기준 파일** (항목, 출처, 분야) |
-| `supabase/setup.sql` | Supabase에 한 번 실행할 설정 |
+| `supabase/setup.sql` | Supabase에 한 번 실행할 설정 (본인 전용 기본 규칙) |
+| `supabase/setup_public_read.sql` | 방문자 공개 읽기 + 소유자 전용 수정 + 실시간 동기화 설정 |
 | `village/` | 니에코라 마을 시제품 (Ruwata 대화, 대화/기억 동기화 포함) |
 | `vendor/supabase.js` | Supabase 공식 라이브러리 (v2.117.3, MIT 라이선스) |
 | `tools/build_data.py` | `data/*.json`을 고친 뒤 `nyekora-data.js`를 다시 만드는 도구 |
@@ -24,7 +25,7 @@
 
 - **클라우드 없이도 작동합니다.** `cloud-config.js`를 비워 두면 지금처럼 이 브라우저에만 저장됩니다.
 - 클라우드를 켜면 **내가 편집한 내용**(승인·거부·수정·삭제·이력)이 내 계정에 저장됩니다. 기본 설정 데이터(`data/*.json`)는 사이트 파일 안에 있습니다.
-- 이 사이트는 **GitHub 저장소가 공개(Public)** 여야 무료로 쓸 수 있고, 공개 저장소의 설정 데이터는 누구나 볼 수 있습니다. 내가 편집한 내용(클라우드)만 로그인한 나에게만 보입니다.
+- 이 사이트는 **GitHub 저장소가 공개(Public)** 여야 무료로 쓸 수 있고, 공개 저장소의 설정 데이터는 누구나 볼 수 있습니다. 클라우드에 저장된 설정·마을 대화는 **누구나 읽을 수 있고**, 수정은 소유자 계정(`barami77j@gmail.com`)만 할 수 있습니다.
 - 이 폴더는 진짜 Supabase 라이브러리와 가짜 서버로 시험했습니다. 진짜 Supabase 서버와의 연결은 아래 **5. 처음 확인하기**로 직접 확인해 주세요.
 
 ---
@@ -44,6 +45,7 @@
 1. <https://supabase.com> 에서 **Start your project**로 가입(GitHub 계정으로 로그인 가능)합니다.
 2. **New project**: 이름 `nyekora`, Database Password는 **새로 만들어 메모해 두세요**(이 사이트 로그인 비밀번호와 별개), Region은 가까운 곳(예: Northeast Asia / Seoul) → **Create new project**. 준비에 1~2분 걸립니다.
 3. 왼쪽 메뉴 **SQL Editor → New query** 에 `supabase/setup.sql` 파일의 내용을 **전부 붙여 넣고 Run**. `Success`가 나오면 됩니다. (여러 번 실행해도 안전합니다.)
+3-1. 같은 방법으로 `supabase/setup_public_read.sql`도 **한 번 실행**합니다. 방문자는 로그인 없이 읽기·실시간 갱신이 되고, 수정은 소유자 계정만 가능해집니다. (여러 번 실행해도 안전합니다.)
 4. 왼쪽 **Authentication**에서 이메일 로그인 설정(Providers/Sign In 항목의 **Email**)을 열고 **Confirm email을 끕니다.** (켜 두면 가입할 때마다 메일 확인이 필요합니다.)
 5. 왼쪽 아래 **Project Settings → API**(또는 API Keys)에서 두 가지를 복사합니다.
    - **Project URL** (예: `https://abcdefg.supabase.co`)
@@ -66,7 +68,7 @@
    ```
 3. **Commit changes**. 1~2분 뒤 사이트가 갱신됩니다.
 
-anon(공개) 키가 공개 저장소에 보이는 것은 정상입니다. 보안은 `setup.sql`의 규칙(**본인 행만 읽기·쓰기**)이 지켜 줍니다.
+anon(공개) 키가 공개 저장소에 보이는 것은 정상입니다. 보안은 `setup.sql` + `setup_public_read.sql`의 규칙(**공개 읽기, 소유자만 쓰기**)이 지켜 줍니다.
 
 ## 4. 처음 로그인
 

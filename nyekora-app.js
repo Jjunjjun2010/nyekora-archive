@@ -7,6 +7,7 @@ const SD={Canon:"",Proposal:"아직 확정되지 않은 제안입니다.",Unknow
 let Q="",F="";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const isRO=()=>!!(window.CL&&CL.readOnly&&!CL.owner);
 const badge=s=>`<span class="badge ${s}">${s} · ${SL[s]}</span>`;
 const cnt=s=>E.filter(e=>e.s===s).length;
 const nres=()=>E.filter(e=>e.conf&&e.res).length;
@@ -48,7 +49,7 @@ function abk(why){try{let a=JSON.parse(localStorage.getItem(KB)||"[]");a.unshift
 function abl(){try{return JSON.parse(localStorage.getItem(KB)||"[]")}catch(x){return[]}}
 function rebuild(){const ids=new Set(),o=[];SEED.forEach(s=>{ids.add(s.id);if(!DB.del[s.id])o.push(DB.ent[s.id]||s)});Object.keys(DB.ent).forEach(i=>{if(!ids.has(i)&&!DB.del[i])o.push(DB.ent[i])});E=o}
 const cur=id=>DB.ent[id]||SEED.find(s=>s.id===id);
-function commit(type,id,b,a,why,fl){if(!abDone){abk("편집 시작 전");abDone=true}if(a)DB.ent[id]=clone(a);DB.log.push({n:DB.log.length+1,t:now(),type,id,b:b?clone(b):null,a:a?clone(a):null,why:why||""});save();rebuild();FL=fl||""}
+function commit(type,id,b,a,why,fl){if(isRO()){FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return}if(!abDone){abk("편집 시작 전");abDone=true}if(a)DB.ent[id]=clone(a);DB.log.push({n:DB.log.length+1,t:now(),type,id,b:b?clone(b):null,a:a?clone(a):null,why:why||""});save();rebuild();FL=fl||""}
 function decide(n,to,lab,why){const f=n.s,m=ymd()+" "+lab+(f!==to?" ("+f+" → "+to+")":"")+": "+why;n.s=to;n.src=(n.src||[]).concat([["creator-decision-app",m]]);if(to==="Canon")n.v=1;n.dec=m}
 const ACT={approve:{to:"Canon",lab:"승인"},reject:{to:"Rejected",lab:"거부"},revise:{to:"Proposal",lab:"수정 요청"},promote:{to:"Proposal",lab:"제안으로 전환"},resolve:{to:"",lab:"충돌 해소"},demote:{to:"Proposal",lab:"Canon 철회(제안으로)"},reopen:{to:"Proposal",lab:"다시 검토(제안으로)"},del:{lab:"삭제"}};
 const TL={create:"새로 추가",edit:"편집",status:"상태 변경",approve:"승인",reject:"거부",revise:"수정 요청",promote:"제안으로 전환",resolve:"충돌 해소",demote:"Canon 철회",reopen:"다시 검토",delete:"삭제",restore:"복구",revert:"되돌림"};
@@ -57,21 +58,21 @@ const fv=(k,v)=>v==null||v===""?"(없음)":k==="c"?CATS[v]||v:k==="tags"?v.join(
 const diff=l=>{const b=l.b||{},a=l.a||{};return Object.keys(FLD).filter(k=>JSON.stringify(b[k])!==JSON.stringify(a[k])).map(k=>`<div class="df"><b>${FLD[k]}</b><div class="bf">${esc(fv(k,b[k]))}</div><div class="af">${esc(fv(k,a[k]))}</div></div>`).join("")};
 function hist(id){const L=DB.log.filter(l=>l.id===id).reverse();return `<details class="box"><summary><b>변경 이력 (${L.length}건)</b></summary>${L.length?L.map(l=>`<div class="lg"><b>${TL[l.type]||l.type}</b> · ${fmt(l.t)}${l.why?`<br>사유: ${esc(l.why)}`:""}${diff(l)}${l.b&&l.a?`<button class="btn2" onclick="revert(${l.n})">이 수정 전 상태로 되돌리기</button>`:""}</div>`).join(""):'<p class="lc">수정 이력이 없습니다. HTML에 내장된 원본과 같은 상태입니다.</p>'}</details>`}
 function revert(n){const l=DB.log.find(x=>x.n===n);if(!l||!l.b)return;const b=cur(l.id);commit("revert",l.id,b,l.b,"이력 #"+n+" 수정 전 상태로 되돌림","되돌렸습니다.");route()}
-function openAct(a,id){MODE={a,id};route()}
+function openAct(a,id){if(isRO())return;MODE={a,id};route()}
 function panel(e){const A=ACT[MODE.a],er=MODE.err?`<p class="note err">${esc(MODE.err)}</p>`:"";
 if(MODE.a==="del")return `<form class="box" onsubmit="return doDel(event,'${e.id}')"><h3>삭제 확인</h3>${er}<p>‘${esc(e.t)}’를 삭제하시겠습니까? 삭제해도 기록은 지워지지 않고 관리 화면의 ‘삭제된 항목’에서 복구할 수 있습니다.</p><label>삭제 사유 (선택)<textarea id="r-why" rows="2" class="big" style="min-height:50px"></textarea></label><div class="bar"><button class="btn2 dg" type="submit">삭제 확인</button><button class="btn2" type="button" onclick="MODE=null;route()">취소</button></div></form>`;
 return `<form class="box" onsubmit="return doAct(event,'${e.id}')"><h3>${A.lab}</h3>${er}${MODE.a==="resolve"?'<label>해소 후 상태 <select id="r-to"><option value="Canon">Canon (확정)</option><option value="Proposal">Proposal (제안으로 정리)</option></select></label>':""}<label>${MODE.a==="resolve"?"해소 결과와 사유":"결정 사유 (선택)"}<textarea id="r-why" rows="3" class="big" style="min-height:70px"></textarea></label><div class="bar"><button class="btn" type="submit">${A.lab} 기록</button><button class="btn2" type="button" onclick="MODE=null;route()">취소</button></div></form>`}
-function doAct(ev,id){ev.preventDefault();const why=$("#r-why").value.trim()||"사용자가 검토 후 공식 설정으로 승인함.";const e=cur(id),b=clone(e),n=clone(e),a=MODE.a;
+function doAct(ev,id){ev.preventDefault();if(isRO()){FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return false}const why=$("#r-why").value.trim()||"사용자가 검토 후 공식 설정으로 승인함.";const e=cur(id),b=clone(e),n=clone(e),a=MODE.a;
 if(a==="revise"){n.rq=why;n.dec=ymd()+" 수정 요청: "+why}else{const to=a==="resolve"?$("#r-to").value:ACT[a].to;if(a==="resolve"&&n.conf)n.res=why;decide(n,to,ACT[a].lab,why);delete n.rq}
 commit(a,id,b,n,why,ACT[a].lab+"을(를) 기록했습니다.");MODE=null;route();return false}
-function doDel(ev,id){ev.preventDefault();const e=cur(id),why=$("#r-why").value.trim();DB.del[id]={t:now()};if(!abDone){abk("편집 시작 전");abDone=true}DB.log.push({n:DB.log.length+1,t:now(),type:"delete",id,b:clone(e),a:null,why});save();rebuild();FL="삭제했습니다. 관리 화면의 ‘삭제된 항목’에서 복구할 수 있습니다.";MODE=null;go(e.c);return false}
-function restore(id){const e=cur(id);delete DB.del[id];DB.log.push({n:DB.log.length+1,t:now(),type:"restore",id,b:null,a:clone(e),why:""});save();rebuild();FL="복구했습니다.";route()}
+function doDel(ev,id){ev.preventDefault();if(isRO()){FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return false}const e=cur(id),why=$("#r-why").value.trim();DB.del[id]={t:now()};if(!abDone){abk("편집 시작 전");abDone=true}DB.log.push({n:DB.log.length+1,t:now(),type:"delete",id,b:clone(e),a:null,why});save();rebuild();FL="삭제했습니다. 관리 화면의 ‘삭제된 항목’에서 복구할 수 있습니다.";MODE=null;go(e.c);return false}
+function restore(id){if(isRO()){FL="읽기 전용입니다.";route();return}const e=cur(id);delete DB.del[id];DB.log.push({n:DB.log.length+1,t:now(),type:"restore",id,b:null,a:clone(e),why:""});save();rebuild();FL="복구했습니다.";route()}
 function detail(e){const sd=SEED.some(s=>s.id===e.id),mod=!!DB.ent[e.id];
 const A=e.s==="Proposal"?["approve","reject","revise"]:e.s==="Unknown"?["promote"]:e.s==="Conflict"?["resolve"]:e.s==="Canon"?["demote"]:["reopen"];
 return `<main><div class="crumb"><a href="#">처음</a> / <a href="#${e.c}">${CATS[e.c]}</a></div>
 <h2>${esc(e.t)}</h2><p>${badge(e.s)} ${e.rq?'<span class="badge Proposal">수정 요청됨</span> ':""}<span class="badge Unknown">${e.v===1?"1차 자료":"2차 자료"}</span>${!sd?' <span class="badge Unknown">새로 추가</span>':mod?' <span class="badge Unknown">수정됨</span>':""}</p>
 ${SD[e.s]?`<p class="note">${SD[e.s]}</p>`:""}${e.rq?`<p class="note">수정 요청: ${esc(e.rq)}</p>`:""}
-<div class="bar"><a class="btn" href="#edit-${e.id}">편집</a>${A.map(a=>`<button class="btn2" onclick="openAct('${a}','${e.id}')">${ACT[a].lab}</button>`).join("")}<button class="btn2 dg" onclick="openAct('del','${e.id}')">삭제</button></div>${MODE&&MODE.id===e.id?panel(e):""}
+<div class="bar">${isRO()?'':'<a class="btn" href="#edit-'+e.id+'">편집</a>'+A.map(a=>`<button class="btn2" onclick="openAct('${a}','${e.id}')">${ACT[a].lab}</button>`).join("")+'<button class="btn2 dg" onclick="openAct(\'del\',\''+e.id+'\')">삭제</button>'}</div>${MODE&&MODE.id===e.id?panel(e):""}
 <h3>기록 원문</h3><div class="claim" lang="${e.lg||"en"}">${esc(e.claim)}</div>${e.ex?`<div class="box"><h3>자료에 나온 예시</h3>${esc(e.ex)}</div>`:""}
 ${e.dec?`<div class="box"><h3>결정 기록</h3>${esc(e.dec)}</div>`:""}
 ${e.conf?`<div class="box"><h3>${e.res?"해소된 충돌 이력":"충돌 내용 (아직 해소되지 않음)"}</h3><p>서술이 달랐던 내용을 합치지 않고 그대로 보존합니다.</p><ul>${e.conf.map(p=>`<li>${esc(p[0])} — <span class="lc">${esc(SRC[p[1]]||p[1])}</span></li>`).join("")}</ul>${e.res?`<p><b>결과:</b> ${esc(e.res)}</p>`:""}</div>`:""}
@@ -81,7 +82,7 @@ function srow(s,i){const c=s[0].startsWith("custom:"),u=s[0]&&!c&&!SRC[s[0]];ret
 function fsync(){if(!FM)return;const d=FM.d,g=i=>{const x=document.getElementById(i);return x?x.value:""};d.t=g("f-t").trim();d.claim=g("f-claim");d.ex=g("f-ex");d.c=g("f-c");d.s=g("f-s");d.v=+g("f-v");d.tags=g("f-tags").split(/[,，]/).map(x=>x.trim()).filter(Boolean);FM.why=g("f-why");d.src=[...document.querySelectorAll(".srow")].map(r=>{let v=r.querySelector("select").value;if(v==="custom")v="custom:"+(r.querySelector(".cs")?r.querySelector(".cs").value.trim():"");return[v,r.querySelector(".sl").value]})}
 function addSrc(){fsync();FM.d.src.push(["",""]);route()}
 function rmSrc(i){fsync();FM.d.src.splice(i,1);route()}
-function formView(e){if(!FM){const d=e?clone(e):{id:"n-"+Date.now().toString(36),t:"",c:"language",s:"Proposal",v:2,lg:"ko",tags:[],claim:"",src:[],ex:""};FM={o:e?clone(e):null,d,why:"",err:""}}
+function formView(e){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 읽기 전용</div><h2>읽기 전용</h2><p class="note">공식 기록관은 소유자(barami77j@gmail.com)만 수정할 수 있습니다. 방문자는 열람만 가능합니다.</p></main>`;if(!FM){const d=e?clone(e):{id:"n-"+Date.now().toString(36),t:"",c:"language",s:"Proposal",v:2,lg:"ko",tags:[],claim:"",src:[],ex:""};FM={o:e?clone(e):null,d,why:"",err:""}}
 const d=FM.d,o=(x,v)=>`<option value="${x}"${v===x?" selected":""}>`;
 return `<main><div class="crumb"><a href="#">처음</a> / ${e?`<a href="#${e.id}">${esc(e.t)}</a> / 편집`:"새 설정"}</div><h2>${e?"설정 편집":"새 설정 추가"}</h2>${FM.err?`<p class="note err">${esc(FM.err)}</p>`:""}
 <form class="fm" onsubmit="return fsave(event)"><label>제목<input id="f-t" value="${esc(d.t)}"></label>
@@ -93,7 +94,7 @@ return `<main><div class="crumb"><a href="#">처음</a> / ${e?`<a href="#${e.id}
 <fieldset><legend>출처와 근거</legend>${d.src.map(srow).join("")}<button type="button" class="btn2" onclick="addSrc()">＋ 출처 추가</button></fieldset>
 <label>변경 사유 (상태를 바꾸거나 Canon으로 새로 추가할 때 필수)<textarea id="f-why" rows="2">${esc(FM.why)}</textarea></label>
 <div class="bar"><button class="btn" type="submit">저장</button><a class="btn2" href="#${e?e.id:""}">취소</a></div></form></main>`}
-function fsave(ev){ev.preventDefault();fsync();const d=FM.d,o=FM.o,why=FM.why.trim(),sc=(o&&o.s!==d.s)||(!o&&d.s==="Canon");let er="";
+function fsave(ev){ev.preventDefault();if(isRO()){FM=null;FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return false}fsync();const d=FM.d,o=FM.o,why=FM.why.trim(),sc=(o&&o.s!==d.s)||(!o&&d.s==="Canon");let er="";
 d.src=d.src.filter(s=>s[0]||s[1]);
 if(!d.t)er="제목을 입력하세요.";else if(!d.claim.trim())er="설명을 입력하세요.";else if(d.src.some(s=>!s[0]||s[0]==="custom:"))er="출처를 선택하거나 이름을 입력하세요.";else if(sc&&!why)er="상태를 정할 때는 변경 사유를 적어 주세요.";
 if(er){FM.err=er;route();return false}
@@ -105,9 +106,9 @@ function copyTA(){const t=$("#bk");if(!t)return;t.select();try{navigator.clipboa
 function showBk(v){MG.view=v;route()}
 function parseDB(txt){try{const o=JSON.parse(txt),d=o.db||o;if(d&&d.v===1&&d.ent&&d.del&&Array.isArray(d.log))return d}catch(x){}return null}
 function stageImp(txt){const d=parseDB(txt);if(!d){MG.err="백업 형식이 올바르지 않습니다. 복구 파일을 그대로 붙여 넣어 주세요.";MG.imp=null}else{MG.err="";MG.imp=d}route()}
-function doImp(){if(!MG.imp)return;abk("복구 전");DB=MG.imp;save();rebuild();MG={};FL="복구했습니다. 이전 상태는 자동 백업에 남았습니다.";route()}
-function doReset(){abk("초기화 전");DB={v:1,ent:{},del:{},log:[]};save();rebuild();MG={};FL="HTML 원본 데이터로 되돌렸습니다. 이전 상태는 자동 백업에 남았습니다.";route()}
-function manage(){let sz=0;try{sz=(localStorage.getItem(KEY)||"").length}catch(x){}const ab=abl(),L=DB.log.slice(-30).reverse(),T=Object.keys(DB.del),er=MG.err?`<p class="note err">${esc(MG.err)}</p>`:"";
+function doImp(){if(isRO()){FL="읽기 전용입니다.";route();return}if(!MG.imp)return;abk("복구 전");DB=MG.imp;save();rebuild();MG={};FL="복구했습니다. 이전 상태는 자동 백업에 남았습니다.";route()}
+function doReset(){if(isRO()){FL="읽기 전용입니다.";route();return}abk("초기화 전");DB={v:1,ent:{},del:{},log:[]};save();rebuild();MG={};FL="HTML 원본 데이터로 되돌렸습니다. 이전 상태는 자동 백업에 남았습니다.";route()}
+function manage(){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 관리</div><h2>관리</h2><p class="note">읽기 전용 모드입니다. 공식 기록관의 백업·복구·이력 관리는 소유자(barami77j@gmail.com)만 할 수 있습니다.</p><p class="note">방문자는 공식 기록관을 실시간으로 열람합니다. <a href="#">처음으로</a></p></main>`;let sz=0;try{sz=(localStorage.getItem(KEY)||"").length}catch(x){}const ab=abl(),L=DB.log.slice(-30).reverse(),T=Object.keys(DB.del),er=MG.err?`<p class="note err">${esc(MG.err)}</p>`:"";
 const ttl=id=>{const x=cur(id)||((DB.log.find(l=>l.id===id&&l.b)||{}).b)||{};return x.t||id};
 return `<main><div class="crumb"><a href="#">처음</a> / 관리</div><h2>관리: 백업·복구·이력</h2>
 <p class="note">저장 상태: ${storeOk?"이 브라우저에 자동 저장 중":"저장할 수 없음(새로고침하면 사라집니다)"} · 수정·추가 ${Object.keys(DB.ent).length}개 · 삭제 ${T.length}개 · 이력 ${DB.log.length}건 · 저장 용량 약 ${Math.round(sz/1024)}KB<br>편집 내용은 이 브라우저에 저장되고, ☁ 클라우드에 로그인하면 내 계정에도 저장됩니다. 사이트 파일 속 원본 데이터는 바뀌지 않습니다. 백업을 복사해 보관해 두면 더 안전합니다.</p>
@@ -136,7 +137,8 @@ else if(h==="all")html=list("전체 기록",E);
 else if(CATS[h]){const a=E.filter(x=>x.c===h);html=list(CATS[h],a,`<p class="note">${CATNOTE[h]}</p>`)}
 else html=home();
 const w=storeOk?"":'<div class="flash warn" role="alert">이 환경에서는 브라우저 저장이 되지 않습니다. 수정 내용은 새로고침하면 사라지니 관리 화면에서 백업을 복사해 두세요.</div>';
-$("#app").innerHTML=w+(FL?`<div class="flash" role="status">${esc(FL)}</div>`:"")+html;FL="";
+const ro=isRO()?'<div class="flash warn" role="status">🔒 읽기 전용 — 공식 기록관은 소유자(barami77j@gmail.com)만 수정할 수 있습니다. 방문자는 실시간 열람만 가능합니다.</div>':'';
+$("#app").innerHTML=ro+w+(FL?`<div class="flash" role="status">${esc(FL)}</div>`:"")+html;FL="";
 if(!known)location.hash="";
 document.title=(h==="priority"?"검토 우선순위 추천 · ":"")+(e?e.t+" · ":"")+"니에코라 기록관 · Nyekora Archive";
 }

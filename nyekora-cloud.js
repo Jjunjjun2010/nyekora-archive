@@ -8,7 +8,8 @@
   var META = "nyekora-archive:v1:sync";
   var KB_ = "nyekora-archive:v1:autobackups";
   var CL = { on: false, sb: null, uid: null, email: "", status: "off", msg: "", ver: 0, dirty: false, at: "",
-             conflict: null, seq: 0, applying: false, timer: null, retry: null, authMsg: "", lastPull: 0 };
+             conflict: null, seq: 0, applying: false, timer: null, retry: null, authMsg: "", lastPull: 0,
+             owner: false, ownerUid: null, readOnly: true, channel: null, publicTimer: null };
   window.CL = CL;
 
   var memMeta = {}, chain = Promise.resolve();
@@ -39,13 +40,14 @@
   }
 
   var LABEL = { off: "☁ 로컬 전용", signedout: "☁ 로그인 필요", syncing: "☁ 저장 중…", synced: "☁ 동기화됨",
+                readonly: "☁ 읽기 전용 · 실시간",
                 dirty: "☁ 변경 있음", error: "☁ 오류", conflict: "☁ 충돌" };
   window.cloudNavLabel = function () { return LABEL[CL.status] || "☁"; };
   function when(t) { try { return new Date(t).toLocaleString("ko-KR"); } catch (e) { return String(t); } }
   function statusHtml() {
     var h = "<b>" + esc(LABEL[CL.status] || "") + "</b>";
     if (CL.msg) h += " — " + esc(CL.msg);
-    if (CL.at && CL.uid) h += '<br><span class="lc">마지막 동기화: ' + esc(when(CL.at)) + " · 클라우드 버전 " + CL.ver + "</span>";
+    if (CL.at && (CL.uid || CL.ownerUid)) h += '<br><span class="lc">마지막 동기화: ' + esc(when(CL.at)) + " · 클라우드 버전 " + CL.ver + "</span>";
     if (CL.conflict) {
       h += '<div class="bar"><button class="btn" onclick="cloudUseCloud()">클라우드 내용 사용</button>' +
            '<button class="btn2 dg" onclick="cloudUseLocal()">이 컴퓨터 내용으로 덮어쓰기</button></div>' +
@@ -87,7 +89,83 @@
     markSynced(v, at); FL = msg; route();
   }
 
+  function isOwnerEmail(email) {
+    if (!CFG.ownerEmail) return false;
+    return String(email || "").toLowerCase() === String(CFG.ownerEmail).toLowerCase();
+  }
+
+  async function resolveOwner() {
+    if (CFG.ownerUid) { CL.ownerUid = CFG.ownerUid; return; }
+    try {
+      var r = await CL.sb.rpc("nyekora_owner_uid");
+      if (!r.error && r.data) CL.ownerUid = r.data;
+    } catch (e) {
+      // setup_public_read.sql 이 아직 실행되지 않은 경우
+    }
+  }
+
+  // 방문자용: 소유자의 공식 기록관을 읽기 전용으로 불러온다.
+  async function loadPublic() {
+    if (!CL.sb) return;
+    if (!CL.ownerUid) {
+      setS("readonly", "공식 기록관을 찾는 중입니다. supabase/setup_public_read.sql 실행 여부를 확인해 주세요.");
+      return;
+    }
+    CL.lastPull = Date.now();
+    setS("syncing", "공식 기록관을 불러오는 중…");
+    var r = await CL.sb.from("nyekora_archive")
+      .select("data,version,updated_at")
+      .eq("owner_id", CL.ownerUid)
+      .maybeSingle();
+    if (r.error) throw r.error;
+    var row = r.data;
+    if (!row) {
+      setS("readonly", "아직 공개된 공식 기록관 데이터가 없습니다.");
+      return;
+    }
+    var cdb = unwrap(row.data);
+    if (!valid(cdb)) throw new Error("공식 기록관 데이터 형식이 올바르지 않습니다.");
+    CL.ver = row.version;
+    CL.at = row.updated_at || "";
+    if (canon(DB) === canon(cdb)) { setS("readonly", ""); paint(); return; }
+    if (hasLocal(DB)) abk("공식 기록관 불러오기 전");
+    CL.applying = true; DB = cdb; save(); CL.applying = false;
+    rebuild(); MODE = null; FM = null;
+    setS("readonly", "");
+    FL = "공식 기록관을 불러왔습니다. (읽기 전용)";
+    route();
+  }
+
+  function subscribeRealtime() {
+    if (!CL.sb || CL.channel || !CL.ownerUid) return;
+    var filter = "owner_id=eq." + CL.ownerUid;
+    try {
+      CL.channel = CL.sb.channel("nyekora-archive-public")
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "nyekora_archive",
+          filter: filter
+        }, function () {
+          if (CL.applying) return;
+          if (CL.publicTimer) clearTimeout(CL.publicTimer);
+          CL.publicTimer = setTimeout(function () {
+            CL.publicTimer = null;
+            if (CL.owner) {
+              if (!CL.dirty && CL.status !== "conflict") q(pull);
+            } else {
+              q(loadPublic);
+            }
+          }, 600);
+        })
+        .subscribe();
+    } catch (e) {
+      // Realtime 을 못 쓰더라도 포커스/주기적 pull 로 동작한다.
+    }
+  }
+
   async function pull() {
+    if (!CL.owner) return loadPublic();
     CL.lastPull = Date.now(); setS("syncing", "불러오는 중…");
     var r = await CL.sb.from("nyekora_archive").select("data,version,updated_at").eq("owner_id", CL.uid).maybeSingle();
     if (r.error) throw r.error;
@@ -115,6 +193,7 @@
   }
 
   async function push() {
+    if (!CL.owner) return;
     if (!CL.sb || !CL.uid || CL.status === "conflict") return;
     var seq = CL.seq, payload = { schema: 1, db: DB }, stamp = new Date().toISOString(), nv;
     setS("syncing", "저장 중…");
@@ -137,6 +216,8 @@
 
   window.cloudAfterSave = function () {
     if (CL.applying || !CFG.url) return;
+    // 방문자(비소유자)는 공식 기록관을 수정할 수 없다. 로컬 저장만 한다.
+    if (!CL.owner) { CL.readOnly = true; return; }
     CL.seq++;
     var m = readMeta();
     if (!CL.uid) { writeMeta(Object.assign({}, m, { dirty: true })); return; }
@@ -157,10 +238,34 @@
       CL.sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
     } catch (e) { setS("error", "클라우드 설정(URL/키)을 확인해 주세요: " + e.message); return; }
     CL.on = true;
-    CL.sb.auth.onAuthStateChange(function (ev) { if (ev === "SIGNED_OUT") { CL.uid = null; CL.email = ""; setS("signedout"); } });
+    await resolveOwner();
+
+    function applySession(session) {
+      var user = session && session.user ? session.user : null;
+      var owner = !!(user && isOwnerEmail(user.email));
+      CL.owner = owner;
+      CL.readOnly = !owner;
+      CL.uid = user ? user.id : null;
+      CL.email = user ? (user.email || "") : "";
+      if (owner) { setS("syncing", "내 기록관을 확인하는 중…"); q(pull); }
+      else q(loadPublic);
+      try { route(); } catch (e) {}
+    }
+
+    CL.sb.auth.onAuthStateChange(function (ev, session) {
+      if (ev === "SIGNED_OUT") {
+        CL.owner = false; CL.readOnly = true; CL.uid = null; CL.email = "";
+        CL.conflict = null; CL.ver = 0;
+        q(loadPublic);
+        try { route(); } catch (e) {}
+        return;
+      }
+      applySession(session);
+    });
+
     var s = await CL.sb.auth.getSession();
-    if (s.error || !s.data || !s.data.session) { setS("signedout"); }
-    else { CL.uid = s.data.session.user.id; CL.email = s.data.session.user.email || ""; q(pull); }
+    applySession(s && s.data ? s.data.session : null);
+    subscribeRealtime();
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) onFocus(); });
   };
@@ -193,6 +298,7 @@
     };
 
     if (!CL.uid) { console.warn("cloudPushPrioritySnapshot: 로그인된 사용자가 없습니다."); return false; }
+    if (!CL.owner) { console.warn("cloudPushPrioritySnapshot: 소유자 계정만 저장할 수 있습니다."); return false; }
     try {
       var res = await CL.sb
         .from("nyekora_notify_snapshot")
@@ -208,7 +314,15 @@
     } catch (e) { setS("error", "스냅샷 저장 예외: " + (e && e.message ? e.message : e)); return false; }
   };
   function onFocus() {
-    if (!CL.uid || CL.conflict || CL.dirty || (typeof FM !== "undefined" && FM) || (typeof MODE !== "undefined" && MODE)) return;
+    if (CL.conflict) return;
+    if (!CL.owner) {
+      if (typeof FM !== "undefined" && FM) return;
+      if (Date.now() - CL.lastPull < 60000) return;
+      CL.lastPull = Date.now();
+      q(loadPublic);
+      return;
+    }
+    if (CL.dirty || (typeof FM !== "undefined" && FM) || (typeof MODE !== "undefined" && MODE)) return;
     if (Date.now() - CL.lastPull < 20000) return;
     q(pull);
   }
@@ -223,9 +337,10 @@
       if (r.error) { CL.authMsg = friendly(r.error.message); paintAuth(); return; }
       var sess = r.data && r.data.session;
       if (!sess) { CL.authMsg = "가입 요청이 접수되었습니다. 확인 메일의 링크를 누른 뒤 ‘로그인’을 눌러 주세요. (Supabase에서 ‘Confirm email’을 끄면 이 단계가 없어집니다.)"; paintAuth(); return; }
-      CL.uid = sess.user.id; CL.email = sess.user.email || email; CL.authMsg = "";
+      CL.uid = sess.user.id; CL.email = sess.user.email || email;
+      CL.owner = isOwnerEmail(CL.email); CL.readOnly = !CL.owner; CL.authMsg = "";
       route();
-      q(pull);
+      q(CL.owner ? pull : loadPublic);
     } catch (e) { CL.authMsg = friendly(e.message); paintAuth(); }
   }
   window.cloudLogin = function (ev) { ev.preventDefault(); if (!CL.sb) return false; auth("in"); return false; };
@@ -233,15 +348,23 @@
   window.cloudLogout = async function () {
     if (!CL.sb) return;
     try { await CL.sb.auth.signOut(); } catch (e) {}
-    CL.uid = null; CL.email = ""; CL.conflict = null; CL.ver = 0; setS("signedout"); route();
+    CL.uid = null; CL.email = ""; CL.conflict = null; CL.ver = 0;
+    CL.owner = false; CL.readOnly = true;
+    route();
+    q(loadPublic);
   };
-  window.cloudSyncNow = function () { if (!CL.uid) return; CL.lastPull = 0; q(function () { return CL.dirty && CL.status !== "conflict" ? push() : pull(); }); };
+  window.cloudSyncNow = function () {
+    CL.lastPull = 0;
+    if (!CL.owner) { q(loadPublic); return; }
+    q(function () { return CL.dirty && CL.status !== "conflict" ? push() : pull(); });
+  };
   window.cloudUseCloud = function () {
     var c = CL.conflict; if (!c) return;
     CL.conflict = null;
     q(async function () { applyCloud(c.cdb, c.cv, c.at, "클라우드 내용을 불러왔습니다. 이 컴퓨터의 이전 내용은 자동 백업에 남았습니다."); });
   };
   window.cloudUseLocal = function () {
+    if (!CL.owner) return;
     var c = CL.conflict; if (!c) return;
     abkData("덮어쓰기 전 클라우드 사본", { v: 1, ent: c.cdb.ent, del: c.cdb.del, log: c.cdb.log });
     CL.conflict = null; CL.ver = c.cv; CL.dirty = true;
@@ -261,9 +384,14 @@
         '<label>비밀번호 (6자 이상)<input id="cl-pw" type="password" autocomplete="current-password"></label>' +
         '<p id="cl-msg" class="lc">' + esc(CL.authMsg) + "</p>" +
         '<div class="bar"><button class="btn" type="submit">로그인</button><button class="btn2" type="button" onclick="cloudSignup()">처음 한 번: 계정 만들기</button></div>' +
-        '<p class="lc">로그인하면 편집 내용이 내 계정에 저장되어 다른 컴퓨터에서도 같은 내용으로 이어서 편집할 수 있습니다. 로그인하지 않아도 이 브라우저에는 지금처럼 저장됩니다.</p></form></main>';
+        '<p class="lc">방문자는 공식 기록관을 <b>읽기 전용</b>으로 실시간 열람합니다. 수정은 소유자 계정(barami77j@gmail.com)만 가능합니다.</p></form></main>';
     }
-    return head + '<div class="box"><h3>내 계정</h3><p>' + esc(CL.email) + '</p><div class="bar"><button class="btn" onclick="cloudSyncNow()">지금 동기화</button>' +
+    if (!CL.owner) {
+      return head + '<div class="box"><h3>읽기 전용 계정</h3><p>' + esc(CL.email) + '</p>' +
+        '<p class="lc">이 계정은 열람만 가능합니다. 공식 기록관 수정은 소유자 계정만 할 수 있습니다.</p>' +
+        '<div class="bar"><button class="btn2" onclick="cloudLogout()">로그아웃</button></div></div></main>';
+    }
+    return head + '<div class="box"><h3>내 계정 (소유자)</h3><p>' + esc(CL.email) + '</p><div class="bar"><button class="btn" onclick="cloudSyncNow()">지금 동기화</button>' +
       '<button class="btn2" onclick="cloudLogout()">로그아웃</button></div>' +
       '<p class="lc">로그아웃해도 이 컴퓨터의 편집 내용은 지워지지 않습니다. 로그인한 상태에서는 복구·초기화도 클라우드에 반영되니, 관리 화면에서 백업을 먼저 복사해 두세요.</p></div></main>';
   };

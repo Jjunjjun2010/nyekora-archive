@@ -9,9 +9,10 @@
 
   var LABEL = {
     off: "로컬 전용",
-    signedout: "로그인하면 동기화",
+    signedout: "읽기 전용",
     syncing: "동기화 중…",
     synced: "클라우드 동기화됨",
+    readonly: "읽기 전용 · 실시간",
     dirty: "동기화 대기",
     error: "동기화 오류"
   };
@@ -22,6 +23,8 @@
     on: false,
     sb: null,
     uid: null,
+    owner: false,
+    ownerUid: null,
     npcId: "ruwata",
     ver: 0,
     dirty: false,
@@ -31,7 +34,9 @@
     timer: null,
     retry: null,
     seq: 0,
-    lastPull: 0
+    lastPull: 0,
+    channel: null,
+    pullTimer: null
   };
 
   function safeText(value) {
@@ -252,7 +257,7 @@
     S.ver = version;
     S.dirty = false;
     S.at = at || "";
-    setStatus("synced");
+    setStatus(S.owner ? "synced" : "readonly");
   }
 
   function fail(prefix, error) {
@@ -267,13 +272,15 @@
 
     if (S.retry) global.clearTimeout(S.retry);
     S.retry = global.setTimeout(function () {
-      if (S.uid) flush();
+      if (S.owner && S.dirty) flush();
+      else pull();
     }, RETRY_MS);
   }
 
   function pushSnapshot(messages, memory) {
-    if (!S.sb || !S.uid) {
-      S.dirty = true;
+    // 쓰기는 소유자(barami77j@gmail.com)만 가능하다. 방문자는 읽기 전용.
+    if (!S.sb || !S.owner || !S.uid) {
+      if (!S.owner) S.dirty = false;
       return Promise.resolve();
     }
 
@@ -329,7 +336,12 @@
   }
 
   function pull() {
-    if (!S.sb || !S.uid) return Promise.resolve();
+    if (!S.sb) return Promise.resolve();
+    if (!S.ownerUid && !S.owner) {
+      // 소유자 행을 아직 확인하지 못한 경우(설정 SQL 이전) 잠시 후 재시도
+      setStatus("signedout");
+      return Promise.resolve();
+    }
 
     S.lastPull = Date.now();
     setStatus("syncing", "불러오는 중…");
@@ -337,10 +349,15 @@
     var localMessages = readLocalMessages();
     var localMemory = readMemory();
 
-    return S.sb.from(TABLE)
+    var request = S.sb.from(TABLE)
       .select("messages,memory,version,updated_at")
-      .eq("owner_id", S.uid)
-      .eq("npc_id", S.npcId)
+      .eq("npc_id", S.npcId);
+    if (S.ownerUid) request = request.eq("owner_id", S.ownerUid);
+    else if (S.uid) request = request.eq("owner_id", S.uid);
+
+    return request
+      .order("updated_at", { ascending: false })
+      .limit(1)
       .maybeSingle()
       .then(function (res) {
         if (res.error) throw res.error;
@@ -348,7 +365,7 @@
         var row = res.data;
         if (!row) {
           S.ver = 0;
-          if (localMessages.length || hasMemory(localMemory)) return pushSnapshot(localMessages, localMemory);
+          if (S.owner && (localMessages.length || hasMemory(localMemory))) return pushSnapshot(localMessages, localMemory);
           markSynced(0, "");
           return;
         }
@@ -375,7 +392,8 @@
         var remoteChanged =
           messagesSignature(remoteMessages) !== messagesSignature(mergedMessages) ||
           memorySignature(remoteMemory) !== memorySignature(mergedMemory);
-        if (remoteChanged) return pushSnapshot(mergedMessages, mergedMemory);
+        // 소유자일 때만 병합 결과를 다시 올린다. 방문자 메시지는 로컬에만 남는다.
+        if (remoteChanged && S.owner) return pushSnapshot(mergedMessages, mergedMemory);
 
         markSynced(S.ver, row.updated_at);
       })
@@ -390,8 +408,9 @@
     S.seq += 1;
     S.dirty = true;
 
-    if (!S.uid) {
-      setStatus("signedout");
+    // 방문자(비소유자)는 로컬에만 저장하고 클라우드에는 쓰지 않는다.
+    if (!S.owner || !S.uid) {
+      setStatus("readonly");
       return;
     }
 
@@ -403,7 +422,7 @@
   }
 
   function flush() {
-    if (!S.uid) return;
+    if (!S.owner || !S.uid) return;
     pushSnapshot(readLocalMessages(), readMemory());
   }
 
@@ -421,44 +440,79 @@
   }
 
   function onOnline() {
-    if (!S.uid) return;
-    if (S.dirty) flush();
+    if (S.owner && S.dirty) flush();
     else pull();
   }
 
   function onFocus() {
-    if (!S.uid || S.status === "syncing") return;
+    if (S.status === "syncing") return;
     if (Date.now() - S.lastPull < 20000) return;
+    pull();
+  }
+
+  function isOwnerEmail(email) {
+    if (!CFG.ownerEmail) return false;
+    return String(email || "").toLowerCase() === String(CFG.ownerEmail).toLowerCase();
+  }
+
+  function applySession(session, event) {
+    var user = session && session.user ? session.user : null;
+    var owner = !!(user && isOwnerEmail(user.email));
+    var nextUid = owner ? user.id : null;
+    if (nextUid !== S.uid || owner !== S.owner) S.ver = 0;
+    S.owner = owner;
+    S.uid = nextUid;
+    if (event === "SIGNED_OUT") {
+      S.ver = 0;
+      S.dirty = false;
+    }
     pull();
   }
 
   function bindSession() {
     S.sb.auth.onAuthStateChange(function (event, session) {
-      if (event === "SIGNED_OUT") {
-        S.uid = null;
-        S.ver = 0;
-        S.dirty = false;
-        setStatus("signedout");
-        return;
-      }
-      if (session && session.user && session.user.id !== S.uid) {
-        S.uid = session.user.id;
-        S.ver = 0;
-        pull();
-      }
+      applySession(session, event);
     });
 
     S.sb.auth.getSession().then(function (res) {
-      var session = res && res.data ? res.data.session : null;
-      if (session && session.user) {
-        S.uid = session.user.id;
-        pull();
-      } else {
-        setStatus("signedout");
-      }
+      applySession(res && res.data ? res.data.session : null, "INIT");
     }, function () {
-      setStatus("error", "로그인 세션을 읽지 못했습니다.");
+      pull();
     });
+  }
+
+  function resolveOwner() {
+    if (CFG.ownerUid) {
+      S.ownerUid = CFG.ownerUid;
+      return Promise.resolve();
+    }
+    if (!S.sb.rpc) return Promise.resolve();
+    return S.sb.rpc("nyekora_owner_uid").then(function (res) {
+      if (!res.error && res.data) S.ownerUid = res.data;
+    }, function () {});
+  }
+
+  function subscribeRealtime() {
+    if (!S.sb || S.channel) return;
+    var filter = "npc_id=eq." + S.npcId;
+    try {
+      S.channel = S.sb.channel("nyekora-village-" + S.npcId)
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: TABLE,
+          filter: filter
+        }, function () {
+          if (S.pullTimer) global.clearTimeout(S.pullTimer);
+          S.pullTimer = global.setTimeout(function () {
+            S.pullTimer = null;
+            pull();
+          }, 500);
+        })
+        .subscribe();
+    } catch (error) {
+      // Realtime 을 못 쓰더라도 주기적 pull 로 계속 동작한다.
+    }
   }
 
   function init(options) {
@@ -494,7 +548,10 @@
     }
 
     S.on = true;
-    bindSession();
+    resolveOwner().then(function () {
+      subscribeRealtime();
+      bindSession();
+    });
 
     global.addEventListener("online", onOnline);
     global.addEventListener("focus", onFocus);
