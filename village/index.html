@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>니에코라 마을 - 시제품</title>
   <link rel="stylesheet" href="village.css">
+  <link rel="stylesheet" href="meeting.css">
 </head>
 <body>
 
@@ -28,6 +29,7 @@
   <div class="time-controls">
     <button id="time-toggle" type="button">시간 일시정지</button>
     <button id="behavior-toggle" type="button">자동 행동: 켜짐</button>
+    <button id="meeting-toggle" type="button">NPC 회의</button>
   </div>
 </div>
 
@@ -203,6 +205,22 @@
     </p>
   </section>
 
+  <!-- 임시 NPC 회의 패널 -->
+  <section
+    id="meeting-panel"
+    class="meeting-panel hidden"
+    aria-labelledby="meeting-title"
+  >
+    <header class="meeting-header">
+      <div>
+        <h2 id="meeting-title">NPC 회의 (임시)</h2>
+        <p>회의 결과는 공식 설정이 아니며 기록관에는 Proposal로만 저장됩니다.</p>
+      </div>
+      <button id="meeting-close" class="meeting-close" type="button" aria-label="회의 패널 닫기">✕</button>
+    </header>
+    <div id="meeting-body" class="meeting-body"></div>
+  </section>
+
   <a
     id="archive-link"
     href="https://jjunjjun2010.github.io/nyekora-archive/"
@@ -218,5 +236,9 @@
   <script src="chat-store.js"></script>
   <script src="chat-sync.js"></script>
   <script src="village.js"></script>
+  <script src="meeting-npcs.js"></script>
+  <script src="meeting-engine.js"></script>
+  <script src="meeting-store.js"></script>
+  <script src="meeting-ui.js"></script>
 </body>
 </html>

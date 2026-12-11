@@ -12,7 +12,7 @@ const badge=s=>`<span class="badge ${s}">${s} · ${SL[s]}</span>`;
 const cnt=s=>E.filter(e=>e.s===s).length;
 const nres=()=>E.filter(e=>e.conf&&e.res).length;
 function sbox(v){return `<form class="sb" role="search" onsubmit="return doSearch(event)"><input id="q" type="search" value="${esc(v)}" placeholder="설정 이름이나 내용을 검색" aria-label="검색"><button type="submit">검색</button></form>`}
-function item(e){return `<a class="item" href="#${e.id}"><h3>${esc(e.t)} ${badge(e.s)}${e.rq?' <span class="badge Proposal">수정 요청됨</span>':""}</h3><p>${esc(e.claim)}</p></a>`}
+function item(e){return `<a class="item" href="#${e.id}"><h3>${esc(e.t)} ${badge(e.s)}${e.localOnly?' <span class="badge Unknown">이 브라우저 전용</span>':""}${e.rq?' <span class="badge Proposal">수정 요청됨</span>':""}</h3><p>${esc(e.claim)}</p></a>`}
 function chips(a){return `<div class="chips" role="group" aria-label="상태별 보기"><button class="chip" aria-pressed="${F===""}" onclick="setF('')">전체</button>${ST.map(s=>`<button class="chip" aria-pressed="${F===s}" onclick="setF('${s}')">${s} (${a.filter(e=>e.s===s).length})</button>`).join("")}</div>`}
 function setF(s){F=s;route()}
 function doSearch(ev){ev.preventDefault();Q=$("#q").value.trim();if(location.hash==="#search")route();else location.hash="search";return false}
@@ -71,10 +71,11 @@ function detail(e){const sd=SEED.some(s=>s.id===e.id),mod=!!DB.ent[e.id];
 const A=e.s==="Proposal"?["approve","reject","revise"]:e.s==="Unknown"?["promote"]:e.s==="Conflict"?["resolve"]:e.s==="Canon"?["demote"]:["reopen"];
 return `<main><div class="crumb"><a href="#">처음</a> / <a href="#${e.c}">${CATS[e.c]}</a></div>
 <h2>${esc(e.t)}</h2><p>${badge(e.s)} ${e.rq?'<span class="badge Proposal">수정 요청됨</span> ':""}<span class="badge Unknown">${e.v===1?"1차 자료":"2차 자료"}</span>${!sd?' <span class="badge Unknown">새로 추가</span>':mod?' <span class="badge Unknown">수정됨</span>':""}</p>
-${SD[e.s]?`<p class="note">${SD[e.s]}</p>`:""}${e.rq?`<p class="note">수정 요청: ${esc(e.rq)}</p>`:""}
+${SD[e.s]?`<p class="note">${SD[e.s]}</p>`:""}${e.localOnly?'<p class="note">이 항목은 이 브라우저에만 저장된 로컬 초안입니다. 공식 기록관 클라우드에는 동기화되지 않습니다.</p>':""}${e.rq?`<p class="note">수정 요청: ${esc(e.rq)}</p>`:""}
 <div class="bar">${isRO()?'':'<a class="btn" href="#edit-'+e.id+'">편집</a>'+A.map(a=>`<button class="btn2" onclick="openAct('${a}','${e.id}')">${ACT[a].lab}</button>`).join("")+'<button class="btn2 dg" onclick="openAct(\'del\',\''+e.id+'\')">삭제</button>'}</div>${MODE&&MODE.id===e.id?panel(e):""}
 <h3>기록 원문</h3><div class="claim" lang="${e.lg||"en"}">${esc(e.claim)}</div>${e.ex?`<div class="box"><h3>자료에 나온 예시</h3>${esc(e.ex)}</div>`:""}
 ${e.dec?`<div class="box"><h3>결정 기록</h3>${esc(e.dec)}</div>`:""}
+${e.meeting&&e.meeting.report&&e.meeting.report.text?`<div class="box"><h3>회의 제안 보고서 <span class="badge Proposal">Proposal · 공식 설정 아님</span></h3><div class="meeting-report-text">${esc(e.meeting.report.text)}</div><p class="lc">이 보고서는 NPC 회의 시뮬레이션 결과입니다. Canon으로 자동 승인되지 않았습니다.</p></div>`:""}
 ${e.conf?`<div class="box"><h3>${e.res?"해소된 충돌 이력":"충돌 내용 (아직 해소되지 않음)"}</h3><p>서술이 달랐던 내용을 합치지 않고 그대로 보존합니다.</p><ul>${e.conf.map(p=>`<li>${esc(p[0])} — <span class="lc">${esc(SRC[p[1]]||p[1])}</span></li>`).join("")}</ul>${e.res?`<p><b>결과:</b> ${esc(e.res)}</p>`:""}</div>`:""}
 <div class="box"><h3>출처와 근거</h3><ul>${e.src.map(s=>`<li>${esc(SRC[s[0]]||s[0].replace("custom:",""))}<br><span class="lc">${esc(s[1])}</span></li>`).join("")}</ul>${e.hint?`<p class="lc">원 대화 근거: 미확인. ${esc(e.hint)}</p>`:""}</div>
 <div class="tags">${e.tags.map(t=>`<span>${esc(t)}</span>`).join("")}</div>${hist(e.id)}</main>`}
@@ -122,15 +123,16 @@ ${MG.imp?`<div class="box"><p>이 백업으로 복구하면 지금의 편집 내
 <h3>HTML 원본으로 되돌리기</h3>${MG.reset?`<div class="box"><p>모든 편집 내용과 이력을 지우고 HTML에 내장된 원본 데이터로 돌아갑니다. 지금 상태는 자동 백업에 먼저 저장됩니다.</p><div class="bar"><button class="btn2 dg" onclick="doReset()">초기화 확인</button><button class="btn2" onclick="MG.reset=false;route()">취소</button></div></div>`:'<div class="bar"><button class="btn2 dg" onclick="MG.reset=true;route()">원본으로 되돌리기…</button></div>'}</main>`}
 function route(){
 const h=location.hash.slice(1);let html;
-$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#notify" ${h==="notify"?'aria-current="page"':""}>🔔 알림</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
+$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#notify" ${h==="notify"?'aria-current="page"':""}>🔔 알림</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
 const e=E.find(x=>x.id===h),ee=h.startsWith("edit-")?E.find(x=>x.id===h.slice(5)):null;
-const known=!!e||!!ee||["new","manage","cloud","search","all","priority","notify"].includes(h)||!!CATS[h]||h==="";
+const known=!!e||!!ee||["new","manage","cloud","search","all","priority","notify","meetings"].includes(h)||!!CATS[h]||h==="";
 if(h==="new")html=formView(null);
 else if(ee)html=formView(ee);
 else if(h==="manage")html=manage();
 else if(h==="priority")html=window.NyekoraPriority?NyekoraPriority.renderView(E,{sourceLabel:"현재 기록관 데이터"}):'<main><p class="note err">우선순위 분석기를 불러오지 못했습니다. index.html의 priority-analyzer.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="cloud")html=window.cloudView?cloudView():home();
 else if(h==="notify")html=notifyView(E);
+else if(h==="meetings")html=window.NyekoraMeetingArchive?NyekoraMeetingArchive.renderView():'<main><div class="crumb"><a href="#">처음</a> / NPC 회의록</div><h2>NPC 회의록</h2><p class="note">회의록 화면을 불러오지 못했습니다. index.html의 meeting-archive.js 스크립트를 확인해 주세요.</p><p class="note"><a href="village/index.html#meeting">마을에서 회의 열기</a></p></main>';
 else if(e)html=detail(e);
 else if(h==="search")html=search();
 else if(h==="all")html=list("전체 기록",E);

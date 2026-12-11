@@ -1,0 +1,49 @@
+/* =========================================================
+   NPC 회의록 (임시 회의 시스템)
+   ========================================================= */
+.nyekora-meetings .meeting-card {
+  margin: 0 0 12px;
+  padding: 13px 15px;
+  border: 1px solid #d8cbb0;
+  border-radius: 12px;
+  background: #fffdf7;
+}
+
+.nyekora-meetings .meeting-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nyekora-meetings .meeting-card h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.nyekora-meetings .meeting-card h3 a { color: inherit; }
+.nyekora-meetings .meeting-card p { margin: 6px 0; line-height: 1.55; }
+.nyekora-meetings .meeting-pending { border-color: #d6b25e; background: #fffaf0; }
+.nyekora-meetings .meeting-card .bar { margin-top: 8px; }
+
+.meeting-report-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px 14px;
+  border: 1px solid #e1d6c0;
+  border-radius: 10px;
+  background: #fbf8ef;
+  color: #2d2a23;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 640px) {
+  .nyekora-meetings .meeting-card { padding: 11px 12px; }
+}
+
+.nyekora-meetings .meeting-card details { margin: 8px 0; }
+.nyekora-meetings .meeting-card details summary { cursor: pointer; color: #6b5a35; font-weight: 700; }
+.nyekora-meetings .meeting-card details .meeting-report-text { margin-top: 8px; }
+.nyekora-meetings .meeting-local { border-style: dashed; background: #fbfaf4; }
