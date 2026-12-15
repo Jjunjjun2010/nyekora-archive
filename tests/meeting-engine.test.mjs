@@ -230,3 +230,78 @@ test("founding temple NPCs address memo elements", () => {
   // 메모 요소 중 하나 이상이 각 NPC 발언에 반영되어야 함
   assert.match(allTurns, /건국시조|첫 번째 사람들|조상|석상|초기 의복/);
 });
+
+const MILITARY_TOPIC = "니에코라의 군사 또는 무술, 무기 체계";
+const MILITARY_MEMO = `wataha 창: 물고기를 잡는 작살에서 유래한 니에코라 병사의 대표 무기
+Tema Welan의 무술은 실랏이나 무에타이와 유사한 방향
+부채는 물리적 공격이 아니라 방어와 바람을 다루는 도구
+단검의 공격/호신용 사용은 아직 미정이다`;
+
+test("military meeting separates theme from undecided elements", () => {
+  const meeting = fillMeeting(makeMeeting({
+    id: "meeting-military-topic",
+    topic: MILITARY_TOPIC,
+    memo: MILITARY_MEMO
+  }));
+
+  // 전체 주제가 정확히 추출되는가?
+  assert.equal(meeting.topic, MILITARY_TOPIC);
+
+  // 미정 요소만 별도로 구분되는가?
+  const categories = meeting.analysis.memoCategories;
+  assert.ok(Array.isArray(categories.undecided));
+  assert.ok(categories.undecided.some(function (u) { return /단검/.test(u); }));
+  assert.ok(!categories.undecided.some(function (u) { return /wataha|무술|부채/.test(u); }));
+
+  // 키 요소(미정 아님)가 존재하는가?
+  assert.ok(categories.keyElements.length >= 2);
+  assert.ok(categories.keyElements.some(function (k) { return /wataha/.test(k); }));
+
+  // 미정이 핵심 쟁점(focus)으로 선택되지 않아야 함
+  assert.ok(!meeting.analysis.focus.includes("단검"));
+
+  const allTurns = meeting.turns.map((turn) => turn.text).join(" ");
+
+  // 각 NPC가 최소한 하나의 메모 요소를 직접 언급하는가?
+  assert.match(allTurns, /wataha|부채|단검|무술|Tema/);
+
+  // NPC별 의견이 주제와 연결되는가?
+  assert.match(allTurns, /군사|방위|무술|무기|무술|군인|병사/);
+
+  // 일반적인 템플릿 반복 방지: "작은 범위"가 모든 발언에 과도하게 반복되지 않아야 함
+  const smallTestCount = (allTurns.match(/작은 범위/g) || []).length;
+  assert.ok(smallTestCount <= 2, "작은 범위 템플릿이 과도하게 반복됨: " + smallTestCount);
+
+  const report = meeting.report || engine.buildReport(meeting);
+  assert.equal(report.status, "Proposal");
+  assert.equal(report.official, false);
+  assert.deepEqual(report.sections.map((section) => section.key), [
+    "topic", "attendees", "opinions", "consensus", "disagreements", "research", "proposal"
+  ]);
+});
+
+test("military meeting NPCs address topic-specific memo elements", () => {
+  const meeting = fillMeeting(makeMeeting({
+    id: "meeting-military-memo",
+    topic: MILITARY_TOPIC,
+    memo: MILITARY_MEMO
+  }));
+
+  const allTurns = meeting.turns.map((turn) => turn.text).join(" ");
+
+  // 루와타: 군사 활동에서 사용되는 신호와 악기, 전통 의례의 소리
+  assert.match(allTurns, /소리|악기|음악|의례/);
+
+  // 메이라: 병사들의 복식, 장식, 활동에 적합한 직물
+  assert.match(allTurns, /의복|직물|문양|복식|부채/);
+
+  // 타룬: 강과 수상 생활에서의 방위 및 주민의 관점
+  assert.match(allTurns, /주민|방위|수상|강|생활/);
+
+  // 라웨란: 과거 건국 전승과 나가·가루다 관련 역사, 방위 관습
+  assert.match(allTurns, /구전|전통|관습|역사|전승/);
+
+  // 미정인 단검을 확정된 사실처럼 말하지 않음
+  assert.ok(!allTurns.includes("단검은"));
+  assert.ok(!allTurns.includes("단검을 사용"));
+});

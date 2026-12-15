@@ -50,7 +50,12 @@
     trade: ["시장", "교역", "거래", "가격", "물건", "상인", "운반", "생산", "분배", "장사", "품목"],
     food: ["음식", "요리", "식사", "곡식", "과일", "저장", "조리", "식량", "밥"],
     ritual: ["축제", "제사", "결혼", "장례", "가면", "춤", "기념일", "제단", "의식"],
-    monument: ["기념물", "기념", "조각", "석상", "동상", "기념비", "상", "추모", "기림", "탑", "비석", "상징물", "건국시조", "시조"]
+    monument: ["기념물", "기념", "조각", "석상", "동상", "기념비", "상", "추모", "기림", "탑", "비석", "상징물", "건국시조", "시조"],
+    military: ["군사", "방위", "병사", "군인", "무력", "전쟁", "평화", "방어", "공격", "군대", "수비", "경계", "초소", "요새", "성곽", "요새화"],
+    martial: ["무술", "무예", "전통 신체", "실랏", "무에타이", "격투", "체술", "신체훈련", "무도", "무예수련"],
+    weapon: ["무기", "도구", "창", "작살", "단검", "부채", "활", "화살", "칼", "검", "창술", "검술", "무장", "무장해제", "호신"],
+    warhistory: ["전쟁", "평화", "역사", "전승", "건국", "나가", "가루다", "과거", "옛날", "전투", "전사"],
+    symbol: ["상징", "의례", "축성", "신성", "문화적 역할", "상징물", "의식", "전통 의식"]
   };
 
   var DOMAIN_LABEL = {
@@ -64,7 +69,12 @@
     trade: "교역·생활",
     food: "음식·생활",
     ritual: "의례·축제",
-    monument: "기념물·조각"
+    monument: "기념물·조각",
+    military: "군사·방위",
+    martial: "무술·신체문화",
+    weapon: "무기·도구",
+    warhistory: "전쟁·평화 역사",
+    symbol: "상징·의례"
   };
 
   var CATEGORY_BY_DOMAIN = {
@@ -78,11 +88,16 @@
     trade: "society",
     food: "society",
     ritual: "society",
-    monument: "society"
+    monument: "society",
+    military: "society",
+    martial: "society",
+    weapon: "society",
+    warhistory: "society",
+    symbol: "society"
   };
 
-  var CHANGE_WORDS = ["새", "새로운", "변화", "확장", "도입", "축제", "개방", "실험", "개혁", "젊은", "외부", "교류", "증가", "허용", "시작", "새롭게", "지양", "지향", "폐지", "금지", "없애", "약화", "선언", "마련", "시도", "제안"];
-  var CAUTION_WORDS = ["위험", "규칙", "전통", "폐쇄", "되돌", "갈등", "분쟁", "논란", "손실", "축소", "급하", "조심", "우려"];
+  var CHANGE_WORDS = ["새", "새로운", "변화", "확장", "도입", "축제", "개방", "실험", "개혁", "젊은", "외부", "교류", "증가", "허용", "시작", "새롭게", "지양", "지향", "폐지", "금지", "없애", "약화", "선언", "마련", "시도", "제안", "무장", "도입", "배치", "창설", "결성"];
+  var CAUTION_WORDS = ["위험", "규칙", "전통", "폐쇄", "되돌", "갈등", "분쟁", "논란", "손실", "축소", "급하", "조심", "우려", "전투", "공격", "침략", "살상", "무력"];
 
   var ROLE_ANGLES = {
     ruwata: {
@@ -115,10 +130,10 @@
   };
 
   var NPC_EXPERTISE = {
-    ruwata: ["music", "ritual"],
-    meira: ["clothing", "monument"],
-    tarun: ["society"],
-    raweran: ["history", "religion"]
+    ruwata: ["music", "ritual", "military", "symbol"],
+    meira: ["clothing", "monument", "weapon", "military"],
+    tarun: ["society", "military", "weapon"],
+    raweran: ["history", "religion", "warhistory", "symbol"]
   };
 
   function npcExpertiseMatch(npcId, lens) {
@@ -143,6 +158,36 @@
         meira: "음악과 악기는 저의 전문 분야가 아니어서, 직물 장인으로서 주민의 입장에서 지켜보겠습니다.",
         tarun: "음악과 악기는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 사람들이 실제로 접하고 즐길 수 있을지 묻고 싶습니다.",
         raweran: "음악과 악기는 제 전문 분야가 아닙니다. 마을 장로로서, 의례와 소리의 전통이 관습과 어떻게 연결되는지 묻고 싶습니다."
+      },
+      military: {
+        ruwata: "군사 활동에서 사용되는 신호와 악기, 전통 의례의 소리를 먼저 살피는 편이 좋습니다.",
+        meira: "군사와 방위는 저의 전문 분야가 아닙니다. 직물 장인으로서, 병사들의 복식과 활동에 적합한 직물과 장식을 주민의 입장에서 묻고 싶습니다.",
+        tarun: "강과 수상 생활에서의 방위 및 주민의 관점에서, 일반 주민들이 군사 활동을 어떻게 바라보는지 묻고 싶습니다.",
+        raweran: "군사와 방위는 제 전문 분야가 아닙니다. 마을 장로로서, 과거 건국 전승과 나가·가루다 관련 역사, 방위 관습을 주민의 관점에서 묻고 싶습니다."
+      },
+      martial: {
+        ruwata: "무술과 전통 신체문화는 저의 전문 분야가 아닙니다. 악기 제작자로서, 무술 연습 시 쓰이는 소리와 리듬의 전통을 주민의 입장에서 묻고 싶습니다.",
+        meira: "무술과 전통 신체문화는 저의 전문 분야가 아닙니다. 직물 장인으로서, 무술 수련 시 병사들이 입는 옷과 직물의 실용성을 주민의 입장에서 묻고 싶습니다.",
+        tarun: "무술과 전통 신체문화는 저의 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 무술을 어떻게 접하고 배울지 묻고 싶습니다.",
+        raweran: "무술과 전통 신체문화는 저의 전문 분야가 아닙니다. 마을 장로로서, 무술이 전승과 관습과 어떻게 연결되는지 주민의 관점에서 묻고 싶습니다."
+      },
+      weapon: {
+        ruwata: "무기와 도구는 저의 전문 분야가 아닙니다. 악기 제작자로서, 무기와 도구가 마을의 소리와 풍경에 미치는 영향을 주민의 입장에서 묻고 싶습니다.",
+        meira: "무기와 도구는 저의 전문 분야가 아닙니다. 직물 장인으로서, 병사들이 무기를 휴대할 때 입는 복식과 장식을 주민의 입장에서 묻고 싶습니다.",
+        tarun: "무기와 도구는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 무기와 도구를 어떻게 보는지 묻고 싶습니다.",
+        raweran: "무기와 도구는 저의 전문 분야가 아닙니다. 마을 장로로서, 무기와 도구가 전승과 관습과 어떻게 연결되는지 주민의 관점에서 묻고 싶습니다."
+      },
+      warhistory: {
+        ruwata: "전쟁과 평화의 역사는 저의 전문 분야가 아닙니다. 악기 제작자로서, 전쟁과 평화 시 쓰이는 소리와 악기 전통을 주민의 입장에서 묻고 싶습니다.",
+        meira: "전쟁과 평화의 역사는 저의 전문 분야가 아닙니다. 직물 장인으로서, 전쟁과 평화 시 병사들이 입는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+        tarun: "전쟁과 평화의 역사는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 전쟁과 평화를 어떻게 기억하는지 묻고 싶습니다.",
+        raweran: "전쟁과 평화의 역사, 과거 건국 전승과 나가·가루다 관련 역사를 구전과 함께 살피는 편이 좋습니다."
+      },
+      symbol: {
+        ruwata: "군사적 상징과 의례는 저의 전문 분야가 아닙니다. 악기 제작자로서, 군사 의례에서 쓰이는 소리와 악기 전통을 주민의 입장에서 묻고 싶습니다.",
+        meira: "군사적 상징과 의례는 저의 전문 분야가 아닙니다. 직물 장인으로서, 군사 의례에서 쓰이는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+        tarun: "군사적 상징과 의례는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 군사적 상징과 의례를 어떻게 보는지 묻고 싶습니다.",
+        raweran: "군사적 상징과 의례는 저의 전문 분야가 아닙니다. 마을 장로로서, 군사적 상징과 의례가 전승과 관습과 어떻게 연결되는지 주민의 관점에서 묻고 싶습니다."
       },
       ritual: {
         ruwata: "의례에서 쓰이는 소리와 악기 전통을 먼저 살피는 편이 좋습니다.",
@@ -290,6 +335,36 @@
       meira: "음악과 악기는 제 전문 분야가 아니지만, 직물 장인으로서 주민의 입장에서 지켜보겠습니다.",
       tarun: "사람들이 실제로 접하고 즐길 수 있을지, 젊은 주민의 관점에서 묻고 싶습니다.",
       raweran: "음악과 악기는 제 전문 분야가 아니지만, 마을 장로로서 의례와 소리의 전통이 관습과 어떻게 연결되는지 묻고 싶습니다."
+    },
+    military: {
+      ruwata: "군사 활동에서 사용되는 신호와 악기, 전통 의례의 소리를 먼저 살피는 편이 좋습니다.",
+      meira: "군사와 방위는 저의 전문 분야가 아니지만, 직물 장인으로서 병사들의 복식과 활동에 적합한 직물과 장식을 주민의 입장에서 묻고 싶습니다.",
+      tarun: "강과 수상 생활에서의 방위 및 주민의 관점에서, 일반 주민들이 군사 활동을 어떻게 바라보는지 묻고 싶습니다.",
+      raweran: "군사와 방위는 저의 전문 분야가 아니지만, 마을 장로로서 과거 건국 전승과 나가·가루다 관련 역사, 방위 관습을 주민의 관점에서 묻고 싶습니다."
+    },
+    martial: {
+      ruwata: "무술과 전통 신체문화는 저의 전문 분야가 아닙니다. 악기 제작자로서, 무술 연습 시 쓰이는 소리와 리듬의 전통을 주민의 입장에서 묻고 싶습니다.",
+      meira: "무술과 전통 신체문화는 저의 전문 분야가 아닙니다. 직물 장인으로서, 무술 수련 시 병사들이 입는 옷과 직물의 실용성을 주민의 입장에서 묻고 싶습니다.",
+      tarun: "무술과 전통 신체문화는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 무술을 어떻게 접하고 배울지 묻고 싶습니다.",
+      raweran: "무술과 전통 신체문화는 제 전문 분야가 아닙니다. 마을 장로로서, 무술이 전승과 관습과 어떻게 연결되는지 주민의 관점에서 묻고 싶습니다."
+    },
+    weapon: {
+      ruwata: "무기와 도구는 저의 전문 분야가 아닙니다. 악기 제작자로서, 무기와 도구가 마을의 소리와 풍경에 미치는 영향을 주민의 입장에서 묻고 싶습니다.",
+      meira: "무기와 도구는 저의 전문 분야가 아닙니다. 직물 장인으로서, 병사들이 무기를 휴대할 때 입는 복식과 장식을 주민의 입장에서 묻고 싶습니다.",
+      tarun: "무기와 도구는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 무기와 도구를 어떻게 보는지 묻고 싶습니다.",
+      raweran: "무기와 도구는 저의 전문 분야가 아닙니다. 마을 장로로서, 무기와 도구가 전승과 관습과 어떻게 연결되는지 주민의 관점에서 묻고 싶습니다."
+    },
+    warhistory: {
+      ruwata: "전쟁과 평화의 역사는 저의 전문 분야가 아닙니다. 악기 제작자로서, 전쟁과 평화 시 쓰이는 소리와 악기 전통을 주민의 입장에서 묻고 싶습니다.",
+      meira: "전쟁과 평화의 역사는 저의 전문 분야가 아닙니다. 직물 장인으로서, 전쟁과 평화 시 병사들이 입는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+      tarun: "전쟁과 평화의 역사는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 전쟁과 평화를 어떻게 기억하는지 묻고 싶습니다.",
+      raweran: "전쟁과 평화의 역사, 과거 건국 전승과 나가·가루다 관련 역사를 구전과 함께 살피는 편이 좋습니다."
+    },
+    symbol: {
+      ruwata: "군사적 상징과 의례는 저의 전문 분야가 아닙니다. 악기 제작자로서, 군사 의례에서 쓰이는 소리와 악기 전통을 주민의 입장에서 묻고 싶습니다.",
+      meira: "군사적 상징과 의례는 저의 전문 분야가 아닙니다. 직물 장인으로서, 군사 의례에서 쓰이는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+      tarun: "군사적 상징과 의례는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 군사적 상징과 의례를 어떻게 보는지 묻고 싶습니다.",
+      raweran: "군사적 상징과 의례는 저의 전문 분야가 아닙니다. 마을 장로로서, 군사적 상징과 의례가 전승과 관습과 어떻게 연결되는지 주민의 관점에서 묻고 싶습니다."
     }
   };
 
@@ -462,6 +537,121 @@
     }
   };
 
+  TOPIC_PROPOSALS.military = {
+    ruwata: {
+      support: { point: "군사 활동에서 쓰이는 신호와 악기, 의례의 소리를 먼저 살피기", themes: ["craft-check", "intergenerational"] },
+      cautious: { point: "군사 결정이 기존 소리 전통과 어떻게 다른지 비교하기", themes: ["record-compare", "intergenerational"] },
+      conditional: { point: "군사 활동 범위와 소리 기준을 먼저 합의하기", themes: ["scope-rollback", "intergenerational"] }
+    },
+    meira: {
+      support: { point: "병사들의 복식과 활동에 적합한 직물과 장식을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "군사 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "군사 활동 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "강과 수상 생활에서의 방위 및 주민의 관점을 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "군사 활동 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "군사 활동 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "과거 건국 전승과 나가·가루다 관련 역사, 방위 관습을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 군사 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "군사 활동과 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.martial = {
+    ruwata: {
+      support: { point: "무술 연습 시 쓰이는 소리와 리듬의 전통을 먼저 살피기", themes: ["craft-check", "intergenerational"] },
+      cautious: { point: "무술 결정이 기존 소리 전통과 어떻게 다른지 비교하기", themes: ["record-compare", "intergenerational"] },
+      conditional: { point: "무술 수련 범위와 소리 기준을 먼저 합의하기", themes: ["scope-rollback", "intergenerational"] }
+    },
+    meira: {
+      support: { point: "무술 수련 시 병사들이 입는 옷과 직물의 실용성을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "무술 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "무술 수련 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "일반 주민들이 무술을 어떻게 접하고 배울지 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "무술 수련 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "무술 수련 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "무술이 전승과 관습과 연결되는 방식을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 무술 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "무술과 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.weapon = {
+    ruwata: {
+      support: { point: "무기와 도구가 마을의 소리와 풍경에 미치는 영향을 주민의 입장에서 살피기", themes: ["craft-check", "social-check"] },
+      cautious: { point: "무기와 도구 결정이 기존 마을 분위기와 어떻게 다른지 비교하기", themes: ["record-compare", "social-check"] },
+      conditional: { point: "무기와 도구 범위와 유지보수 조건을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    meira: {
+      support: { point: "병사들이 무기를 휴대할 때 입는 복식과 장식을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "무기와 도구 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "무기와 도구 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "일반 주민들이 무기와 도구를 어떻게 보는지 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "무기와 도구 사용 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "무기와 도구 사용 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "무기와 도구가 전승과 관습과 연결되는 방식을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 무기와 도구 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "무기와 도구와 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.warhistory = {
+    ruwata: {
+      support: { point: "전쟁과 평화 시 쓰이는 소리와 악기 전통을 먼저 살피기", themes: ["craft-check", "intergenerational"] },
+      cautious: { point: "전쟁과 평화 결정이 기존 소리 전통과 어떻게 다른지 비교하기", themes: ["record-compare", "intergenerational"] },
+      conditional: { point: "전쟁과 평화 범위와 소리 기준을 먼저 합의하기", themes: ["scope-rollback", "intergenerational"] }
+    },
+    meira: {
+      support: { point: "전쟁과 평화 시 병사들이 입는 옷과 천의 방식을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "전쟁과 평화 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "전쟁과 평화 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "일반 주민들이 전쟁과 평화를 어떻게 기억하는지 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "전쟁과 평화 논의 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "전쟁과 평화 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "과거 건국 전승과 나가·가루다 관련 역사를 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 전쟁과 평화 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "전쟁과 평화와 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.symbol = {
+    ruwata: {
+      support: { point: "군사 의례에서 쓰이는 소리와 악기 전통을 먼저 살피기", themes: ["craft-check", "intergenerational"] },
+      cautious: { point: "군사적 상징 결정이 기존 소리 전통과 어떻게 다른지 비교하기", themes: ["record-compare", "intergenerational"] },
+      conditional: { point: "군사적 상징 범위와 소리 기준을 먼저 합의하기", themes: ["scope-rollback", "intergenerational"] }
+    },
+    meira: {
+      support: { point: "군사 의례에서 쓰이는 옷과 천의 방식을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "군사적 상징 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "군사적 상징 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "일반 주민들이 군사적 상징과 의례를 어떻게 보는지 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "군사적 상징과 의례 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "군사적 상징과 의례 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "군사적 상징과 의례가 전승과 관습과 연결되는 방식을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 군사적 상징과 의례 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "군사적 상징과 의례와 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
   TOPIC_PROPOSALS.language = TOPIC_PROPOSALS.naming;
   TOPIC_PROPOSALS.history = TOPIC_PROPOSALS.society;
 
@@ -536,6 +726,36 @@
       meira: "음악과 악기가 주민 생활에 미치는 영향",
       tarun: "사람들이 실제로 접하고 즐기는 음악과 악기",
       raweran: "음악과 소리 전통이 관습과 연결되는 방식"
+    },
+    military: {
+      ruwata: "군사 활동에서 쓰이는 신호와 악기, 의례의 소리",
+      meira: "병사들의 복식과 활동에 적합한 직물과 장식",
+      tarun: "강과 수상 생활에서의 방위 및 주민의 관점",
+      raweran: "과거 건국 전승과 나가·가루다 관련 역사, 방위 관습"
+    },
+    martial: {
+      ruwata: "무술 연습 시 쓰이는 소리와 리듬의 전통",
+      meira: "무술 수련 시 병사들이 입는 옷과 직물의 실용성",
+      tarun: "일반 주민들이 무술을 어떻게 접하고 배우는 방식",
+      raweran: "무술이 전승과 관습과 연결되는 방식"
+    },
+    weapon: {
+      ruwata: "무기와 도구가 마을의 소리와 풍경에 미치는 영향",
+      meira: "병사들이 무기를 휴대할 때 입는 복식과 장식",
+      tarun: "일반 주민들이 무기와 도구를 바라보는 방식",
+      raweran: "무기와 도구가 전승과 관습과 연결되는 방식"
+    },
+    warhistory: {
+      ruwata: "전쟁과 평화 시 쓰이는 소리와 악기 전통",
+      meira: "전쟁과 평화 시 병사들이 입는 옷과 천의 방식",
+      tarun: "일반 주민들이 전쟁과 평화를 기억하는 방식",
+      raweran: "과거 건국 전승과 나가·가루다 관련 역사, 구전"
+    },
+    symbol: {
+      ruwata: "군사 의례에서 쓰이는 소리와 악기 전통",
+      meira: "군사 의례에서 쓰이는 옷과 천의 방식",
+      tarun: "일반 주민들이 군사적 상징과 의례를 바라보는 방식",
+      raweran: "군사적 상징과 의례가 전승과 관습과 연결되는 방식"
     }
   };
 
@@ -552,7 +772,12 @@
     { match: /나가족/, item: "나가족의 감찰·중재·추방 또는 복권 권한의 근거와 한계" },
     { match: /동화/, item: "동화가 자발적 합의였는지 제도적 강제였는지 보여 주는 기록" },
     { match: /지상|지구/, item: "‘지상’ 표현과 지하세계 인식이 작명·사회 원리에 미치는 영향" },
-    { match: /차별|세습|특권/, item: "출신 표지를 금지하지 않았을 때 생길 차별·세습 특권의 위험" }
+    { match: /차별|세습|특권/, item: "출신 표지를 금지하지 않았을 때 생길 차별·세습 특권의 위험" },
+    { match: /군사|방위|병사|군인/, item: "군사·방위 체계가 기존 마을 관습과 어떻게 연결되는지" },
+    { match: /무술|무예/, item: "무술과 전통 신체문화가 전승과 관습과 연결되는 방식" },
+    { match: /무기|도구|창|작살|단검|부채/, item: "무기와 도구가 마을의 소리와 풍경, 문화적 역할에 미치는 영향" },
+    { match: /전쟁|평화/, item: "전쟁과 평화의 역사, 과거 건국 전승과 나가·가루다 관련 역사" },
+    { match: /상징|의례/, item: "군사적 상징과 의례가 전승과 관습과 연결되는 방식" }
   ];
 
   var OPINION_TEMPLATES = {
@@ -860,6 +1085,11 @@
     if (/(의복|직물|옷감|문양|염색|복식|의상|천|바느질|장신구)/.test(normalized)) lenses.push("clothing");
     if (/(음악|악기|소리|노래|연주|수랄라|수타리|리듬|선율|북소리)/.test(normalized)) lenses.push("music");
     if (/(사회|규칙|계급|신분|마을|공동체|제도|분쟁|합의|주민|정치|행사|구성원|출신|혈통|차별|세습|동화|소속|책임|기여|약속)/.test(normalized)) lenses.push("society");
+    if (/(군사|방위|병사|군인|무력|전쟁|평화|방어|공격|군대|수비|경계|초소|요새|성곽|요새화)/.test(normalized)) lenses.push("military");
+    if (/(무술|무예|전통 신체|실랏|무에타이|격투|체술|신체훈련|무도|무예수련)/.test(normalized)) lenses.push("martial");
+    if (/(무기|도구|창|작살|단검|부채|활|화살|칼|검|창술|검술|무장|무장해제|호신)/.test(normalized)) lenses.push("weapon");
+    if (/(전쟁|평화|전승|건국|나가|가루다|과거|옛날|전투|전사)/.test(normalized)) lenses.push("warhistory");
+    if (/(상징|의례|축성|신성|문화적 역할|상징물|의식|전통 의식)/.test(normalized)) lenses.push("symbol");
 
     if (!lenses.length) lenses.push("default");
 
@@ -891,7 +1121,7 @@
       if (/미정|미결정|결정되지|정리되지/.test(trimmed)) status = "미정";
       else if (/가안/.test(trimmed)) status = "가안";
       else if (/확정/.test(trimmed)) status = "확정";
-      var hasSignal = /(제안|원칙|미정|확정|가안|지양|지향|금지|차별|동화|나가족|성씨|혈통|출신|지상|지구|공동체|약속|책임|기여)/.test(trimmed);
+      var hasSignal = /(제안|원칙|미정|확정|가안|지양|지향|금지|차별|동화|나가족|성씨|혈통|출신|지상|지구|공동체|약속|책임|기여|군사|방위|무술|무예|무기|도구|창|작살|단검|부채|전쟁|평화|전승|상징|의례|의복|직물|의례)/.test(trimmed);
       if (trimmed.length >= 18 && hasSignal) {
         claims.push({ text: clip(trimmed, 180), status: status });
       }
@@ -925,7 +1155,16 @@
       /(이용[^\s,.;]*)/g,
       /(기억[^\s,.;]*)/g,
       /(전승[^\s,.;]*)/g,
-      /(관습[^\s,.;]*)/g
+      /(관습[^\s,.;]*)/g,
+      /(wataha\s*창[^\s,.;]*|창[^\s,.;]*)/g,
+      /(Tema\s*Welan[^\s,.;]*)/g,
+      /(무술[^\s,.;]*)/g,
+      /(부채[^\s,.;]*)/g,
+      /(단검[^\s,.;]*)/g,
+      /(군사[^\s,.;]*)/g,
+      /(방위[^\s,.;]*)/g,
+      /(무장[^\s,.;]*)/g,
+      /(호신[^\s,.;]*)/g
     ];
 
     patterns.forEach(function (pattern) {
@@ -943,7 +1182,33 @@
     return elements.slice(0, 6);
   }
 
-  function focusFor(claims, topic) {
+  function categorizeMemo(memo) {
+    var result = { theme: "", keyElements: [], undecided: [], reviewQuestions: [] };
+    var text = safeText(memo);
+    var sentences = splitSentences(text);
+
+    sentences.forEach(function (sentence) {
+      var trimmed = sentence.trim();
+      if (isMemoStatusLine(trimmed)) return;
+      var isUndecided = /미정|미결정|아직 정리|결정되지/.test(trimmed);
+      var cleaned = trimmed.replace(/^\d+\.\s*/, "");
+
+      if (isUndecided) {
+        result.undecided.push(clip(cleaned, 120));
+      } else {
+        result.keyElements.push(clip(cleaned, 120));
+        result.reviewQuestions.push("이 안건의 “" + clip(cleaned, 60) + "” 부분은 어떻게 검토할 것인가?");
+      }
+    });
+
+    if (!result.theme && sentences.length) {
+      result.theme = clip(sentences[0].replace(/^\d+\.\s*/, "").trim(), 80);
+    }
+
+    return result;
+  }
+
+  function focusFor(claims, topic, memoElements) {
     var text = safeText(topic) + " " + (claims || []).map(function (claim) { return claim.text; }).join(" ");
     var normalized = normalize(text);
     var patterns = [
@@ -957,15 +1222,28 @@
       var match = normalized.match(patterns[i]);
       if (match && match[0]) return clip(match[0].replace(/\s+/g, " ").trim(), 56);
     }
+    // 미정 상태인 주장은 핵심 쟁점으로 선택하지 않음 (독립적으로 검토해야 할 항목)
+    var nonUndecided = (claims || []).filter(function (claim) { return claim.status !== "미정"; });
     var preferred = null;
-    (claims || []).some(function (claim) {
-      if (/제안|원칙|지양|미정|가안|동화|나가족|성씨/.test(claim.text)) {
+    (nonUndecided.length ? nonUndecided : claims || []).some(function (claim) {
+      if (/제안|원칙|지양|가안|동화|나가족|성씨|군사|방위|무술|무예|무기|도구|창|작살|단검|부채|전쟁|평화|전승|상징|의례/.test(claim.text)) {
         preferred = claim;
         return true;
       }
       return false;
     });
-    if (!preferred && claims && claims.length) preferred = claims[0];
+      if (!preferred) {
+      if (nonUndecided.length) preferred = nonUndecided[0];
+      else if (claims && claims.length) preferred = claims[0];
+    }
+    if (!preferred && memoElements && memoElements.length) {
+      // memoElements를 fallback으로 사용 (미정 상태 항목 제외)
+      var nonUndecidedElements = memoElements.filter(function (el) {
+        return !/미정|미결정|아직 정리|결정되지/.test(el);
+      });
+      if (nonUndecidedElements.length) return clip(nonUndecidedElements[0], 56);
+      return clip(memoElements[0], 56);
+    }
     return preferred ? clip(preferred.text, 56) : clip(topic, 56);
   }
 
@@ -1284,6 +1562,7 @@
       text: safeText(values.text).trim(),
       refs: values.refs || [],
       replyTo: values.replyTo || "",
+      memoElementRef: values.memoElementRef || "",
       createdAt: nowIso()
     };
     return turn;
@@ -1331,9 +1610,10 @@
       lenses: analysisLenses,
       claims: analysisClaims,
       signals: analysisSignals,
-      focus: focusFor(analysisClaims, topic),
+      focus: focusFor(analysisClaims, topic, extractMemoElements(memo || "")),
       memoStatus: memoStatusCounts(memo),
       memoElements: extractMemoElements(memo || ""),
+      memoCategories: categorizeMemo(memo || ""),
       stances: {},
       lore: lore
     };
@@ -1380,15 +1660,35 @@
     var memoElements = meeting.analysis.memoElements || [];
     var memoElement = "";
     var expertise = NPC_EXPERTISE[npc.id] || [];
+
+    // 각 NPC의 전문성에 가장 잘 맞는 메모 요소를 선택 (중복 방지)
+    var usedElements = meeting.turns
+      .filter(function (turn) { return turn.phase === "opinion" && turn.npcId && turn.npcId !== npc.id; })
+      .map(function (turn) { return turn.memoElementRef || ""; });
+
     for (var i = 0; i < memoElements.length; i += 1) {
       var el = memoElements[i];
+      if (usedElements.indexOf(el) !== -1) continue; // 이미 다른 NPC가 사용한 요소는 스킵
       var lowerEl = el.toLowerCase();
-      if (expertise.indexOf("music") !== -1 && /음악|악기|소리|노래|의례/.test(lowerEl)) { memoElement = el; break; }
-      if (expertise.indexOf("clothing") !== -1 && /의복|직물|옷감|문양|염색|복식|천|석상/.test(lowerEl)) { memoElement = el; break; }
-      if (expertise.indexOf("monument") !== -1 && /석상|기념물|기념|조각|상|탑|비석/.test(lowerEl)) { memoElement = el; break; }
-      if (expertise.indexOf("history") !== -1 && /건국|시조|조상|구전|전통|유래|기억|역사/.test(lowerEl)) { memoElement = el; break; }
-      if (expertise.indexOf("religion") !== -1 && /사원|제사|제단|신성|예배|기도|의례|의식/.test(lowerEl)) { memoElement = el; break; }
-      if (expertise.indexOf("society") !== -1 && /주민|방문|이용|사회|공동체|생활|접근/.test(lowerEl)) { memoElement = el; break; }
+      var matched = false;
+      if (expertise.indexOf("music") !== -1 && /음악|악기|소리|노래|의례/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("clothing") !== -1 && /의복|직물|옷감|문양|염색|복식|천|석상/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("monument") !== -1 && /석상|기념물|기념|조각|상|탑|비석/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("history") !== -1 && /건국|시조|조상|구전|전통|유래|기억|역사/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("religion") !== -1 && /사원|제사|제단|신성|예배|기도|의례|의식/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("society") !== -1 && /주민|방문|이용|사회|공동체|생활|접근/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("military") !== -1 && /군사|방위|병사|군인|무력|방어|공격|군대|수비|경계|창|작살/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("martial") !== -1 && /무술|무예|실랏|무에타이|격투|체술|신체훈련|무도/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("weapon") !== -1 && /무기|도구|창|작살|단검|부채|활|화살|칼|검|무장|호신/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("warhistory") !== -1 && /전쟁|평화|전승|건국|나가|가루다|과거|옛날|전투|전사/.test(lowerEl)) { matched = true; }
+      else if (expertise.indexOf("symbol") !== -1 && /상징|의례|축성|신성|문화적 역할|상징물|의식|전통 의식/.test(lowerEl)) { matched = true; }
+      if (matched) { memoElement = el; break; }
+    }
+    if (!memoElement && memoElements.length) {
+      // 사용되지 않은 첫 번째 요소 fallback
+      for (var j = 0; j < memoElements.length; j += 1) {
+        if (usedElements.indexOf(memoElements[j]) === -1) { memoElement = memoElements[j]; break; }
+      }
     }
     if (!memoElement && memoElements.length) memoElement = memoElements[0];
 
@@ -1416,6 +1716,7 @@
       keyPoint: proposal.point,
       themes: proposal.themes,
       text: fill(template, values),
+      memoElementRef: memoElement || "",
       refs: entry ? [{ id: entry.id, t: entry.t, s: entry.s }] : []
     });
   }
