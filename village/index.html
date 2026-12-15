@@ -30,6 +30,7 @@
     <button id="time-toggle" type="button">시간 일시정지</button>
     <button id="behavior-toggle" type="button">자동 행동: 켜짐</button>
     <button id="meeting-toggle" type="button">NPC 회의</button>
+    <button id="meeting-ai-toggle" type="button">AI 의견 회의</button>
   </div>
 </div>
 
@@ -221,6 +222,22 @@
     <div id="meeting-body" class="meeting-body"></div>
   </section>
 
+  <!-- AI NPC 의견 회의 패널 (규칙 기반 회의와 분리) -->
+  <section
+    id="ai-meeting-panel"
+    class="meeting-panel meeting-ai-panel hidden"
+    aria-labelledby="ai-meeting-title"
+  >
+    <header class="meeting-header">
+      <div>
+        <h2 id="ai-meeting-title">AI NPC 의견 회의</h2>
+        <p>네 NPC의 의견을 순서대로 생성합니다. 결과는 Proposal이며 공식 설정이 아닙니다.</p>
+      </div>
+      <button id="ai-meeting-close" class="meeting-close" type="button" aria-label="AI 회의 패널 닫기">✕</button>
+    </header>
+    <div id="ai-meeting-body" class="meeting-body"></div>
+  </section>
+
   <a
     id="archive-link"
     href="https://jjunjjun2010.github.io/nyekora-archive/"
@@ -242,5 +259,6 @@
   <script src="meeting-ai-client.js"></script>
   <script src="meeting-ai-engine.js"></script>
   <script src="meeting-ui.js"></script>
+  <script src="meeting-ai-ui.js"></script>
 </body>
 </html>
