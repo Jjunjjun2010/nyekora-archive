@@ -21,6 +21,19 @@
   var LORE_STATUSES = { Canon: true, Proposal: true, Unknown: true, Conflict: true };
   var DEFAULT_LORE_LIMIT = 6;
 
+  // 이 스크립트의 위치를 기준으로 meeting-npcs.js를 찾을 수 있게 한다.
+  var SELF_SRC = (function () {
+    try {
+      return global.document && global.document.currentScript
+        ? global.document.currentScript.src
+        : "";
+    } catch (error) {
+      return "";
+    }
+  })();
+  var SCRIPT_BASE = SELF_SRC ? SELF_SRC.replace(/[^/]*$/, "") : "village/";
+  var npcLoadPromise = null;
+
   function safeText(value) {
     return value == null ? "" : String(value);
   }
@@ -72,6 +85,75 @@
       });
     });
     return out.slice(0, max);
+  }
+
+  /**
+   * 여러 형태의 NPC 제공자에서 목록을 최대한 복원한다.
+   * - list()가 정상 배열을 주면 사용
+   * - list()가 비었으면 get(id)로 4명을 직접 조회
+   */
+  function providerList(provider) {
+    var list = [];
+    if (!provider || typeof provider !== "object") return list;
+
+    if (typeof provider.list === "function") {
+      try {
+        var raw = provider.list();
+        if (Array.isArray(raw)) list = raw.slice();
+      } catch (error) {
+        list = [];
+      }
+    }
+
+    if (!list.length && typeof provider.get === "function") {
+      ALLOWED_NPC_IDS.forEach(function (id) {
+        try {
+          var npc = provider.get(id);
+          if (npc) list.push(npc);
+        } catch (error) {
+          // 개별 조회 실패는 무시하고 다음 id를 시도한다.
+        }
+      });
+    }
+
+    return list;
+  }
+
+  /**
+   * NPC 제공자가 없을 때 기존 meeting-npcs.js를 동적으로 다시 불러온다.
+   * 프로필을 새로 만들지 않고 기존 파일만 재사용한다.
+   */
+  function loadNpcScript() {
+    if (npcLoadPromise) return npcLoadPromise;
+    if (!global.document || typeof global.document.createElement !== "function") {
+      npcLoadPromise = Promise.resolve(null);
+      return npcLoadPromise;
+    }
+    npcLoadPromise = new Promise(function (resolve) {
+      var script = global.document.createElement("script");
+      script.src = SCRIPT_BASE + "meeting-npcs.js?v=" + encodeURIComponent(VERSION);
+      script.async = true;
+      script.onload = function () {
+        resolve(global.NyekoraMeetingNpcs || null);
+      };
+      script.onerror = function () {
+        resolve(null);
+      };
+      (global.document.head || global.document.body).appendChild(script);
+    });
+    return npcLoadPromise;
+  }
+
+  async function resolveNpcList(explicit) {
+    // 명시 목록이 있으면 우선 사용하되, 빈 배열은 '미지정'으로 취급한다.
+    if (Array.isArray(explicit) && explicit.length) return explicit;
+
+    var list = providerList(global.NyekoraMeetingNpcs);
+    if (list.length) return list;
+
+    var loaded = await loadNpcScript();
+    list = providerList(loaded || global.NyekoraMeetingNpcs);
+    return list;
   }
 
   /**
@@ -139,11 +221,7 @@
    */
   async function generateOpinions(options) {
     var opts = options || {};
-    var list = Array.isArray(opts.npcs)
-      ? opts.npcs
-      : (global.NyekoraMeetingNpcs && typeof global.NyekoraMeetingNpcs.list === "function"
-        ? global.NyekoraMeetingNpcs.list()
-        : []);
+    var list = await resolveNpcList(opts.npcs);
 
     var selected = [];
     list.forEach(function (npc) {
@@ -152,7 +230,11 @@
         selected.push(safe);
       }
     });
-    if (!selected.length) throw new Error("회의용 NPC 정보를 찾지 못했습니다.");
+    if (!selected.length) {
+      throw new Error(
+        "회의용 NPC 정보를 찾지 못했습니다. meeting-npcs.js 로드 여부와 window.NyekoraMeetingNpcs를 확인해 주세요."
+      );
+    }
 
     var lore = sanitizeLore(opts.lore, DEFAULT_LORE_LIMIT);
     var results = [];
@@ -216,6 +298,8 @@
     sanitizeNpc: sanitizeNpc,
     sanitizeLore: sanitizeLore,
     collectLore: collectLore,
+    providerList: providerList,
+    resolveNpcList: resolveNpcList,
     generateOpinion: generateOpinion,
     generateOpinions: generateOpinions,
     demo: demo

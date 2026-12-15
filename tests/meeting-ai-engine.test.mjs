@@ -140,6 +140,54 @@ test("demo returns Proposal metadata and four opinions", async () => {
   assert.deepEqual(result.lore.map((item) => item.id), ["a"]);
 });
 
+test("generateOpinions treats an empty npcs array as not provided", async () => {
+  setNpcProvider();
+  let calls = 0;
+  globalThis.NyekoraMeetingAI = {
+    async opinion(payload) {
+      calls += 1;
+      return { ok: true, opinion: makeOpinion(payload.npc.id, "조건부", payload.npc.id) };
+    }
+  };
+
+  const opinions = await engine.generateOpinions({
+    topic: "t",
+    memo: "m",
+    npcs: [],
+    lore: []
+  });
+  assert.equal(calls, 4);
+  assert.equal(opinions.length, 4);
+});
+
+test("NPC list falls back to get(id) when list() is empty", () => {
+  const provider = {
+    list() {
+      return [];
+    },
+    get(id) {
+      return NPC_LIST.find((npc) => npc.id === id) || null;
+    }
+  };
+  assert.equal(engine.providerList(provider).length, 4);
+});
+
+test("resolveNpcList uses the provider when no explicit list is given", async () => {
+  setNpcProvider();
+  const list = await engine.resolveNpcList();
+  assert.equal(list.length, 4);
+  assert.deepEqual(list.map((npc) => npc.id), ["ruwata", "meira", "tarun", "raweran"]);
+});
+
+test("missing NPC provider produces a diagnostic error", async () => {
+  delete globalThis.NyekoraMeetingNpcs;
+  delete globalThis.NyekoraMeetingAI;
+  await assert.rejects(
+    () => engine.generateOpinions({ topic: "t", memo: "m", lore: [] }),
+    /meeting-npcs\.js|NyekoraMeetingNpcs/
+  );
+});
+
 test("generateOpinion requires a valid client", async () => {
   setNpcProvider();
   delete globalThis.NyekoraMeetingAI;
