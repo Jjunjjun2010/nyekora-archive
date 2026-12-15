@@ -279,3 +279,43 @@ supabase functions deploy chat   # 공용 모듈로 리팩터링된 기존 Ruwat
 NyekoraMeetingAI.test().then(console.log)
 ```
 
+### 12-7. AI NPC 의견 생성 (2단계)
+기존 규칙 기반 엔진과 분리된 `village/meeting-ai-engine.js`가 NPC별 의견을 생성합니다.
+이번 단계에서는 **의견 생성만** 구현했고, 토론·사용자 반응·최종 보고서·새 UI는 아직 없습니다.
+
+호출 흐름:
+1. 사용자가 회의 주제·메모를 입력한다.
+2. 클라이언트가 `NyekoraLore.getRelevant`로 관련 기록관 자료만 고른다(상태 포함).
+3. NPC마다 순서대로 `meeting-ai`의 `opinion` action을 호출한다.
+   - 앞 NPC의 요약을 다음 NPC에게 전달해 같은 관점 반복을 줄인다.
+4. 서버가 NPC 프로필·메모 원문·기록관 상태·규칙을 담은 프롬프트를 만들고 GLM을 호출한다.
+5. 서버가 응답 JSON을 검증한다. 형식이 어긋나면 1회 복구 요청 후, 그래도 실패하면 안전하게 오류를 반환한다.
+6. 결과는 항상 `Proposal`이며 Canon을 변경하지 않는다.
+
+응답 필드: `npcId`, `stance`(찬성/반대/조건부/보류), `opinion`, `focusElement`, `reasoning`, `questions`, `sourceRefs`, `uncertainties`.
+- `sourceRefs`는 서버가 실제로 전달한 기록관 id만 남긴다(없는 id는 제거).
+- 사용자가 메모에서 미정이라고 한 요소가 의견에 등장하면 `uncertainties`에 미정 표시를 자동으로 덧붙인다.
+
+관련 파일:
+| 파일 | 역할 |
+|---|---|
+| `supabase/functions/_shared/meeting-core.mjs` | 프롬프트 구성·응답 JSON 검증 (Edge/Node 공용) |
+| `supabase/functions/meeting-ai/index.ts` | `opinion` action (서버 검증·1회 복구) |
+| `village/meeting-ai-engine.js` | NPC별 의견 생성 오케스트레이션 |
+| `tests/meeting-core.test.mjs` | 프롬프트/파서/미정 보정 테스트 |
+| `tests/meeting-ai-engine.test.mjs` | 순서·이전 의견 전달·로어 필터 테스트 |
+
+브라우저 확인 (로그인 상태, 마을 페이지 콘솔):
+```js
+NyekoraMeetingAIEngine.demo(
+  "니에코라의 군사 또는 무술, 무기 체계",
+  "wataha 창: 물고기를 잡는 작살에서 유래한 대표 무기\nTema Welan의 무술은 실랏·무에타이와 유사\n부채는 방어와 바람을 다루는 도구\n단검의 호신용 사용은 아직 미정이다"
+).then(console.log)
+```
+
+테스트:
+```bash
+node --test tests/meeting-engine.test.mjs tests/meeting-store.test.mjs tests/meeting-ai-client.test.mjs tests/meeting-core.test.mjs tests/meeting-ai-engine.test.mjs
+```
+
+

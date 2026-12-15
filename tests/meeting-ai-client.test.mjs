@@ -164,6 +164,36 @@ test("test() reports authentication and ping success", async () => {
   restoreGlobals();
 });
 
+test("opinion always forces the opinion action", async () => {
+  setConfig();
+  mockSupabase({ access_token: "t" });
+
+  let body = null;
+  globalThis.fetch = async (url, init) => {
+    body = JSON.parse(init.body);
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { ok: true, action: "opinion", opinion: { npcId: "ruwata", stance: "찬성" } };
+      }
+    };
+  };
+
+  const ai = loadFresh();
+  const result = await ai.opinion({
+    action: "ping",
+    topic: "무기",
+    memo: "메모",
+    npc: { id: "ruwata" }
+  });
+
+  assert.equal(result.opinion.npcId, "ruwata");
+  assert.equal(body.action, "opinion");
+  assert.equal(body.topic, "무기");
+  restoreGlobals();
+});
+
 test("client source does not contain server-side API secrets", () => {
   const source = fs.readFileSync(clientPath, "utf8");
   assert.doesNotMatch(source, /OLLAMA_API_KEY/);

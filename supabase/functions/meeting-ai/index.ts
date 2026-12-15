@@ -1,11 +1,12 @@
 /*
   니에코라 마을 - NPC 회의 AI 호출용 Edge Function (meeting-ai)
 
-  목적(1단계: AI 연결 인프라):
-  - 브라우저(GitHub Pages) → 이 함수 → Ollama Cloud(GLM-5.3-Flash)
-  - 기존 Ruwata 대화(chat)와 같은 제공자/엔드포인트/모델/시크릿을 공유한다.
-  - 이번 단계에서는 연결 확인(ping)과 범용 완성(complete)만 제공한다.
-    NPC별 의견·토론·사용자 반응·보고서 생성은 이후 단계에서 action으로 확장한다.
+  목적:
+  - 1단계: AI 연결 인프라(ping / complete)
+  - 2단계: NPC별 의견 생성(opinion)
+
+  - 이번 단계에서 NPC 간 토론, 사용자 반응, 최종 보고서는 아직 구현하지 않는다.
+  - 의견 결과는 항상 Proposal이며 공식 설정(Canon)을 자동 변경하지 않는다.
 
   보안:
   - OLLAMA_API_KEY는 이 함수의 시크릿에만 존재한다. 브라우저로 전달되지 않는다.
@@ -20,7 +21,15 @@
     SUPABASE_URL / SUPABASE_ANON_KEY 는 Edge Function 런타임이 자동 제공한다.
 */
 
-import { chatCompletion, OllamaError } from "../_shared/ollama.ts";
+import { chatCompletion, OllamaError, type OllamaMessage } from "../_shared/ollama.ts";
+import {
+  buildOpinionMessages,
+  buildRepairMessages,
+  normalizeLore,
+  normalizeNpc,
+  normalizePrevious,
+  parseOpinion,
+} from "../_shared/meeting-core.mjs";
 
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") || "*";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -37,6 +46,12 @@ const MIN_OUTPUT_TOKENS = 64;
 const MAX_OUTPUT_TOKENS_LIMIT = 4096;
 const PING_TIMEOUT_MS = 25_000;
 const COMPLETE_TIMEOUT_MS = 45_000;
+const OPINION_TIMEOUT_MS = 45_000;
+const MAX_OPINION_TOKENS = 1600;
+const MAX_OPINION_REPAIR_TOKENS = 1800;
+const MAX_MEMO_CHARS = 12000;
+const MAX_LORE_ITEMS = 6;
+const MAX_PREVIOUS_ITEMS = 3;
 
 type ErrorType =
   | "unauthorized"
@@ -281,6 +296,102 @@ async function handleComplete(payload: Record<string, unknown>): Promise<Respons
   }
 }
 
+/**
+ * NPC별 의견 생성.
+ * - 사용자 메모 원문, 주제, NPC 프로필, 관련 기록관 자료(상태 포함), 이전 NPC 요약을 받는다.
+ * - 서버에서 JSON 형식을 검증하고, 실패하면 1회 복구 요청 후 안전하게 오류를 반환한다.
+ * - 결과는 항상 Proposal 성격의 의견이며 Canon을 변경하지 않는다.
+ */
+async function handleOpinion(payload: Record<string, unknown>): Promise<Response> {
+  const topic = clampText(payload.topic, 200);
+  if (!topic) {
+    return errorResponse(400, "회의 주제가 필요합니다.", "bad_request");
+  }
+
+  const memo = typeof payload.memo === "string" ? payload.memo.trim() : "";
+  if (!memo) {
+    return errorResponse(400, "사용자 메모가 필요합니다.", "bad_request");
+  }
+  if (memo.length > MAX_MEMO_CHARS) {
+    return errorResponse(
+      400,
+      `메모가 너무 깁니다. 최대 ${MAX_MEMO_CHARS}자까지 지원합니다.`,
+      "bad_request",
+    );
+  }
+
+  const npc = normalizeNpc(payload.npc);
+  if (!npc) {
+    return errorResponse(400, "NPC 정보가 올바르지 않습니다.", "bad_request");
+  }
+
+  const lore = normalizeLore(payload.lore, MAX_LORE_ITEMS);
+  const previous = normalizePrevious(payload.previous, MAX_PREVIOUS_ITEMS);
+  const messages = buildOpinionMessages({ topic, memo, npc, lore, previous }) as OllamaMessage[];
+  const allowedSourceIds = lore.map((entry) => entry.id);
+  const started = Date.now();
+
+  let result;
+  try {
+    result = await chatCompletion({
+      messages,
+      temperature: 0.6,
+      maxTokens: MAX_OPINION_TOKENS,
+      timeoutMs: OPINION_TIMEOUT_MS,
+    });
+  } catch (err) {
+    return mapOllamaError(err, "opinion");
+  }
+
+  let parsed = parseOpinion(result.reply, {
+    npcId: npc.id,
+    memo,
+    allowedSourceIds,
+  });
+  let repaired = false;
+
+  if (!parsed.ok) {
+    // 형식이 어긋난 경우 한 번만 복구 요청을 보낸다.
+    const repairMessages = buildRepairMessages(messages, result.reply) as OllamaMessage[];
+    try {
+      const retry = await chatCompletion({
+        messages: repairMessages,
+        temperature: 0.2,
+        maxTokens: MAX_OPINION_REPAIR_TOKENS,
+        timeoutMs: OPINION_TIMEOUT_MS,
+      });
+      repaired = true;
+      result = retry;
+      parsed = parseOpinion(retry.reply, {
+        npcId: npc.id,
+        memo,
+        allowedSourceIds,
+      });
+    } catch (err) {
+      return mapOllamaError(err, "opinion-repair");
+    }
+  }
+
+  if (!parsed.ok) {
+    return errorResponse(
+      502,
+      "AI 의견 형식이 올바르지 않습니다. 다시 시도해 주세요.",
+      "parse_error",
+    );
+  }
+
+  return jsonResponse({
+    ok: true,
+    action: "opinion",
+    status: "Proposal",
+    official: false,
+    model: result.model,
+    opinion: parsed.opinion,
+    repaired,
+    latency_ms: Date.now() - started,
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders() });
@@ -319,9 +430,10 @@ Deno.serve(async (req: Request) => {
 
   console.log("meeting-ai request", { action, user: user.id.slice(0, 8), model: OLLAMA_MODEL });
 
-  // 확장 지점: opinion / debate / reaction / report 는 이후 단계에서 추가한다.
+  // 확장 지점: debate / reaction / report 는 이후 단계에서 추가한다.
   if (action === "ping") return await handlePing();
   if (action === "complete") return await handleComplete(payload);
+  if (action === "opinion") return await handleOpinion(payload);
 
   return errorResponse(
     400,

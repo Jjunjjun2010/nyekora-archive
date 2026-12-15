@@ -151,6 +151,16 @@
     return callAI(body, options);
   }
 
+  function request(payload, options) {
+    return callAI(Object.assign({}, payload || {}), options);
+  }
+
+  function opinion(payload, options) {
+    var body = Object.assign({}, payload || {});
+    body.action = "opinion";
+    return callAI(body, Object.assign({ timeoutMs: 60000 }, options || {}));
+  }
+
   /**
    * 콘솔/개발용 진단. 실제 AI 호출(ping)까지 수행하고 결과를 구조화해 돌려준다.
    */
@@ -204,6 +214,8 @@
     getSession: getSession,
     ping: ping,
     complete: complete,
+    request: request,
+    opinion: opinion,
     test: test
   };
 
