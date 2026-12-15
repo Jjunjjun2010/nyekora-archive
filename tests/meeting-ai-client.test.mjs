@@ -1,0 +1,172 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const clientPath = path.join(here, "..", "village", "meeting-ai-client.js");
+
+function loadFresh() {
+  delete require.cache[require.resolve(clientPath)];
+  return require(clientPath);
+}
+
+function setConfig(overrides) {
+  globalThis.NYEKORA_CLOUD = Object.assign({
+    url: "https://example.supabase.co",
+    anonKey: "anon-public-key"
+  }, overrides || {});
+}
+
+function mockSupabase(session) {
+  globalThis.supabase = {
+    createClient() {
+      return {
+        auth: {
+          async getSession() {
+            return { data: { session: session || null } };
+          }
+        }
+      };
+    }
+  };
+}
+
+function restoreGlobals() {
+  delete globalThis.NYEKORA_CLOUD;
+  delete globalThis.supabase;
+}
+
+test("client reports not configured without cloud config", () => {
+  restoreGlobals();
+  const ai = loadFresh();
+  assert.equal(ai.configured(), false);
+  assert.equal(ai.endpoint(), "");
+});
+
+test("ping sends authenticated request and returns AI payload", async () => {
+  setConfig({ url: "https://example.supabase.co/" });
+  mockSupabase({ access_token: "user-access-token" });
+
+  let captured = null;
+  globalThis.fetch = async (url, init) => {
+    captured = { url, init };
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { ok: true, action: "ping", model: "glm-5.3-flash", reply: "연결 확인 완료" };
+      }
+    };
+  };
+
+  const ai = loadFresh();
+  const result = await ai.ping();
+
+  assert.equal(result.reply, "연결 확인 완료");
+  assert.equal(captured.url, "https://example.supabase.co/functions/v1/meeting-ai");
+  assert.equal(captured.init.method, "POST");
+  assert.equal(captured.init.headers.Authorization, "Bearer user-access-token");
+  assert.equal(captured.init.headers.apikey, "anon-public-key");
+  assert.equal(JSON.parse(captured.init.body).action, "ping");
+  restoreGlobals();
+});
+
+test("ping without a login session rejects before calling the network", async () => {
+  setConfig();
+  mockSupabase(null);
+
+  let called = false;
+  globalThis.fetch = async () => {
+    called = true;
+    throw new Error("should not be called");
+  };
+
+  const ai = loadFresh();
+  await assert.rejects(() => ai.ping(), (err) => {
+    assert.equal(err.code, "not_authenticated");
+    assert.equal(err.status, 401);
+    return true;
+  });
+  assert.equal(called, false);
+  restoreGlobals();
+});
+
+test("http errors are surfaced with status and type", async () => {
+  setConfig();
+  mockSupabase({ access_token: "t" });
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 401,
+    async json() {
+      return { error: "로그인이 필요합니다.", type: "unauthorized" };
+    }
+  });
+
+  const ai = loadFresh();
+  await assert.rejects(() => ai.ping(), (err) => {
+    assert.equal(err.status, 401);
+    assert.equal(err.type, "unauthorized");
+    assert.equal(err.message, "로그인이 필요합니다.");
+    return true;
+  });
+  restoreGlobals();
+});
+
+test("complete always forces the complete action", async () => {
+  setConfig();
+  mockSupabase({ access_token: "t" });
+
+  let body = null;
+  globalThis.fetch = async (url, init) => {
+    body = JSON.parse(init.body);
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { ok: true, action: "complete", reply: "테스트 응답" };
+      }
+    };
+  };
+
+  const ai = loadFresh();
+  const result = await ai.complete({
+    action: "ping",
+    messages: [{ role: "user", content: "안녕" }]
+  });
+
+  assert.equal(result.reply, "테스트 응답");
+  assert.equal(body.action, "complete");
+  assert.deepEqual(body.messages, [{ role: "user", content: "안녕" }]);
+  restoreGlobals();
+});
+
+test("test() reports authentication and ping success", async () => {
+  setConfig();
+  mockSupabase({ access_token: "t" });
+  globalThis.fetch = async () => ({
+    ok: true,
+    status: 200,
+    async json() {
+      return { ok: true, model: "glm-5.3-flash", reply: "연결 확인 완료" };
+    }
+  });
+
+  const ai = loadFresh();
+  const report = await ai.test();
+  assert.equal(report.configured, true);
+  assert.equal(report.authenticated, true);
+  assert.equal(report.ok, true);
+  assert.equal(report.reply, "연결 확인 완료");
+  restoreGlobals();
+});
+
+test("client source does not contain server-side API secrets", () => {
+  const source = fs.readFileSync(clientPath, "utf8");
+  assert.doesNotMatch(source, /OLLAMA_API_KEY/);
+  assert.doesNotMatch(source, /ollama\.com/);
+  assert.doesNotMatch(source, /Bearer\s+[A-Za-z0-9_-]{20,}/);
+});

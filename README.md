@@ -243,3 +243,39 @@ node --test tests/meeting-engine.test.mjs tests/meeting-store.test.mjs
 - 보고서가 7개 항목을 갖추고 항상 Proposal인지
 - 기록관 저장 항목이 Canon으로 자동 승격되지 않는지
 - 회의 기록이 기존 기록관 DB 키를 직접 수정하지 않는지
+
+### 12-6. 회의 AI 연결 인프라 (1단계)
+규칙 기반 엔진은 그대로 두고, 이후 AI 기반 의견·토론으로 확장하기 위한 **연결 인프라만** 먼저 추가했습니다.
+이번 단계에서는 NPC별 프롬프트·토론 엔진·보고서 생성은 아직 구현하지 않습니다.
+
+- 제공자/모델: 기존 Ruwata와 동일한 **Ollama Cloud / `glm-5.3-flash`**
+- 엔드포인트: `https://ollama.com/v1/chat/completions` (OpenAI 호환)
+- 공용 연결 모듈: `supabase/functions/_shared/ollama.ts`
+- 회의 AI 함수: `supabase/functions/meeting-ai/index.ts` (`ping`, `complete` action)
+- 브라우저 래퍼: `village/meeting-ai-client.js` (`NyekoraMeetingAI.ping()` / `.complete()` / `.test()`)
+- 보안: AI 키는 Edge Function 시크릿에만 저장하고, 로그인한 사용자의 액세스 토큰을 검증해 미인증 호출을 차단합니다.
+
+관련 파일:
+| 파일 | 역할 |
+|---|---|
+| `supabase/functions/_shared/ollama.ts` | Ollama Cloud 공용 호출 모듈 |
+| `supabase/functions/meeting-ai/index.ts` | 회의 AI 호출 Edge Function (연결 확인·범용 완성) |
+| `village/meeting-ai-client.js` | 브라우저용 Edge Function 래퍼 |
+| `tests/meeting-ai-client.test.mjs` | 클라이언트 요청/인증/오류 처리 테스트 |
+
+**Supabase Secrets 설정** (대시보드 → Project Settings → Edge Functions → Secrets):
+- `OLLAMA_API_KEY` (필수): Ollama Cloud API 키
+- `OLLAMA_MODEL` (선택): 기본값 `glm-5.3-flash`
+- `ALLOWED_ORIGIN` (선택): 기본값 `*` (운영 시 사이트 주소로 제한 권장)
+
+**배포** (Supabase CLI):
+```bash
+supabase functions deploy meeting-ai
+supabase functions deploy chat   # 공용 모듈로 리팩터링된 기존 Ruwata 함수 (선택)
+```
+
+배포 후 마을 페이지 콘솔에서 아래를 실행하면 연결 상태를 확인할 수 있습니다. (로그인 필요)
+```js
+NyekoraMeetingAI.test().then(console.log)
+```
+

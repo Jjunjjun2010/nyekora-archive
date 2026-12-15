@@ -1,0 +1,212 @@
+/*
+  니에코라 마을 - 회의 AI 클라이언트 (meeting-ai-client.js)
+
+  - 브라우저에서 Supabase Edge Function(meeting-ai)을 호출하는 얇은 래퍼다.
+  - 서버 측 AI API 키는 절대 브라우저에 두지 않는다.
+    여기서는 공개용 anon/publishable 키와 로그인 세션 토큰만 사용한다.
+  - 로그인 세션이 없으면 호출하지 않고 not_authenticated 오류를 돌려준다.
+  - 이번 단계에서는 ping / complete(범용 완성)만 노출한다.
+    NPC 의견·토론·보고서 생성은 이후 단계에서 action을 추가한다.
+
+  사용 예:
+    NyekoraMeetingAI.ping().then(console.log)
+    NyekoraMeetingAI.complete({ messages: [{ role: "user", content: "..." }] })
+    NyekoraMeetingAI.test().then(console.log)   // 콘솔 진단용
+*/
+(function (global) {
+  "use strict";
+
+  var VERSION = "ai-infra-v1";
+  var FUNCTION_NAME = "meeting-ai";
+  var DEFAULT_TIMEOUT_MS = 40000;
+  var clientCache = null;
+
+  function cfg() {
+    return global.NYEKORA_CLOUD || {};
+  }
+
+  function hasCloudConfig() {
+    var c = cfg();
+    return !!(c.url && c.anonKey);
+  }
+
+  function hasSupabaseLib() {
+    return !!(global.supabase && typeof global.supabase.createClient === "function");
+  }
+
+  function configured() {
+    return hasCloudConfig() && hasSupabaseLib();
+  }
+
+  function endpoint() {
+    var c = cfg();
+    if (!c.url) return "";
+    return String(c.url).replace(/\/+$/, "") + "/functions/v1/" + FUNCTION_NAME;
+  }
+
+  function getClient() {
+    if (clientCache) return clientCache;
+    if (!configured()) return null;
+    try {
+      clientCache = global.supabase.createClient(cfg().url, cfg().anonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+      });
+    } catch (error) {
+      clientCache = null;
+    }
+    return clientCache;
+  }
+
+  function makeError(message, code, status, type) {
+    var err = new Error(message || "AI 호출에 실패했습니다.");
+    err.code = code || "";
+    err.status = status || 0;
+    err.type = type || "";
+    return err;
+  }
+
+  async function getSession() {
+    var client = getClient();
+    if (!client || !client.auth) return null;
+    try {
+      var result = await client.auth.getSession();
+      return result && result.data ? result.data.session : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function callAI(body, options) {
+    var opts = options || {};
+    if (!configured()) {
+      throw makeError("클라우드 AI 설정이 없습니다.", "not_configured", 0, "config");
+    }
+
+    var session = await getSession();
+    if (!session || !session.access_token) {
+      throw makeError("AI 회의를 사용하려면 로그인이 필요합니다.", "not_authenticated", 401, "unauthorized");
+    }
+
+    var controller = null;
+    var timer = null;
+    var fetchOptions = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + session.access_token,
+        "apikey": cfg().anonKey
+      },
+      body: JSON.stringify(body || {})
+    };
+
+    if (typeof global.AbortController === "function") {
+      controller = new global.AbortController();
+      fetchOptions.signal = controller.signal;
+      timer = global.setTimeout(function () {
+        try { controller.abort(); } catch (error) { /* ignore */ }
+      }, typeof opts.timeoutMs === "number" ? opts.timeoutMs : DEFAULT_TIMEOUT_MS);
+    }
+
+    var response;
+    try {
+      response = await global.fetch(endpoint(), fetchOptions);
+    } catch (error) {
+      if (timer && global.clearTimeout) global.clearTimeout(timer);
+      var aborted = error && (error.name === "AbortError" || error.code === 20);
+      throw makeError(
+        aborted ? "AI 응답이 지연되고 있습니다." : "AI 서버에 연결하지 못했습니다.",
+        aborted ? "timeout" : "network",
+        0,
+        aborted ? "timeout" : "upstream_error"
+      );
+    }
+    if (timer && global.clearTimeout) global.clearTimeout(timer);
+
+    var data = null;
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = null;
+    }
+
+    if (!response.ok) {
+      var message = data && data.error ? data.error : "AI 서버 오류 (" + response.status + ")";
+      throw makeError(message, "request_failed", response.status, data && data.type ? data.type : "");
+    }
+
+    if (!data || data.ok === false) {
+      throw makeError("AI 응답이 올바르지 않습니다.", "bad_response", response.status, "parse_error");
+    }
+
+    return data;
+  }
+
+  function ping(options) {
+    return callAI({ action: "ping" }, options);
+  }
+
+  function complete(payload, options) {
+    var body = Object.assign({}, payload || {});
+    body.action = "complete";
+    return callAI(body, options);
+  }
+
+  /**
+   * 콘솔/개발용 진단. 실제 AI 호출(ping)까지 수행하고 결과를 구조화해 돌려준다.
+   */
+  async function test() {
+    var out = {
+      version: VERSION,
+      configured: configured(),
+      authenticated: false,
+      endpoint: endpoint(),
+      ok: false,
+      model: "",
+      reply: "",
+      latencyMs: 0,
+      error: null,
+      type: ""
+    };
+
+    if (!out.configured) {
+      out.error = "클라우드 설정 또는 Supabase 라이브러리가 없습니다.";
+      return out;
+    }
+
+    var session = await getSession();
+    out.authenticated = !!(session && session.access_token);
+    if (!out.authenticated) {
+      out.error = "로그인이 필요합니다.";
+      out.type = "unauthorized";
+      return out;
+    }
+
+    var started = Date.now();
+    try {
+      var result = await ping();
+      out.ok = true;
+      out.model = result.model || "";
+      out.reply = result.reply || "";
+    } catch (error) {
+      out.error = error && error.message ? error.message : String(error);
+      out.type = error && error.type ? error.type : "";
+      out.status = error && error.status ? error.status : 0;
+    }
+    out.latencyMs = Date.now() - started;
+    return out;
+  }
+
+  var api = {
+    VERSION: VERSION,
+    FUNCTION_NAME: FUNCTION_NAME,
+    configured: configured,
+    endpoint: endpoint,
+    getSession: getSession,
+    ping: ping,
+    complete: complete,
+    test: test
+  };
+
+  global.NyekoraMeetingAI = api;
+  if (typeof module === "object" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

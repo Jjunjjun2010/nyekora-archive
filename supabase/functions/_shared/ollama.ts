@@ -1,0 +1,126 @@
+/*
+  니에코라 마을 - 공용 Ollama Cloud 연결 유틸리티 (ollama.ts)
+
+  - 기존 Ruwata 대화 Edge Function(supabase/functions/chat)과 동일한 제공자/엔드포인트/모델을 사용한다.
+  - API 키는 Edge Function 시크릿(OLLAMA_API_KEY)에만 존재하며 코드·브라우저에 노출되지 않는다.
+  - 회의 AI(meeting-ai) 등 새 Edge Function이 이 모듈을 공유해 연결 로직 중복을 줄인다.
+
+  시크릿:
+    OLLAMA_API_KEY  (필수) Ollama Cloud API 키
+    OLLAMA_MODEL    (선택) 기본값 glm-5.3-flash
+*/
+
+export const OLLAMA_URL = "https://ollama.com/v1/chat/completions";
+export const DEFAULT_OLLAMA_MODEL = "glm-5.3-flash";
+
+export type OllamaRole = "system" | "user" | "assistant";
+
+export type OllamaMessage = {
+  role: OllamaRole;
+  content: string;
+};
+
+export type OllamaChatOptions = {
+  messages: OllamaMessage[];
+  temperature?: number;
+  maxTokens?: number;
+  timeoutMs?: number;
+  model?: string;
+};
+
+export type OllamaChatResult = {
+  reply: string;
+  finishReason: string;
+  model: string;
+  usage: unknown;
+};
+
+export type OllamaErrorKind = "missing_key" | "network" | "upstream" | "parse";
+
+export class OllamaError extends Error {
+  kind: OllamaErrorKind;
+  status: number;
+  detail: string;
+
+  constructor(kind: OllamaErrorKind, message: string, status = 0, detail = "") {
+    super(message);
+    this.name = "OllamaError";
+    this.kind = kind;
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/**
+ * Ollama Cloud의 OpenAI 호환 chat completions 엔드포인트를 호출한다.
+ * - 키가 없으면 missing_key 오류를 던진다.
+ * - 네트워크/타임아웃은 network, 업스트림 오류는 upstream, JSON 파싱 실패는 parse 오류로 구분한다.
+ * - 빈 응답은 reply="" 로 반환하고, 호출 측에서 empty_response 로 처리한다.
+ */
+export async function chatCompletion(
+  options: OllamaChatOptions,
+): Promise<OllamaChatResult> {
+  const apiKey = Deno.env.get("OLLAMA_API_KEY");
+  if (!apiKey) {
+    throw new OllamaError("missing_key", "OLLAMA_API_KEY is not configured");
+  }
+
+  const model = options.model || Deno.env.get("OLLAMA_MODEL") || DEFAULT_OLLAMA_MODEL;
+  const temperature = typeof options.temperature === "number" ? options.temperature : 0.8;
+  const maxTokens = typeof options.maxTokens === "number" ? options.maxTokens : 1024;
+  const timeoutMs = typeof options.timeoutMs === "number" ? options.timeoutMs : 30_000;
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(OLLAMA_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + apiKey,
+      },
+      body: JSON.stringify({
+        model,
+        messages: options.messages,
+        stream: false,
+        temperature,
+        max_tokens: maxTokens,
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new OllamaError("network", "Ollama request failed", 0, detail);
+  }
+
+  if (!upstream.ok) {
+    const detail = await upstream.text().catch(() => "");
+    throw new OllamaError(
+      "upstream",
+      "Ollama upstream error",
+      upstream.status,
+      detail.slice(0, 500),
+    );
+  }
+
+  let data: unknown;
+  try {
+    data = await upstream.json();
+  } catch {
+    throw new OllamaError("parse", "Ollama response is not valid JSON");
+  }
+
+  const firstChoice = (data as {
+    choices?: Array<{
+      message?: { content?: string };
+      finish_reason?: string;
+    }>;
+    usage?: unknown;
+  })?.choices?.[0];
+
+  return {
+    reply: firstChoice?.message?.content?.trim() ?? "",
+    finishReason: firstChoice?.finish_reason ?? "unknown",
+    model,
+    usage: (data as { usage?: unknown })?.usage ?? null,
+  };
+}

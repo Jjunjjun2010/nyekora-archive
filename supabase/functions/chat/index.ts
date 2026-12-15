@@ -14,10 +14,11 @@
     ALLOWED_ORIGIN  (선택) 허용할 Origin. 기본값 "*"
 */
 
+import { chatCompletion, OllamaError, type OllamaMessage } from "../_shared/ollama.ts";
+
 const OLLAMA_API_KEY = Deno.env.get("OLLAMA_API_KEY");
 const OLLAMA_MODEL = Deno.env.get("OLLAMA_MODEL") || "glm-5.3-flash";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") || "*";
-const OLLAMA_URL = "https://ollama.com/v1/chat/completions";
 
 const RATE_LIMIT = 10;           // IP당 분당 최대 요청 수
 const RATE_WINDOW_MS = 60_000;
@@ -331,33 +332,25 @@ async function summarizeMemory(
     "- facts는 최대 12개, 각 60자 이내로 짧게 쓴다.",
   ].join("\n");
 
-  const upstream = await fetch(OLLAMA_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": "Bearer " + OLLAMA_API_KEY,
-    },
-    body: JSON.stringify({
-      model: OLLAMA_MODEL,
+  let text = "";
+  try {
+    const result = await chatCompletion({
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: existing + "\n\n최근 대화:\n" + transcript },
       ],
-      stream: false,
       temperature: 0.3,
-      max_tokens: MAX_SUMMARY_OUTPUT_TOKENS,
-    }),
-    signal: AbortSignal.timeout(30_000),
-  });
-
-  if (!upstream.ok) {
-    const detail = await upstream.text().catch(() => "");
-    throw new Error(`summary upstream ${upstream.status}: ${detail.slice(0, 200)}`);
+      maxTokens: MAX_SUMMARY_OUTPUT_TOKENS,
+      timeoutMs: 30_000,
+    });
+    text = result.reply;
+  } catch (err) {
+    const status = err instanceof OllamaError ? err.status : 0;
+    const detail = err instanceof OllamaError
+      ? err.detail
+      : (err instanceof Error ? err.message : String(err));
+    throw new Error(`summary upstream ${status}: ${detail.slice(0, 200)}`);
   }
-
-  const data = await upstream.json();
-  const text = (data as { choices?: Array<{ message?: { content?: string } }> })
-    ?.choices?.[0]?.message?.content?.trim() ?? "";
 
   let summary = "";
   let facts: string[] = [];
@@ -446,37 +439,36 @@ Deno.serve(async (req: Request) => {
   const lore = parseLore(payload.lore);
   const memory = parseMemory(payload.memory);
 
-  const ollamaMessages = [
+  const ollamaMessages: OllamaMessage[] = [
     { role: "system", content: buildSystemPrompt(state, lore, memory) },
     ...messages,
   ];
 
-  let upstream: Response;
+  let reply = "";
+  let finishReason = "unknown";
   try {
-    upstream = await fetch(OLLAMA_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + OLLAMA_API_KEY,
-      },
-      body: JSON.stringify({
-        model: OLLAMA_MODEL,
-        messages: ollamaMessages,
-        stream: false,
-        temperature: 0.8,
-        max_tokens: MAX_OUTPUT_TOKENS,
-      }),
-      signal: AbortSignal.timeout(30_000),
+    const result = await chatCompletion({
+      messages: ollamaMessages,
+      temperature: 0.8,
+      maxTokens: MAX_OUTPUT_TOKENS,
+      timeoutMs: 30_000,
     });
+    reply = result.reply;
+    finishReason = result.finishReason;
   } catch (err) {
-    console.error("Ollama fetch failed", err instanceof Error ? err.message : String(err));
-    return errorResponse(502, "응답을 받지 못했습니다. 잠시 후에 다시 시도해 주세요.", "upstream_error");
-  }
-
-  if (!upstream.ok) {
-    const detail = await upstream.text().catch(() => "");
-    console.error("Ollama upstream error", upstream.status, detail.slice(0, 500));
-    if (upstream.status === 429) {
+    if (err instanceof OllamaError && err.kind === "parse") {
+      return errorResponse(502, "응답 형식이 올바르지 않습니다.", "parse_error");
+    }
+    if (err instanceof OllamaError && err.kind === "network") {
+      console.error("Ollama fetch failed", err.detail);
+      return errorResponse(502, "응답을 받지 못했습니다. 잠시 후에 다시 시도해 주세요.", "upstream_error");
+    }
+    const status = err instanceof OllamaError ? err.status : 0;
+    const detail = err instanceof OllamaError
+      ? err.detail
+      : (err instanceof Error ? err.message : String(err));
+    console.error("Ollama upstream error", status, detail.slice(0, 500));
+    if (status === 429) {
       return errorResponse(
         429,
         "지금은 손님이 많아 대답하기 어렵습니다. 잠시 뒤에 다시 말을 걸어 주세요.",
@@ -489,18 +481,6 @@ Deno.serve(async (req: Request) => {
       "upstream_error",
     );
   }
-
-  let data: unknown;
-  try {
-    data = await upstream.json();
-  } catch {
-    return errorResponse(502, "응답 형식이 올바르지 않습니다.", "parse_error");
-  }
-
-  const firstChoice = (data as { choices?: Array<{ message?: { content?: string }; finish_reason?: string }> })
-    ?.choices?.[0];
-  const reply = firstChoice?.message?.content?.trim() ?? "";
-  const finishReason = firstChoice?.finish_reason ?? "unknown";
 
   console.log("Ollama response", {
     model: OLLAMA_MODEL,
