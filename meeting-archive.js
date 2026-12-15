@@ -122,7 +122,7 @@
       (meeting.archiveEntry
         ? '<button class="btn2" type="button" onclick="NyekoraMeetingArchive.requeueLocal(\'' + escapeHtml(meeting.id).replace(/'/g, "\\'") + '\')">기록관에 저장 대기열에 넣기</button>'
         : "") +
-      '<a class="btn2" href="village/index.html#meeting">마을에서 다시 저장하기</a>' +
+      '<a class="btn2" href="village/index.html#meeting-rules">마을에서 다시 저장하기</a>' +
       "</div>" +
       "</article>";
   }

@@ -211,6 +211,7 @@
     FUNCTION_NAME: FUNCTION_NAME,
     configured: configured,
     endpoint: endpoint,
+    getClient: getClient,
     getSession: getSession,
     ping: ping,
     complete: complete,

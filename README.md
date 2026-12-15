@@ -193,11 +193,10 @@ anon(공개) 키가 공개 저장소에 보이는 것은 정상입니다. 보안
 
 ### 12-1. 사용 방법
 1. 마을 페이지(`village/`)에서 **NPC 회의** 버튼을 누릅니다. (`village/index.html#meeting`으로 바로 열 수도 있습니다.)
-2. 회의 주제와 세계관 메모를 입력하고, 참석할 NPC를 두 명 이상 선택합니다.
-3. NPC가 순서대로 개별 의견을 냅니다.
-4. 이어서 NPC끼리 토론합니다. 회의 중에도 아래 입력창으로 의견을 보낼 수 있고, NPC들이 각자 반응합니다.
-5. **보고서 작성**을 누르면 7개 항목의 제안 보고서가 만들어집니다.
-6. **기록관에서 저장하기**를 누르면 기록관의 **회의록** 화면에 저장 대기열이 생깁니다. 기록관에서 `기록관에 저장 (Proposal)`을 눌러 완료합니다.
+2. 기본 화면은 **AI 의견 회의**입니다. 회의 주제와 세계관 메모를 입력하고 **회의 시작**을 누릅니다.
+3. 네 NPC가 순서대로 의견을 내고, 의견이 하나 생성될 때마다 회의 기록이 자동 저장됩니다.
+4. 화면의 **규칙 기반 회의** 버튼을 누르면 외부 AI 없이 동작하는 기존 회의(개별 의견 → 토론 → 7개 항목 보고서)를 같은 메뉴에서 열 수 있습니다. (`village/index.html#meeting-rules`)
+5. 규칙 기반 회의에서 **기록관에서 저장하기**를 누르면 기록관의 **회의록** 화면에 저장 대기열이 생깁니다. 기록관에서 `기록관에 저장 (Proposal)`을 눌러 완료합니다.
 
 ### 12-2. NPC
 - **Ruwata(루와타)**: 기존 악기 장인 데이터를 그대로 사용합니다. 악기·소리·재료·제작 시간의 관점에서 말합니다.
@@ -211,7 +210,7 @@ NPC 정보는 `village/meeting-npcs.js`에 있으며, Ruwata는 `village.js`가 
 - 보고서는 항상 **Proposal** 상태로만 저장됩니다. **Canon으로 자동 승인하지 않습니다.**
 - 기존 공식 설정 데이터를 자동으로 수정하지 않습니다.
 - 저장된 보고서는 기존 기록관의 `commit()` 경로를 사용하므로 변경 이력·자동 백업·Supabase 동기화가 기존 구조대로 동작합니다.
-- 별도 Supabase 표를 추가하지 않았습니다. 기록관 항목(`nyekora_archive`)에 회의 보고서 필드(`meeting`)를 함께 저장합니다.
+- 규칙 기반 회의 보고서는 별도 Supabase 표를 추가하지 않고, 기록관 항목(`nyekora_archive`)에 회의 보고서 필드(`meeting`)를 함께 저장합니다. (AI 의견 회의는 아래 12-8의 별도 표를 사용합니다.)
 - 로그인하지 않은 방문자가 `이 브라우저에만 보관`을 누르면 공식 기록관이 아니라 **이 브라우저의 회의 기록**에만 남습니다. 클라우드로 동기화되지 않으며, 공식 데이터를 불러오면 기록관 항목 목록에서는 사라질 수 있습니다.
 - 회의 진행 중 기록은 `localStorage["nyekora-village:meetings:v1"]`에 저장되며, 기존 Ruwata 대화/기억 키는 건드리지 않습니다.
 
@@ -281,7 +280,7 @@ NyekoraMeetingAI.test().then(console.log)
 
 ### 12-7. AI NPC 의견 생성 (2단계)
 기존 규칙 기반 엔진과 분리된 `village/meeting-ai-engine.js`가 NPC별 의견을 생성합니다.
-이번 단계에서는 **의견 생성만** 구현했고, 토론·사용자 반응·최종 보고서·새 UI는 아직 없습니다.
+이 단계에서는 **의견 생성**을 구현했고, 통합 UI와 자동 저장은 12-8에서 추가했습니다. NPC 간 토론·사용자 반응·최종 보고서는 이후 단계입니다.
 
 호출 흐름:
 1. 사용자가 회의 주제·메모를 입력한다.
@@ -313,9 +312,50 @@ NyekoraMeetingAIEngine.demo(
 ).then(console.log)
 ```
 
+### 12-8. 통합 회의 UI와 AI 회의 자동 저장 (3단계)
+마을의 **NPC 회의** 메뉴 하나로 통합했습니다.
+- 기본 화면은 AI 의견 회의이고, **규칙 기반 회의**는 같은 패널 안의 버튼으로 연다.
+- 중복 메뉴(`AI 의견 회의` 별도 버튼)는 제거했다.
+
+자동 저장:
+- NPC 의견이 하나 생성될 때마다 `village/meeting-ai-store.js`가 같은 회의 기록을 갱신한다.
+- 기록에는 주제, 전달 메모, NPC별 의견, 생성 상태, 오류, 생성/수정 시각이 포함된다.
+- 로그인 상태면 기존 `meeting-ai-client.js`의 Supabase 세션을 재사용해 `public.meeting_ai_records`에 저장하고, 비로그인 상태면 `localStorage["nyekora-village:ai-meetings:v1"]`에 저장한다.
+- 클라우드 저장 실패 시 로컬 사본을 유지하고 화면에 오류와 **다시 시도** 버튼을 표시한다.
+- 재접속 후 **저장된 AI 회의록** 목록에서 회의를 다시 열 수 있다.
+- 모든 기록은 `status: "Proposal"`, `official: false`이며 기록관 Canon/공식 데이터에는 접근하지 않는다.
+
+Supabase 표 설정 (한 번만):
+```sql
+-- supabase/setup_meeting_ai.sql
+-- 또는: supabase db query --remote=<ref> --file supabase/setup_meeting_ai.sql
+```
+
+기존 화면(구버전)에 표시된 결과를 새 형식으로 보존하려면, 그 화면의 콘솔에서 아래를 실행한다.
+```js
+const s = document.createElement("script");
+s.src = "https://jjunjjun2010.github.io/nyekora-archive/village/meeting-ai-import-visible.js?v=" + Date.now();
+document.head.appendChild(s);
+```
+- 현재 보이는 카드의 주제·입장·의견·검토 사항·미확정 요소·오류를 읽어 로컬 회의록으로 저장한다.
+- 구버전 화면에는 전달 메모가 표시되지 않으므로 메모는 복원되지 않으며, 그 사실을 기록에 남긴다.
+
+관련 파일:
+| 파일 | 역할 |
+|---|---|
+| `village/meeting-ai-ui.js` | 통합 회의 UI, 순차 생성, 자동 저장 연결, 저장된 회의록 보기 |
+| `village/meeting-ai-store.js` | 로컬/Supabase 회의 기록 저장, 재시도, 병합 |
+| `village/meeting-ai-import-visible.js` | 구버전 화면 결과를 로컬 회의록으로 가져오기 |
+| `supabase/setup_meeting_ai.sql` | `meeting_ai_records` 표·RLS 설정 |
+| `tests/meeting-ai-ui.test.mjs` | 순차 생성·실패 재시도 테스트 |
+| `tests/meeting-ai-store.test.mjs` | 자동 저장·클라우드 실패 재시도·병합 테스트 |
+
 테스트:
 ```bash
-node --test tests/meeting-engine.test.mjs tests/meeting-store.test.mjs tests/meeting-ai-client.test.mjs tests/meeting-core.test.mjs tests/meeting-ai-engine.test.mjs
+node --test tests/meeting-engine.test.mjs tests/meeting-store.test.mjs \
+  tests/meeting-ai-client.test.mjs tests/meeting-core.test.mjs \
+  tests/meeting-ai-engine.test.mjs tests/meeting-ai-ui.test.mjs \
+  tests/meeting-ai-store.test.mjs
 ```
 
 

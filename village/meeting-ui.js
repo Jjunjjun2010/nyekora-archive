@@ -13,12 +13,11 @@
   var npcsApi = window.NyekoraMeetingNpcs;
   var store = window.NyekoraMeetingStore;
 
-  var toggle = document.getElementById("meeting-toggle");
   var panel = document.getElementById("meeting-panel");
   var body = document.getElementById("meeting-body");
   var closeBtn = document.getElementById("meeting-close");
 
-  if (!engine || !npcsApi || !store || !toggle || !panel || !body || !closeBtn) {
+  if (!engine || !npcsApi || !store || !panel || !body || !closeBtn) {
     console.warn("NPC 회의 UI 요소를 찾지 못했습니다.");
     return;
   }
@@ -59,6 +58,9 @@
   }
 
   function openPanel() {
+    if (window.NyekoraMeetingAIUI && typeof window.NyekoraMeetingAIUI.close === "function") {
+      window.NyekoraMeetingAIUI.close();
+    }
     panel.classList.remove("hidden");
     document.body.classList.add("meeting-open");
     if (!state.meeting || state.mode === "start") renderStart();
@@ -70,7 +72,7 @@
     clearTimer();
     panel.classList.add("hidden");
     document.body.classList.remove("meeting-open");
-    if (location.hash === "#meeting") {
+    if (location.hash === "#meeting-rules") {
       try {
         history.replaceState(null, "", location.pathname + location.search);
       } catch (error) {
@@ -132,6 +134,7 @@
       '<p class="meeting-error" id="meeting-error" role="alert"></p>' +
       '<div class="meeting-actions">' +
       '<button class="meeting-primary" type="submit">회의 시작</button>' +
+      '<button class="meeting-secondary" type="button" id="meeting-open-ai">AI 의견 회의</button>' +
       '<a class="meeting-secondary" href="../index.html#meetings" target="_blank" rel="noopener">기록관 회의록</a>' +
       "</div></form>" +
       '<h3 class="meeting-subtitle">지난 회의록</h3>' +
@@ -140,6 +143,14 @@
 
     var form = document.getElementById("meeting-start-form");
     var error = document.getElementById("meeting-error");
+    var openAi = document.getElementById("meeting-open-ai");
+    if (openAi) {
+      openAi.addEventListener("click", function () {
+        if (window.NyekoraMeetingAIUI && typeof window.NyekoraMeetingAIUI.open === "function") {
+          window.NyekoraMeetingAIUI.open();
+        }
+      });
+    }
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       var topic = document.getElementById("meeting-topic").value.trim();
@@ -481,6 +492,7 @@
       (imported ? "기록관에 저장됨" : (queued ? "기록관 저장 대기 중 · 다시 열기" : (localOnly ? "이 브라우저에만 보관됨 · 기록관에서 저장하기" : "기록관에서 저장하기"))) +
       "</button>" +
       '<button class="meeting-secondary" type="button" id="meeting-copy">보고서 복사</button>' +
+      '<button class="meeting-secondary" type="button" id="meeting-report-open-ai">AI 의견 회의</button>' +
       '<button class="meeting-secondary" type="button" id="meeting-list">회의록 목록</button>' +
       '<button class="meeting-link" type="button" id="meeting-close-report">닫기</button>' +
       "</div></div>";
@@ -518,6 +530,14 @@
         area.remove();
       }
     });
+    var reportOpenAi = document.getElementById("meeting-report-open-ai");
+    if (reportOpenAi) {
+      reportOpenAi.addEventListener("click", function () {
+        if (window.NyekoraMeetingAIUI && typeof window.NyekoraMeetingAIUI.open === "function") {
+          window.NyekoraMeetingAIUI.open();
+        }
+      });
+    }
     document.getElementById("meeting-list").addEventListener("click", renderStart);
     document.getElementById("meeting-close-report").addEventListener("click", closePanel);
 
@@ -536,15 +556,21 @@
     }
   }
 
-  toggle.addEventListener("click", openPanel);
+  // 통합 메뉴(#meeting-toggle)는 meeting-ai-ui.js가 처리한다.
+  // 규칙 기반 화면은 이 API를 통해 같은 패널에서 연다.
+  window.NyekoraMeetingUI = {
+    open: openPanel,
+    close: closePanel
+  };
+
   closeBtn.addEventListener("click", closePanel);
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !panel.classList.contains("hidden")) closePanel();
   });
 
   window.addEventListener("hashchange", function () {
-    if (location.hash === "#meeting") openPanel();
+    if (location.hash === "#meeting-rules") openPanel();
   });
 
-  if (location.hash === "#meeting") openPanel();
+  if (location.hash === "#meeting-rules") openPanel();
 })();

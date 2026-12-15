@@ -1,20 +1,21 @@
 /*
-  니에코라 마을 - AI NPC 회의 UI (meeting-ai-ui.js)
+  니에코라 마을 - 통합 NPC 회의 UI (meeting-ai-ui.js)
 
-  - 기존 규칙 기반 회의(meeting-engine.js / meeting-ui.js)와 분리된 별도 패널이다.
-  - NyekoraMeetingAIEngine(의견 생성)과 NyekoraMeetingAI(Edge Function 클라이언트)를
-    그대로 재사용한다. 새 API나 프롬프트를 만들지 않는다.
-  - NPC 의견은 NPC별로 순차 생성하며, 앞 NPC의 성공한 의견 요약을 다음 NPC에게 넘긴다.
-  - 한 NPC가 실패해도 이미 생성된 의견은 유지하고, 실패한 NPC만 다시 시도할 수 있다.
-  - 결과는 화면에만 표시한다. 공식 설정(Canon) 승격이나 자동 저장은 하지 않는다.
+  - 마을의 "NPC 회의" 메뉴 하나로 열리는 기본 화면이다.
+    AI 의견 생성이 기본이고, 기존 규칙 기반 회의는 같은 패널에서 버튼으로 연다.
+  - NyekoraMeetingAIEngine / NyekoraMeetingAI / NyekoraMeetingAIStore를 재사용한다.
+  - NPC 의견이 하나 생성될 때마다 meeting-ai-store를 통해 자동 저장한다.
+    (로그인 시 로컬 + Supabase, 비로그인 시 localStorage)
+  - 회의 결과는 항상 Proposal이며 official:false다. Canon/기록관 공식 데이터는 건드리지 않는다.
+  - 실패한 NPC만 재시도하고, 재시도 결과도 같은 회의 기록에 반영한다.
 */
 (function (global) {
   "use strict";
 
-  var VERSION = "ai-opinion-ui-v1";
+  var VERSION = "ai-opinion-ui-v2";
   var MEMO_LIMIT = 12000;
   var TOPIC_LIMIT = 120;
-  var NOTICE = "AI가 생성한 의견은 Proposal이며 공식 설정이 아닙니다. 자동 저장되지 않습니다.";
+  var NOTICE = "AI가 생성한 의견은 Proposal이며 공식 설정이 아닙니다. 회의 기록만 자동 저장됩니다.";
 
   function safeText(value) {
     return value == null ? "" : String(value);
@@ -32,10 +33,6 @@
       : [];
   }
 
-  /**
-   * 입장 문자열을 색상/배지 클래스 키로 바꾼다. 서버는 찬성/반대/조건부/보류만
-   * 보내지만, 예상 밖 문자열도 화면이 깨지지 않도록 방어한다.
-   */
   function stanceKey(stance) {
     var text = safeText(stance).trim();
     if (/조건부|조건/.test(text)) return "conditional";
@@ -45,10 +42,6 @@
     return "other";
   }
 
-  /**
-   * 클라이언트/엔진 오류를 사용자가 읽을 수 있는 문장으로 바꾼다.
-   * 원문 메시지(서버 응답)는 마지막 fallback으로만 사용한다.
-   */
   function friendlyError(error) {
     var code = error && error.code ? String(error.code) : "";
     var status = error && error.status ? Number(error.status) : 0;
@@ -184,7 +177,6 @@
       return state.statuses[id] === "done";
     }
 
-    /** 최초 1회만 실행한다. 재시도는 retry(npcId)를 사용한다. */
     async function run() {
       if (state.running || state.started) return false;
       state.started = true;
@@ -202,7 +194,6 @@
       return true;
     }
 
-    /** 실패한(또는 아직 생성되지 않은) NPC 하나만 다시 생성한다. */
     async function retry(npcId) {
       if (state.running) return false;
       var target = null;
@@ -268,13 +259,14 @@
   var engine = global.NyekoraMeetingAIEngine;
   var ai = global.NyekoraMeetingAI;
   var npcsApi = global.NyekoraMeetingNpcs;
+  var store = global.NyekoraMeetingAIStore || null;
 
-  var toggle = doc.getElementById("meeting-ai-toggle");
+  var toggle = doc.getElementById("meeting-toggle");
   var panel = doc.getElementById("ai-meeting-panel");
   var body = doc.getElementById("ai-meeting-body");
   var closeBtn = doc.getElementById("ai-meeting-close");
 
-  if (!toggle || !panel || !body || !closeBtn) {
+  if (!panel || !body || !closeBtn) {
     if (global.console && global.console.warn) {
       global.console.warn("AI 회의 UI 요소를 찾지 못했습니다.");
     }
@@ -282,14 +274,19 @@
   }
 
   var state = {
-    view: "start",
+    view: "start", // start | session | saved
     topic: "",
     memo: "",
     runner: null,
+    record: null,
+    savedRecord: null,
     starting: false,
     startError: "",
-    auth: "unknown", // unknown | checking | ready | logged_out | unavailable
-    retryingAll: false
+    auth: "unknown",
+    retryingAll: false,
+    storeReady: false,
+    cloudSynced: false,
+    saveError: ""
   };
 
   function el(tag, className, text) {
@@ -313,8 +310,15 @@
     return safeText(npc.koName) || safeText(npc.name) || safeText(npc.id);
   }
 
+  function formatTime(value) {
+    if (!value) return "";
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return safeText(value);
+    return date.toLocaleString("ko-KR");
+  }
+
   function npcListForPreview() {
-    if (Array.isArray(state.runner && state.runner.state.npcs) && state.runner.state.npcs.length) {
+    if (state.runner && Array.isArray(state.runner.state.npcs) && state.runner.state.npcs.length) {
       return state.runner.state.npcs;
     }
     if (npcsApi && typeof npcsApi.list === "function") {
@@ -333,7 +337,7 @@
     if (state.auth === "unavailable") return "클라우드 AI 설정을 찾지 못했습니다.";
     if (state.auth === "logged_out") return "로그인이 필요합니다. 기록관에서 로그인한 뒤 이용해 주세요.";
     if (state.auth === "checking") return "로그인 상태를 확인하는 중…";
-    if (state.auth === "ready") return "로그인 확인됨 · 네 NPC의 의견을 순서대로 생성합니다.";
+    if (state.auth === "ready") return "로그인 확인됨 · 회의 기록이 로컬과 클라우드에 자동 저장됩니다.";
     return "";
   }
 
@@ -351,60 +355,157 @@
       return Promise.resolve();
     }
     state.auth = "checking";
+    updateAuthLine();
     return ai.getSession().then(function (session) {
       state.auth = session && session.access_token ? "ready" : "logged_out";
     }).catch(function () {
       state.auth = "unknown";
+    }).then(function () {
+      updateAuthLine();
     });
   }
 
-  function rerenderStartIfVisible() {
-    if (state.view === "start" && !panel.classList.contains("hidden")) renderStart();
+  function updateAuthLine() {
+    var node = doc.getElementById("ai-auth-status");
+    if (!node) return;
+    node.textContent = authMessage();
+    node.className = "ai-auth-status" +
+      (state.auth === "logged_out" || state.auth === "unavailable" ? " is-warning" : "");
+  }
+
+  function captureStartInputs() {
+    var topicInput = doc.getElementById("ai-topic");
+    var memoInput = doc.getElementById("ai-memo");
+    if (topicInput) state.topic = topicInput.value;
+    if (memoInput) state.memo = memoInput.value;
+  }
+
+  function initStore() {
+    if (state.storeReady || !store) return;
+    state.storeReady = true;
+    if (typeof store.init === "function") store.init();
+    if (typeof store.onStatus === "function") {
+      store.onStatus(function () {
+        updateSaveStatus();
+        if (state.view === "start") updateSavedList();
+      });
+    }
+  }
+
+  function maybeCloudSync() {
+    if (!store || state.auth !== "ready") {
+      updateSavedList();
+      return;
+    }
+    if (state.cloudSynced) return;
+    state.cloudSynced = true;
+    store.pull().then(function (result) {
+      if (result && result.ok) return store.syncAll();
+      return null;
+    }).then(function () {
+      updateSavedList();
+    }).catch(function () {
+      updateSavedList();
+    });
   }
 
   function openPanel() {
-    var rulesPanel = doc.getElementById("meeting-panel");
-    if (rulesPanel && !rulesPanel.classList.contains("hidden")) {
-      var rulesClose = doc.getElementById("meeting-close");
-      if (rulesClose) rulesClose.click();
+    if (!panel.classList.contains("hidden")) return;
+    if (global.NyekoraMeetingUI && typeof global.NyekoraMeetingUI.close === "function") {
+      global.NyekoraMeetingUI.close();
     }
-
     panel.classList.remove("hidden");
     doc.body.classList.add("meeting-open");
+    initStore();
+    refreshAuth().then(maybeCloudSync);
 
-    if (state.view === "session" && state.runner) {
-      renderSession();
-      return;
-    }
-
-    renderStart();
-    refreshAuth().then(rerenderStartIfVisible);
+    if (state.view === "session" && state.runner) renderSession();
+    else if (state.view === "saved" && state.savedRecord) renderSaved();
+    else renderStart();
   }
 
   function closePanel() {
+    captureStartInputs();
     panel.classList.add("hidden");
     doc.body.classList.remove("meeting-open");
-    if (global.location && global.location.hash === "#meeting-ai") {
-      try {
-        global.history.replaceState(null, "", global.location.pathname + global.location.search);
-      } catch (error) {
-        // 해시 정리에 실패해도 패널은 닫힌다.
+    if (global.location) {
+      var hash = global.location.hash;
+      if (hash === "#meeting" || hash === "#meeting-ai") {
+        try {
+          global.history.replaceState(null, "", global.location.pathname + global.location.search);
+        } catch (error) {
+          // 해시 정리에 실패해도 패널은 닫힌다.
+        }
       }
     }
   }
 
+  function openRules() {
+    if (state.runner && state.runner.state.running) return;
+    closePanel();
+    if (global.NyekoraMeetingUI && typeof global.NyekoraMeetingUI.open === "function") {
+      global.NyekoraMeetingUI.open();
+    } else {
+      var rulesPanel = doc.getElementById("meeting-panel");
+      if (rulesPanel) rulesPanel.classList.remove("hidden");
+    }
+  }
+
+  function updateSavedList() {
+    var container = doc.getElementById("ai-saved-list");
+    if (!container) return;
+
+    container.innerHTML = "";
+    if (!store) {
+      container.appendChild(el("p", "meeting-note", "회의 저장 모듈을 불러오지 못했습니다."));
+      return;
+    }
+
+    var records;
+    try {
+      records = store.list().slice(0, 6);
+    } catch (error) {
+      records = [];
+    }
+
+    if (!records.length) {
+      container.appendChild(el("p", "meeting-note", "아직 저장된 AI 회의가 없습니다. 회의를 시작하면 의견마다 자동 저장됩니다."));
+      return;
+    }
+
+    records.forEach(function (record) {
+      var row = el("div", "ai-saved-row");
+      var main = el("div", "ai-saved-main");
+      main.appendChild(el("b", null, record.topic || "제목 없는 회의"));
+
+      var metaBits = [];
+      var generated = record.generation || {};
+      if (generated.state === "complete") metaBits.push(generated.done + "/" + generated.total + " 완료");
+      else if (generated.state === "partial") metaBits.push(generated.done + "/" + generated.total + " 완료 · " + generated.failed + "명 실패");
+      else if (generated.state === "running") metaBits.push("중단됨 · " + generated.done + "/" + generated.total + " 완료");
+      else metaBits.push("초안");
+      metaBits.push(formatTime(record.updatedAt || record.createdAt));
+      metaBits.push(record.cloudSyncedAt ? "클라우드" : "로컬");
+      main.appendChild(el("div", "ai-saved-meta", metaBits.filter(Boolean).join(" · ")));
+      row.appendChild(main);
+
+      var open = button("meeting-link", "열기");
+      open.setAttribute("data-id", record.id);
+      row.appendChild(open);
+      container.appendChild(row);
+    });
+  }
+
   function renderStart() {
+    if (state.view !== "start") captureStartInputs();
     state.view = "start";
     body.innerHTML = "";
 
     var wrap = el("div", "ai-meeting-view meeting-start");
-    wrap.appendChild(el("p", "meeting-note", NOTICE + " 메모에 적힌 미정 사항은 미정으로 유지됩니다."));
+    wrap.appendChild(el("p", "meeting-note",
+      "AI 의견 회의가 기본입니다. 회의 기록은 의견이 생성될 때마다 자동 저장되며, 결과는 Proposal로만 보관됩니다."));
 
-    var authLine = el(
-      "p",
-      "ai-auth-status" + (state.auth === "logged_out" || state.auth === "unavailable" ? " is-warning" : ""),
-      authMessage()
-    );
+    var authLine = el("p", "ai-auth-status", authMessage());
     authLine.id = "ai-auth-status";
     authLine.setAttribute("aria-live", "polite");
     wrap.appendChild(authLine);
@@ -478,6 +579,10 @@
     startBtn.disabled = !engine || state.starting;
     actions.appendChild(startBtn);
 
+    var rulesBtn = button("meeting-secondary", "규칙 기반 회의");
+    rulesBtn.addEventListener("click", openRules);
+    actions.appendChild(rulesBtn);
+
     var closeStart = button("meeting-link", "닫기");
     closeStart.addEventListener("click", closePanel);
     actions.appendChild(closeStart);
@@ -514,7 +619,43 @@
       wrap.appendChild(el("p", "meeting-error", "AI 의견 엔진을 불러오지 못했습니다. (meeting-ai-engine.js)"));
     }
 
+    var savedHead = el("div", "ai-saved-head");
+    savedHead.appendChild(el("h3", "meeting-subtitle", "저장된 AI 회의록"));
+    var refresh = button("meeting-link", "새로고침");
+    refresh.addEventListener("click", function () {
+      state.cloudSynced = false;
+      maybeCloudSync();
+    });
+    savedHead.appendChild(refresh);
+    wrap.appendChild(savedHead);
+
+    var savedList = el("div", "ai-saved-list");
+    savedList.id = "ai-saved-list";
+    savedList.addEventListener("click", function (event) {
+      var target = event.target.closest ? event.target.closest("button[data-id]") : null;
+      if (!target) return;
+      openSaved(target.getAttribute("data-id"));
+    });
+    wrap.appendChild(savedList);
+
     body.appendChild(wrap);
+    updateSavedList();
+  }
+
+  function openSaved(id) {
+    if (!store) return;
+    var record = store.get(id);
+    if (!record) {
+      updateSavedList();
+      return;
+    }
+    captureStartInputs();
+    state.saveError = "";
+    state.savedRecord = record;
+    state.record = null;
+    state.runner = null;
+    state.view = "saved";
+    renderSaved();
   }
 
   async function startMeeting(topic, memo, startBtn, errorEl) {
@@ -542,8 +683,13 @@
       });
 
       state.runner = runner;
+      state.savedRecord = null;
+      state.record = store ? store.createRecord({ topic: topic, memo: memo, npcs: npcs }) : null;
       state.starting = false;
+      state.view = "session";
+      syncRecordFromRunner();
       renderSession();
+      persistCurrent("start");
       runner.run();
     } catch (error) {
       state.starting = false;
@@ -553,7 +699,131 @@
   }
 
   function onRunnerChange() {
+    syncRecordFromRunner();
+    persistCurrent("opinion");
     if (state.view === "session" && !panel.classList.contains("hidden")) renderSession();
+  }
+
+  function syncRecordFromRunner() {
+    if (!store || !state.runner) return state.record;
+    if (!state.record) {
+      state.record = store.createRecord({
+        topic: state.runner.state.topic,
+        memo: state.runner.state.memo,
+        npcs: state.runner.state.npcs
+      });
+    }
+    state.record = store.applyRunnerState(state.record, state.runner.state);
+    return state.record;
+  }
+
+  function persistCurrent(reason) {
+    if (!state.record) {
+      state.saveError = "저장할 회의 기록이 없습니다.";
+      updateSaveStatus();
+      return;
+    }
+    if (!store) {
+      state.saveError = "회의 저장 모듈을 불러오지 못했습니다. (meeting-ai-store.js)";
+      updateSaveStatus();
+      return;
+    }
+    state.saveError = "";
+    var targetId = state.record.id;
+    store.save(state.record, { reason: reason }).then(function (result) {
+      if (state.record && state.record.id === targetId && result && result.record) {
+        if (result.record.cloudSyncedAt) {
+          state.record.cloudVersion = result.record.cloudVersion;
+          state.record.cloudSyncedAt = result.record.cloudSyncedAt;
+          state.record.cloudDirty = false;
+        }
+      }
+      updateSaveStatus();
+      if (state.view === "start") updateSavedList();
+    }).catch(function (error) {
+      state.saveError = friendlyError(error);
+      updateSaveStatus();
+    });
+    updateSaveStatus();
+  }
+
+  function recordStatus(record) {
+    if (!store) {
+      return { state: "error", message: "회의 저장 모듈을 불러오지 못했습니다.", canRetry: false };
+    }
+    var status = record ? store.statusOf(record.id) : null;
+    if (status) {
+      return {
+        state: status.state || "local",
+        message: status.message || "",
+        canRetry: status.state === "error" || status.state === "missing"
+      };
+    }
+    if (record && record.cloudSyncedAt) {
+      return { state: "synced", message: "로컬 + 클라우드에 저장됨", canRetry: false };
+    }
+    if (record) {
+      return {
+        state: "local",
+        message: "로컬에 저장됨 · 로그인하면 클라우드에 동기화됩니다.",
+        canRetry: !!record.cloudDirty
+      };
+    }
+    return { state: "local", message: "아직 저장되지 않았습니다.", canRetry: false };
+  }
+
+  function updateSaveStatus() {
+    var node = doc.getElementById("ai-save-status");
+    if (!node) return;
+
+    var record = state.view === "saved" ? state.savedRecord : state.record;
+    var status = state.saveError
+      ? { state: "error", message: state.saveError, canRetry: false }
+      : recordStatus(record);
+
+    node.className = "ai-save-status is-" + status.state;
+    node.innerHTML = "";
+
+    var text = el("span", "ai-save-text", status.message);
+    node.appendChild(text);
+
+    if (record && record.updatedAt) {
+      node.appendChild(el("span", "ai-save-meta", "마지막 저장 " + formatTime(record.updatedAt)));
+    }
+
+    if (status.canRetry && record) {
+      var retry = button("meeting-link ai-save-retry", "다시 시도");
+      retry.addEventListener("click", function () {
+        retrySave(record.id);
+      });
+      node.appendChild(retry);
+    }
+  }
+
+  function retrySave(id) {
+    if (!store || !id) return;
+    state.saveError = "";
+    store.sync(id).then(function () {
+      if (state.view === "saved") {
+        state.savedRecord = store.get(id) || state.savedRecord;
+      }
+      updateSaveStatus();
+      updateSavedList();
+    }).catch(function (error) {
+      state.saveError = friendlyError(error);
+      updateSaveStatus();
+    });
+    updateSaveStatus();
+  }
+
+  function manualSave() {
+    if (state.view === "saved" && state.savedRecord) {
+      retrySave(state.savedRecord.id);
+      return;
+    }
+    if (!state.runner) return;
+    syncRecordFromRunner();
+    persistCurrent("manual");
   }
 
   function field(label, items, kind) {
@@ -653,6 +923,25 @@
     return card;
   }
 
+  function generationLabel(record) {
+    var generation = record && record.generation ? record.generation : {};
+    if (generation.state === "complete") return generation.done + "/" + generation.total + "명 완료";
+    if (generation.state === "partial") {
+      return generation.done + "/" + generation.total + "명 완료 · " + generation.failed + "명 실패";
+    }
+    if (generation.state === "running") {
+      return "중단됨 · " + generation.done + "/" + generation.total + " 완료 (저장된 시점 기준)";
+    }
+    return "초안";
+  }
+
+  function memoDetails(memo) {
+    var details = el("details", "ai-memo-box");
+    details.appendChild(el("summary", null, "전달 메모 보기"));
+    details.appendChild(el("pre", "ai-memo-text", safeText(memo) || "저장된 메모가 없습니다."));
+    return details;
+  }
+
   function renderSession() {
     var runner = state.runner;
     if (!runner) {
@@ -694,7 +983,7 @@
       statusText = counts.done + "/" + total + "명 완료 · " + counts.failed +
         "명 실패 — 실패한 카드에서만 다시 시도할 수 있습니다.";
     } else {
-      statusText = total + "명의 의견 생성이 끝났습니다. 결과는 Proposal이며 저장되지 않았습니다.";
+      statusText = total + "명의 의견 생성이 끝났습니다. 결과는 Proposal이며 회의 기록으로 저장됩니다.";
     }
 
     var progressHead = el("div", "ai-progress-text");
@@ -710,6 +999,14 @@
     progress.appendChild(track);
     wrap.appendChild(progress);
 
+    var saveStatus = el("div", "ai-save-status");
+    saveStatus.id = "ai-save-status";
+    saveStatus.setAttribute("role", "status");
+    saveStatus.setAttribute("aria-live", "polite");
+    wrap.appendChild(saveStatus);
+
+    wrap.appendChild(memoDetails(snapshot.memo));
+
     var grid = el("div", "ai-cards");
     snapshot.npcs.forEach(function (npc) {
       grid.appendChild(renderCard(snapshot, npc));
@@ -720,6 +1017,11 @@
 
     var actions = el("div", "meeting-actions");
 
+    var saveNow = button("meeting-secondary", "지금 저장");
+    saveNow.disabled = !store || !state.record;
+    saveNow.addEventListener("click", manualSave);
+    actions.appendChild(saveNow);
+
     if (counts.failed && !snapshot.running) {
       var retryAll = button("meeting-secondary", "실패한 NPC 모두 다시 시도");
       retryAll.disabled = state.retryingAll;
@@ -728,8 +1030,16 @@
     }
 
     var editBtn = button("meeting-secondary", "입력 수정");
+    editBtn.disabled = snapshot.running;
+    if (snapshot.running) editBtn.title = "의견 생성이 끝난 뒤 이동할 수 있습니다.";
     editBtn.addEventListener("click", backToStart);
     actions.appendChild(editBtn);
+
+    var rulesBtn = button("meeting-secondary", "규칙 기반 회의");
+    rulesBtn.disabled = snapshot.running;
+    if (snapshot.running) rulesBtn.title = "의견 생성이 끝난 뒤 이동할 수 있습니다.";
+    rulesBtn.addEventListener("click", openRules);
+    actions.appendChild(rulesBtn);
 
     var close = button("meeting-link", "닫기");
     close.addEventListener("click", closePanel);
@@ -739,6 +1049,98 @@
     body.innerHTML = "";
     body.appendChild(wrap);
     body.scrollTop = keepScroll;
+    updateSaveStatus();
+  }
+
+  function renderSaved() {
+    var record = state.savedRecord;
+    if (!record) {
+      renderStart();
+      return;
+    }
+
+    var keepScroll = state.view === "saved" ? body.scrollTop : 0;
+    state.view = "saved";
+
+    var statuses = {};
+    var npcs = Array.isArray(record.npcs) ? record.npcs : [];
+    npcs.forEach(function (npc) {
+      var id = safeText(npc.id);
+      if (record.opinions[id]) statuses[id] = "done";
+      else if (record.errors[id]) statuses[id] = "error";
+      else statuses[id] = "pending";
+    });
+    var snapshot = {
+      topic: record.topic,
+      memo: record.memo,
+      npcs: npcs,
+      statuses: statuses,
+      opinions: record.opinions || {},
+      errors: record.errors || {},
+      running: false
+    };
+
+    var wrap = el("div", "ai-meeting-view meeting-session");
+
+    var head = el("div", "meeting-session-head");
+    head.appendChild(el("p", "meeting-session-topic", record.topic));
+    head.appendChild(el("span", "meeting-badge", "Proposal · 공식 설정 아님"));
+    wrap.appendChild(head);
+
+    var meta = el("p", "ai-saved-meta ai-saved-detail-meta",
+      generationLabel(record) + " · 회의 " + formatTime(record.createdAt) +
+      (record.updatedAt && record.updatedAt !== record.createdAt ? " · 수정 " + formatTime(record.updatedAt) : ""));
+    wrap.appendChild(meta);
+
+    if (record.importedFromDom || record.note) {
+      wrap.appendChild(el("p", "meeting-note", record.note || "기존 화면에서 가져온 회의 기록입니다."));
+    }
+
+    var saveStatus = el("div", "ai-save-status");
+    saveStatus.id = "ai-save-status";
+    saveStatus.setAttribute("role", "status");
+    saveStatus.setAttribute("aria-live", "polite");
+    wrap.appendChild(saveStatus);
+
+    wrap.appendChild(memoDetails(record.memo));
+
+    var grid = el("div", "ai-cards");
+    npcs.forEach(function (npc) {
+      grid.appendChild(renderCard(snapshot, npc));
+    });
+    wrap.appendChild(grid);
+
+    wrap.appendChild(el("p", "meeting-note", NOTICE + " Canon으로 자동 승격되지 않습니다."));
+
+    var actions = el("div", "meeting-actions");
+
+    var retry = button("meeting-secondary", "다시 저장");
+    retry.disabled = !store;
+    retry.addEventListener("click", function () { retrySave(record.id); });
+    actions.appendChild(retry);
+
+    var list = button("meeting-secondary", "회의록 목록");
+    list.addEventListener("click", function () {
+      state.savedRecord = null;
+      state.record = null;
+      state.runner = null;
+      renderStart();
+    });
+    actions.appendChild(list);
+
+    var rulesBtn = button("meeting-secondary", "규칙 기반 회의");
+    rulesBtn.addEventListener("click", openRules);
+    actions.appendChild(rulesBtn);
+
+    var close = button("meeting-link", "닫기");
+    close.addEventListener("click", closePanel);
+    actions.appendChild(close);
+
+    wrap.appendChild(actions);
+    body.innerHTML = "";
+    body.appendChild(wrap);
+    body.scrollTop = keepScroll;
+    updateSaveStatus();
   }
 
   function retryNpc(npcId) {
@@ -764,35 +1166,43 @@
     } finally {
       state.retryingAll = false;
       renderSession();
+      updateSavedList();
     }
   }
 
   function backToStart() {
-    if (state.runner && !global.confirm("입력 화면으로 돌아가면 지금까지 생성된 의견이 사라집니다. 계속할까요?")) {
-      return;
+    if (state.runner && state.runner.state.running) return;
+    captureStartInputs();
+    if (state.record) {
+      state.topic = state.record.topic;
+      state.memo = state.record.memo;
     }
     state.runner = null;
-    state.startError = "";
+    state.record = null;
+    state.savedRecord = null;
     renderStart();
   }
 
-  toggle.addEventListener("click", openPanel);
-  closeBtn.addEventListener("click", closePanel);
+  api.open = openPanel;
+  api.close = closePanel;
+  api.saveCurrent = manualSave;
+  api.renderSavedList = updateSavedList;
 
-  var rulesToggle = doc.getElementById("meeting-toggle");
-  if (rulesToggle) {
-    rulesToggle.addEventListener("click", function () {
-      if (!panel.classList.contains("hidden")) closePanel();
-    });
-  }
+  if (toggle) toggle.addEventListener("click", openPanel);
+  closeBtn.addEventListener("click", closePanel);
 
   doc.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !panel.classList.contains("hidden")) closePanel();
   });
 
-  global.addEventListener("hashchange", function () {
-    if (global.location.hash === "#meeting-ai") openPanel();
-  });
+  if (global.addEventListener) {
+    global.addEventListener("hashchange", function () {
+      var hash = global.location.hash;
+      if (hash === "#meeting" || hash === "#meeting-ai") openPanel();
+    });
+  }
 
-  if (global.location && global.location.hash === "#meeting-ai") openPanel();
+  if (global.location && (global.location.hash === "#meeting" || global.location.hash === "#meeting-ai")) {
+    openPanel();
+  }
 })(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

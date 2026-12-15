@@ -30,7 +30,6 @@
     <button id="time-toggle" type="button">시간 일시정지</button>
     <button id="behavior-toggle" type="button">자동 행동: 켜짐</button>
     <button id="meeting-toggle" type="button">NPC 회의</button>
-    <button id="meeting-ai-toggle" type="button">AI 의견 회의</button>
   </div>
 </div>
 
@@ -214,8 +213,8 @@
   >
     <header class="meeting-header">
       <div>
-        <h2 id="meeting-title">NPC 회의 (임시)</h2>
-        <p>회의 결과는 공식 설정이 아니며 기록관에는 Proposal로만 저장됩니다.</p>
+        <h2 id="meeting-title">NPC 회의 · 규칙 기반</h2>
+        <p>외부 AI 없이 규칙으로 진행하는 기존 회의입니다. 결과는 공식 설정이 아니며 기록관에는 Proposal로만 저장됩니다.</p>
       </div>
       <button id="meeting-close" class="meeting-close" type="button" aria-label="회의 패널 닫기">✕</button>
     </header>
@@ -230,8 +229,8 @@
   >
     <header class="meeting-header">
       <div>
-        <h2 id="ai-meeting-title">AI NPC 의견 회의</h2>
-        <p>네 NPC의 의견을 순서대로 생성합니다. 결과는 Proposal이며 공식 설정이 아닙니다.</p>
+        <h2 id="ai-meeting-title">NPC 회의</h2>
+        <p>AI 의견이 기본입니다. 의견마다 자동 저장되며 결과는 Proposal로만 보관됩니다.</p>
       </div>
       <button id="ai-meeting-close" class="meeting-close" type="button" aria-label="AI 회의 패널 닫기">✕</button>
     </header>
@@ -258,6 +257,7 @@
   <script src="meeting-store.js"></script>
   <script src="meeting-ai-client.js"></script>
   <script src="meeting-ai-engine.js"></script>
+  <script src="meeting-ai-store.js"></script>
   <script src="meeting-ui.js"></script>
   <script src="meeting-ai-ui.js"></script>
 </body>
