@@ -48,7 +48,7 @@ const PING_TIMEOUT_MS = 25_000;
 const COMPLETE_TIMEOUT_MS = 45_000;
 const OPINION_TIMEOUT_MS = 45_000;
 const MAX_OPINION_TOKENS = 1600;
-const MAX_OPINION_REPAIR_TOKENS = 1800;
+const MAX_OPINION_REPAIR_TOKENS = 2400;
 const MAX_MEMO_CHARS = 12000;
 const MAX_LORE_ITEMS = 6;
 const MAX_PREVIOUS_ITEMS = 3;
@@ -121,13 +121,23 @@ function errorResponse(
   error: string,
   type: ErrorType,
   retryAfterSeconds?: number,
+  extra?: Record<string, unknown>,
 ): Response {
   const headers: Record<string, string> = { "x-error-type": type };
   if (retryAfterSeconds != null) {
     headers["x-retry-after"] = String(retryAfterSeconds);
   }
-  console.error("meeting-ai error", { status, type, message: error });
-  return jsonResponse({ error, type, status }, status, headers);
+  console.error("meeting-ai error", {
+    status,
+    type,
+    message: error,
+    ...(extra || {}),
+  });
+  return jsonResponse(
+    { error, type, status, ...(extra || {}) },
+    status,
+    headers,
+  );
 }
 
 function clampText(value: unknown, maxChars: number): string {
@@ -299,7 +309,10 @@ async function handleComplete(payload: Record<string, unknown>): Promise<Respons
 /**
  * NPC별 의견 생성.
  * - 사용자 메모 원문, 주제, NPC 프로필, 관련 기록관 자료(상태 포함), 이전 NPC 요약을 받는다.
- * - 서버에서 JSON 형식을 검증하고, 실패하면 1회 복구 요청 후 안전하게 오류를 반환한다.
+ * - 서버에서 JSON 형식을 검증하고, 실패하면 최대 2회 복구 요청 후 안전하게 오류를 반환한다.
+ *   (응답이 잘렸으면 finish_reason=length를 보고 결과를 줄여 달라고 요청한다)
+ * - 실패 원인(reason, finish_reason, 응답 길이)은 로그와 응답에 남긴다.
+ *   사용자 메모·API 키 등 민감한 정보는 로그에 출력하지 않는다.
  * - 결과는 항상 Proposal 성격의 의견이며 Canon을 변경하지 않는다.
  */
 async function handleOpinion(payload: Record<string, unknown>): Promise<Response> {
@@ -351,24 +364,52 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
   let repaired = false;
 
   if (!parsed.ok) {
-    // 형식이 어긋난 경우 한 번만 복구 요청을 보낸다.
-    const repairMessages = buildRepairMessages(messages, result.reply) as OllamaMessage[];
-    try {
-      const retry = await chatCompletion({
-        messages: repairMessages,
-        temperature: 0.2,
-        maxTokens: MAX_OPINION_REPAIR_TOKENS,
-        timeoutMs: OPINION_TIMEOUT_MS,
-      });
-      repaired = true;
-      result = retry;
-      parsed = parseOpinion(retry.reply, {
-        npcId: npc.id,
-        memo,
-        allowedSourceIds,
-      });
-    } catch (err) {
-      return mapOllamaError(err, "opinion-repair");
+    console.error("meeting-ai opinion parse failed", {
+      attempt: 0,
+      reason: parsed.reason || "",
+      reply_length: result.reply.length,
+      finish_reason: result.finishReason,
+      model: result.model,
+    });
+
+    // 형식이 어긋난 경우 최대 2회까지 복구를 시도한다.
+    // 잘림(finish_reason=length)이면 결과를 줄여 달라고 요청한다.
+    const attempts = [
+      { compact: result.finishReason === "length", maxTokens: 2000 },
+      { compact: true, maxTokens: MAX_OPINION_REPAIR_TOKENS },
+    ];
+
+    for (let attempt = 0; attempt < attempts.length; attempt += 1) {
+      const option = attempts[attempt];
+      const repairMessages = buildRepairMessages(messages, result.reply, {
+        compact: option.compact,
+      }) as OllamaMessage[];
+      try {
+        const retry = await chatCompletion({
+          messages: repairMessages,
+          temperature: 0.2,
+          maxTokens: option.maxTokens,
+          timeoutMs: OPINION_TIMEOUT_MS,
+        });
+        repaired = true;
+        result = retry;
+        parsed = parseOpinion(retry.reply, {
+          npcId: npc.id,
+          memo,
+          allowedSourceIds,
+        });
+        if (parsed.ok) break;
+
+        console.error("meeting-ai opinion parse failed", {
+          attempt: attempt + 1,
+          reason: parsed.reason || "",
+          reply_length: retry.reply.length,
+          finish_reason: retry.finishReason,
+          model: retry.model,
+        });
+      } catch (err) {
+        return mapOllamaError(err, "opinion-repair");
+      }
     }
   }
 
@@ -377,6 +418,13 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
       502,
       "AI 의견 형식이 올바르지 않습니다. 다시 시도해 주세요.",
       "parse_error",
+      undefined,
+      {
+        // 사용자 데이터·API 키는 로그와 응답에 포함하지 않는다.
+        reason: parsed.reason || "",
+        finish_reason: result.finishReason,
+        repair_attempted: repaired,
+      },
     );
   }
 
@@ -388,6 +436,7 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
     model: result.model,
     opinion: parsed.opinion,
     repaired,
+    used_fallback: result.usedFallback,
     latency_ms: Date.now() - started,
   });
 }

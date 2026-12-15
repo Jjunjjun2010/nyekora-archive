@@ -30,6 +30,7 @@ export type OllamaChatOptions = {
 
 export type OllamaChatResult = {
   reply: string;
+  usedFallback: boolean;
   finishReason: string;
   model: string;
   usage: unknown;
@@ -109,16 +110,37 @@ export async function chatCompletion(
     throw new OllamaError("parse", "Ollama response is not valid JSON");
   }
 
-  const firstChoice = (data as {
-    choices?: Array<{
-      message?: { content?: string };
-      finish_reason?: string;
-    }>;
-    usage?: unknown;
-  })?.choices?.[0];
+  type Choice = {
+    message?: {
+      content?: string;
+      reasoning_content?: unknown;
+      thinking?: unknown;
+    };
+    finish_reason?: string;
+  };
+
+  const firstChoice = (data as { choices?: Choice[] })?.choices?.[0];
+  const message = firstChoice?.message ?? {};
+
+  const content = typeof message.content === "string" ? message.content.trim() : "";
+
+  // GLM 계열 모델은 구조화된 과제에서 content가 비고 reasoning 필드만 남는 경우가 있다.
+  // content가 비었을 때만 reasoning 텍스트를 fallback으로 사용한다.
+  const reasoningCandidates: string[] = [];
+  if (typeof message.reasoning_content === "string") {
+    reasoningCandidates.push(message.reasoning_content);
+  }
+  if (typeof message.thinking === "string") {
+    reasoningCandidates.push(message.thinking);
+  }
+  const fallbackReply = reasoningCandidates
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .join("\n");
 
   return {
-    reply: firstChoice?.message?.content?.trim() ?? "",
+    reply: content || fallbackReply,
+    usedFallback: !content && Boolean(fallbackReply),
     finishReason: firstChoice?.finish_reason ?? "unknown",
     model,
     usage: (data as { usage?: unknown })?.usage ?? null,

@@ -289,7 +289,7 @@ NyekoraMeetingAI.test().then(console.log)
 3. NPC마다 순서대로 `meeting-ai`의 `opinion` action을 호출한다.
    - 앞 NPC의 요약을 다음 NPC에게 전달해 같은 관점 반복을 줄인다.
 4. 서버가 NPC 프로필·메모 원문·기록관 상태·규칙을 담은 프롬프트를 만들고 GLM을 호출한다.
-5. 서버가 응답 JSON을 검증한다. 형식이 어긋나면 1회 복구 요청 후, 그래도 실패하면 안전하게 오류를 반환한다.
+5. 서버가 응답 JSON을 검증한다. 형식이 어긋나거나 비어 있으면 최대 2회 복구 요청을 보내고(응답이 잘렸으면 길이를 줄여 달라고 요청), 그래도 실패하면 실패 원인(reason·finish_reason)을 로그와 응답에 남긴다. 사용자 메모·API 키는 로그에 출력하지 않는다.
 6. 결과는 항상 `Proposal`이며 Canon을 변경하지 않는다.
 
 응답 필드: `npcId`, `stance`(찬성/반대/조건부/보류), `opinion`, `focusElement`, `reasoning`, `questions`, `sourceRefs`, `uncertainties`.
@@ -300,7 +300,7 @@ NyekoraMeetingAI.test().then(console.log)
 | 파일 | 역할 |
 |---|---|
 | `supabase/functions/_shared/meeting-core.mjs` | 프롬프트 구성·응답 JSON 검증 (Edge/Node 공용) |
-| `supabase/functions/meeting-ai/index.ts` | `opinion` action (서버 검증·1회 복구) |
+| `supabase/functions/meeting-ai/index.ts` | `opinion` action (서버 검증·최대 2회 복구) |
 | `village/meeting-ai-engine.js` | NPC별 의견 생성 오케스트레이션 |
 | `tests/meeting-core.test.mjs` | 프롬프트/파서/미정 보정 테스트 |
 | `tests/meeting-ai-engine.test.mjs` | 순서·이전 의견 전달·로어 필터 테스트 |

@@ -40,15 +40,19 @@ const STANCE_ALIASES = {
   "찬성": "찬성",
   "지지": "찬성",
   "동의": "찬성",
+  "긍정": "찬성",
   "support": "찬성",
   "agree": "찬성",
   "반대": "반대",
   "oppose": "반대",
   "disagree": "반대",
+  "부정": "반대",
   "조건부": "조건부",
   "conditional": "조건부",
   "보류": "보류",
   "neutral": "보류",
+  "중립": "보류",
+  "미결정": "보류",
   "hold": "보류",
   "unknown": "보류"
 };
@@ -250,10 +254,12 @@ export function buildOpinionMessages({ topic, memo, npc, lore, previous }) {
     "",
     "출력 규칙:",
     "- 반드시 아래 형식의 유효한 JSON 객체 하나만 출력한다. 설명, 마크다운, 코드펜스는 출력하지 않는다.",
+    "- JSON 앞이나 뒤에 인사말·설명을 붙이지 않는다.",
     "- 모든 문자열은 한국어로 작성한다.",
     "- stance는 반드시 다음 중 하나다: 찬성, 반대, 조건부, 보류.",
+    "- opinion은 3~5문장, reasoning은 1~2문장으로 간결하게 쓴다.",
     "- sourceRefs에는 위에 제시된 기록관 자료의 id만 넣는다. 인용하지 않았으면 빈 배열로 둔다.",
-    "- questions와 uncertainties는 0~3개짜리 문자열 배열이다.",
+    "- questions와 uncertainties는 0~2개짜리 문자열 배열이다.",
     "",
     "JSON 형식:",
     "{",
@@ -288,16 +294,65 @@ export function buildOpinionMessages({ topic, memo, npc, lore, previous }) {
   ];
 }
 
-export function buildRepairMessages(messages, rawReply) {
-  return [
-    ...messages,
-    { role: "assistant", content: clip(rawReply, 4000) },
-    {
-      role: "user",
-      content:
-        "위 응답은 요구한 JSON 형식이 아니었다. 설명이나 코드펜스 없이, 요청한 필드를 모두 갖춘 유효한 JSON 객체 하나만 다시 출력하세요."
+export function buildRepairMessages(messages, rawReply, options = {}) {
+  const raw = clip(rawReply, 4000);
+  const emptyReply = !raw;
+  const compact = !!(options && options.compact);
+  const lines = [emptyReply
+    ? "직전 응답이 비어 있었다."
+    : "위 응답은 요구한 JSON 형식이 아니었다."];
+
+  if (compact) {
+    lines.push(
+      "응답이 잘리거나 너무 길다는 신호가 있으니 다음 지침대로 결과를 줄인다:",
+      "- opinion은 2문장 이내, reasoning은 1문장 이내로 쓴다.",
+      "- questions와 uncertainties는 각각 최대 1개까지만 넣는다.",
+      "- 핵심 의미는 유지하고 문장 수만 줄인다."
+    );
+  }
+
+  lines.push(
+    "설명이나 코드펜스 없이, 요청한 필드(npcId, stance, opinion, focusElement, reasoning, questions, sourceRefs, uncertainties)를 모두 갖춘 유효한 JSON 객체 하나만 다시 출력하세요."
+  );
+
+  const out = messages.slice();
+  if (!emptyReply) {
+    out.push({ role: "assistant", content: raw });
+  }
+  out.push({ role: "user", content: lines.join("\n") });
+  return out;
+}
+
+function firstObject(value) {
+  if (!value || typeof value !== "object") return null;
+  if (Array.isArray(value)) {
+    return value.find((item) => item && typeof item === "object") || null;
+  }
+  if (value.opinion && typeof value.opinion === "string") return value;
+  if (Array.isArray(value.opinions)) return firstObject(value.opinions);
+  return value;
+}
+
+function tryParseCandidate(text) {
+  const attempts = [text];
+
+  // 후행 쉼표 허용 (GLM이 가끔 마지막 필드 뒤에 쉼표를 남긴다)
+  const withoutTrailingCommas = text.replace(/,\s*([}\]])/g, "$1");
+  if (withoutTrailingCommas !== text) attempts.push(withoutTrailingCommas);
+
+  // 작은따옴표 JSON (따옴표가 전혀 없을 때만 안전하게 시도)
+  if (!text.includes('"') && text.includes("'")) {
+    attempts.push(text.replace(/'/g, '"'));
+  }
+
+  for (const attempt of attempts) {
+    try {
+      return JSON.parse(attempt);
+    } catch {
+      // 다음 시도로 넘어간다.
     }
-  ];
+  }
+  return null;
 }
 
 function extractJson(text) {
@@ -306,21 +361,24 @@ function extractJson(text) {
 
   const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fence ? fence[1].trim() : trimmed;
+  if (!candidate) return null;
 
-  try {
-    return JSON.parse(candidate);
-  } catch {
-    // 아래에서 중괄호 구간 추출을 시도한다.
-  }
-
+  const candidates = [candidate];
   const start = candidate.indexOf("{");
   const end = candidate.lastIndexOf("}");
+
+  // 설명문 앞뒤에 JSON이 섞인 경우 중괄호 구간을 추출한다.
   if (start !== -1 && end > start) {
-    try {
-      return JSON.parse(candidate.slice(start, end + 1));
-    } catch {
-      return null;
-    }
+    candidates.push(candidate.slice(start, end + 1));
+  }
+  // 잘린 뒤 설명이 이어질 수 있으므로 첫 { 이후 전체도 시도한다.
+  if (start !== -1) {
+    candidates.push(candidate.slice(start));
+  }
+
+  for (const item of candidates) {
+    const parsed = tryParseCandidate(item);
+    if (parsed !== null) return firstObject(parsed);
   }
   return null;
 }

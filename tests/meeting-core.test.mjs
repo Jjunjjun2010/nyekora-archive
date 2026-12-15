@@ -194,6 +194,64 @@ test("undecided note survives even when the model returns three uncertainties", 
   assert.ok(result.opinion.uncertainties.some((item) => item.includes("단검")));
 });
 
+test("parseOpinion handles prose, arrays, wrappers, trailing commas and single quotes", () => {
+  const good = {
+    npcId: "ruwata",
+    stance: "찬성",
+    opinion: "의견입니다.",
+    focusElement: "요소",
+    reasoning: "이유",
+    questions: [],
+    sourceRefs: [],
+    uncertainties: []
+  };
+
+  const prose = "안녕하세요. 아래 의견입니다.\n" + JSON.stringify(good) + "\n감사합니다.";
+  assert.equal(parseOpinion(prose, {}).ok, true);
+
+  const asArray = "[" + JSON.stringify(good) + "]";
+  assert.equal(parseOpinion(asArray, {}).ok, true);
+
+  const asWrapper = JSON.stringify({ opinions: [good] });
+  assert.equal(parseOpinion(asWrapper, {}).ok, true);
+
+  const trailing = JSON.stringify(good, null, 1).replace(/}$/, ",\n}");
+  assert.equal(parseOpinion(trailing, {}).ok, true);
+
+  const single = prose.replace(/"/g, "'").replace("'안녕하세요. 아래 의견입니다.\n", "'안녕하세요 아래 의견입니다\n");
+  assert.equal(parseOpinion(single, {}).ok, true);
+});
+
+test("truncated responses are rejected safely", () => {
+  const truncated = '{"npcId":"ruwata","stance":"조건부","opinion":"의미가 없어진 응';
+  const result = parseOpinion(truncated, {});
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "json_parse");
+});
+
+test("normalizeStance maps Korean polarity words", () => {
+  assert.equal(normalizeStance("긍정"), "찬성");
+  assert.equal(normalizeStance("부정"), "반대");
+  assert.equal(normalizeStance("중립"), "보류");
+});
+
+test("buildRepairMessages can request a compact reply", () => {
+  const base = buildOpinionMessages({ topic: "t", memo: "m", npc: RUWATA, lore: [], previous: [] });
+  const compact = buildRepairMessages(base, "긴 응답", { compact: true });
+  assert.equal(compact.length, 4);
+  assert.match(compact[3].content, /2문장/);
+  const plain = buildRepairMessages(base, "긴 응답");
+  assert.doesNotMatch(plain[3].content, /응답이 잘리거나/);
+});
+
+test("buildRepairMessages handles an empty reply without echoing it", () => {
+  const base = buildOpinionMessages({ topic: "t", memo: "m", npc: RUWATA, lore: [], previous: [] });
+  const repaired = buildRepairMessages(base, "   ");
+  assert.equal(repaired.length, 3);
+  assert.match(repaired[2].content, /비어 있었다/);
+  assert.match(repaired[2].content, /JSON/);
+});
+
 test("buildRepairMessages asks for JSON only after a bad response", () => {
   const base = buildOpinionMessages({ topic: "t", memo: "m", npc: RUWATA, lore: [], previous: [] });
   const repaired = buildRepairMessages(base, "설명만 있음");
