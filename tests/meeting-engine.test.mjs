@@ -176,3 +176,57 @@ test("Raweran is not unconditionally conservative", () => {
   assert.equal(history.analysis.stances.raweran, "support");
   assert.equal(risky.analysis.stances.raweran, "cautious");
 });
+
+const TEMPLE_TOPIC = "건국시조 사원 건설";
+const TEMPLE_MEMO = `나가 사원과 별도로 건국시조(첫 번째 사람들)를 기념하는 사원
+동남아 여러 지역에서 온 조상들의 석상
+초기 의복을 보여주는 요소`;
+
+test("founding temple meeting uses topic-specific lenses", () => {
+  const meeting = fillMeeting(makeMeeting({
+    id: "meeting-founding-temple",
+    topic: TEMPLE_TOPIC,
+    memo: TEMPLE_MEMO
+  }));
+
+  const lenses = meeting.analysis.lenses;
+  assert.ok(Array.isArray(lenses) && lenses.length >= 2);
+  assert.ok(lenses.includes("architecture") || lenses.includes("religion") || lenses.includes("monument") || lenses.includes("history"));
+
+  const allTurns = meeting.turns.map((turn) => turn.text).join(" ");
+
+  // 각 NPC가 전문 분야에 맞는 관점으로 발언해야 함
+  assert.match(allTurns, /소리|악기|음악|의례/); // 루와타: 음악·악기·의례
+  assert.match(allTurns, /의복|직물|문양|석상|복식/); // 메이라: 의복·직물·문양·석상
+  assert.match(allTurns, /주민|방문|이용|접근|생활/); // 타룬: 주민 접근성·방문·이용
+  assert.match(allTurns, /건국|시조|조상|구전|전통|기억|관습/); // 라웨란: 건국 역사·조상·전승·관습
+
+  // 메모의 구체적 요소가 반영되어야 함
+  assert.match(allTurns, /건국시조|첫 번째 사람들|조상|석상|초기 의복/);
+
+  // 일반 템플릿 남용 방지: "작은 범위"가 모든 발언에 반복되지 않아야 함
+  const smallTestCount = (allTurns.match(/작은 범위/g) || []).length;
+  assert.ok(smallTestCount <= 2, "작은 범위 템플릿이 과도하게 반복됨: " + smallTestCount);
+
+  const report = meeting.report || engine.buildReport(meeting);
+  assert.equal(report.status, "Proposal");
+  assert.equal(report.official, false);
+  assert.deepEqual(report.sections.map((section) => section.key), [
+    "topic", "attendees", "opinions", "consensus", "disagreements", "research", "proposal"
+  ]);
+});
+
+test("founding temple NPCs address memo elements", () => {
+  const meeting = fillMeeting(makeMeeting({
+    id: "meeting-temple-memo-elements",
+    topic: TEMPLE_TOPIC,
+    memo: TEMPLE_MEMO
+  }));
+
+  const elements = meeting.analysis.memoElements;
+  assert.ok(elements.length >= 2);
+
+  const allTurns = meeting.turns.map((turn) => turn.text).join(" ");
+  // 메모 요소 중 하나 이상이 각 NPC 발언에 반영되어야 함
+  assert.match(allTurns, /건국시조|첫 번째 사람들|조상|석상|초기 의복/);
+});

@@ -49,7 +49,8 @@
     language: ["언어", "문자", "단어", "이름", "작명", "명명", "성씨", "호칭", "표기", "발음", "문법", "수로라", "어휘", "작명법", "지명"],
     trade: ["시장", "교역", "거래", "가격", "물건", "상인", "운반", "생산", "분배", "장사", "품목"],
     food: ["음식", "요리", "식사", "곡식", "과일", "저장", "조리", "식량", "밥"],
-    ritual: ["축제", "제사", "결혼", "장례", "가면", "춤", "기념일", "제단", "의식"]
+    ritual: ["축제", "제사", "결혼", "장례", "가면", "춤", "기념일", "제단", "의식"],
+    monument: ["기념물", "기념", "조각", "석상", "동상", "기념비", "상", "추모", "기림", "탑", "비석", "상징물", "건국시조", "시조"]
   };
 
   var DOMAIN_LABEL = {
@@ -62,7 +63,8 @@
     language: "언어·문자",
     trade: "교역·생활",
     food: "음식·생활",
-    ritual: "의례·축제"
+    ritual: "의례·축제",
+    monument: "기념물·조각"
   };
 
   var CATEGORY_BY_DOMAIN = {
@@ -75,7 +77,8 @@
     river: "society",
     trade: "society",
     food: "society",
-    ritual: "society"
+    ritual: "society",
+    monument: "society"
   };
 
   var CHANGE_WORDS = ["새", "새로운", "변화", "확장", "도입", "축제", "개방", "실험", "개혁", "젊은", "외부", "교류", "증가", "허용", "시작", "새롭게", "지양", "지향", "폐지", "금지", "없애", "약화", "선언", "마련", "시도", "제안"];
@@ -110,6 +113,90 @@
       default: "지금의 결정이 나중에 어떻게 설명될지도 함께 생각해야 합니다."
     }
   };
+
+  var NPC_EXPERTISE = {
+    ruwata: ["music", "ritual"],
+    meira: ["clothing", "monument"],
+    tarun: ["society"],
+    raweran: ["history", "religion"]
+  };
+
+  function npcExpertiseMatch(npcId, lens) {
+    var expertise = NPC_EXPERTISE[npcId] || [];
+    return expertise.indexOf(lens) !== -1 || expertise.indexOf("default") !== -1;
+  }
+
+  function npcGeneralResidentAngle(npcId, lens) {
+    var byNpc = {
+      ruwata: "저는 악기를 만드는 장인이니, 이 안건이 마을의 소리나 일상 풍경에 어떤 영향을 줄지 주민의 입장에서 생각해 봅니다.",
+      meira: "저는 직물 장인이니, 이 안건이 주민들이 실제로 입거나 쓰는 옷과 직결되는지, 주민의 입장에서 생각해 봅니다.",
+      tarun: "저는 이 분야에 대해 전문적인 지식을 가진 건 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 어떻게 느끼고 쓸지 먼저 묻고 싶습니다.",
+      raweran: "저는 이 분야에 대한 전문 지식은 부족합니다. 마을 장로로서, 이 안건이 기존 관습과 어떻게 연결되는지 주민의 관점에서 묻고 싶습니다."
+    };
+    return byNpc[npcId] || "이 안건은 제 전문 분야가 아니어서, 주민의 일반적인 관점에서 지켜보겠습니다.";
+  }
+
+  function npcExpertiseAngle(npcId, lens) {
+    var byLens = {
+      music: {
+        ruwata: "사원이나 의례에서 음악과 악기가 어떤 역할을 할 수 있는지, 소리의 전통을 먼저 살피는 편이 좋습니다.",
+        meira: "음악과 악기는 저의 전문 분야가 아니어서, 직물 장인으로서 주민의 입장에서 지켜보겠습니다.",
+        tarun: "음악과 악기는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 사람들이 실제로 접하고 즐길 수 있을지 묻고 싶습니다.",
+        raweran: "음악과 악기는 제 전문 분야가 아닙니다. 마을 장로로서, 의례와 소리의 전통이 관습과 어떻게 연결되는지 묻고 싶습니다."
+      },
+      ritual: {
+        ruwata: "의례에서 쓰이는 소리와 악기 전통을 먼저 살피는 편이 좋습니다.",
+        meira: "의례는 제 전문 분야가 아닙니다. 직물 장인으로서, 의례에서 쓰이는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+        tarun: "의례는 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 의례에 어떻게 참여할지 묻고 싶습니다.",
+        raweran: "의례의 순서에는 공동체가 기억하는 약속이 담겨 있습니다."
+      },
+      clothing: {
+        ruwata: "의복과 직물은 제 전문 분야가 아닙니다. 악기 제작자로서, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+        meira: "직물은 염색과 문양, 계절별 착용 방식까지 함께 봐야 합니다.",
+        tarun: "의복과 직물은 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 사람들이 실제로 입을 옷을 먼저 묻고 싶습니다.",
+        raweran: "의복과 직물은 제 전문 분야가 아닙니다. 마을 장로로서, 옷차림이 관습과 어떻게 연결되는지 묻고 싶습니다."
+      },
+      monument: {
+        ruwata: "기념물과 조각은 제 전문 분야가 아닙니다. 악기 제작자로서, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+        meira: "석상에 표현될 복식과 문양을 살피는 편이 좋습니다. 직물 장인으로서, 복식이 관습과 어떻게 연결되는지 묻고 싶습니다.",
+        tarun: "기념물과 조각은 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 기념물을 어떻게 찾고 읽을지 묻고 싶습니다.",
+        raweran: "기념물과 조각은 제 전문 분야가 아닙니다. 마을 장로로서, 기념물이 전승과 관습과 어떻게 연결되는지 묻고 싶습니다."
+      },
+      history: {
+        ruwata: "역사와 구전은 제 전문 분야가 아닙니다. 악기 제작자로서, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+        meira: "역사와 구전은 제 전문 분야가 아닙니다. 직물 장인으로서, 옷과 무늬에 남은 지난 세대의 흔적을 주민의 입장에서 묻고 싶습니다.",
+        tarun: "역사와 구전은 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 젊은 세대가 실제로 기억하는 방식을 먼저 묻고 싶습니다.",
+        raweran: "구전에는 같은 일을 겪은 사람들의 대응이 남아 있습니다."
+      },
+      religion: {
+        ruwata: "종교와 신앙은 제 전문 분야가 아닙니다. 악기 제작자로서, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+        meira: "종교와 신앙은 제 전문 분야가 아닙니다. 직물 장인으로서, 의례에서 쓰이는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+        tarun: "종교와 신앙은 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 신앙 공간을 어떻게 이용할지 묻고 싶습니다.",
+        raweran: "의례의 순서에는 공동체가 기억하는 약속이 담겨 있습니다."
+      },
+      architecture: {
+        ruwata: "건축과 공간은 제 전문 분야가 아닙니다. 악기 제작자로서, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+        meira: "건축과 공간은 제 전문 분야가 아닙니다. 직물 장인으로서, 건물 안에서 쓰이는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+        tarun: "건축과 공간은 제 전문 분야가 아닙니다. 젊은 주민의 입장에서, 일반 주민들이 공간을 어떻게 방문하고 이용할지 묻고 싶습니다.",
+        raweran: "오래된 건물의 배치는 당시 사람들이 무엇을 중요하게 여겼는지 보여 줍니다."
+      },
+      naming: {
+        ruwata: "이름은 노래와 이야기로 남으니, 누가 누구를 어떻게 부르는지부터 봐야 합니다.",
+        meira: "이름과 호칭은 사람이 어떤 자리에 서는지, 어떤 소속으로 보이는지를 드러냅니다.",
+        tarun: "젊은 세대가 실제로 이름과 호칭을 어떻게 쓰는지부터 드러납니다.",
+        raweran: "작명과 호칭에는 세대가 지켜 온 뜻과 순서가 남아 있습니다."
+      },
+      society: {
+        ruwata: "사람들이 모이고 부르는 방식은 마을의 결을 만듭니다.",
+        meira: "규칙은 사람들이 실제로 받아들이는 방식이 아니면 오래가지 못합니다.",
+        tarun: "젊은 세대가 실제로 지키는 것이 곧 관습이 됩니다.",
+        raweran: "관습은 한 사람이 정하는 것이 아니라 여러 세대가 견디며 만든 것입니다."
+      }
+    };
+    var lensTable = byLens[lens];
+    if (lensTable && lensTable[npcId]) return lensTable[npcId];
+    return npcGeneralResidentAngle(npcId, lens);
+  }
 
   var ROLE_PROPOSALS = {
     ruwata: {
@@ -173,6 +260,36 @@
       meira: "옷과 무늬에도 지난 세대의 선택이 남습니다.",
       tarun: "젊은 사람들은 기록보다 먼저 살아 있는 경험을 기억합니다.",
       raweran: "구전에는 같은 일을 겪은 사람들의 대응이 남아 있습니다."
+    },
+    architecture: {
+      ruwata: "건축과 공간은 제 전문 분야가 아니지만, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+      meira: "건축과 공간은 제 전문 분야가 아니지만, 건물 안에서 쓰이는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+      tarun: "일반 주민들이 공간을 어떻게 방문하고 이용할지, 접근성과 생활 편의를 먼저 묻고 싶습니다.",
+      raweran: "오래된 건물의 배치는 당시 사람들이 무엇을 중요하게 여겼는지 보여 줍니다."
+    },
+    religion: {
+      ruwata: "종교와 신앙은 제 전문 분야가 아니지만, 의례에서 쓰이는 소리와 악기 전통을 주민의 입장에서 묻고 싶습니다.",
+      meira: "종교와 신앙은 제 전문 분야가 아니지만, 의례에서 쓰이는 옷과 천의 관점에서 주민의 입장을 묻고 싶습니다.",
+      tarun: "일반 주민들이 신앙 공간을 어떻게 이용할지, 젊은 세대의 관점에서 묻고 싶습니다.",
+      raweran: "의례의 순서에는 공동체가 기억하는 약속이 담겨 있습니다."
+    },
+    monument: {
+      ruwata: "기념물과 조각은 제 전문 분야가 아니지만, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+      meira: "석상에 표현될 복식과 문양을 살피는 편이 좋습니다. 직물 장인으로서, 복식이 관습과 어떻게 연결되는지 묻고 싶습니다.",
+      tarun: "일반 주민들이 기념물을 어떻게 찾고 읽을지, 젊은 세대의 관점에서 묻고 싶습니다.",
+      raweran: "기념물과 조각은 제 전문 분야가 아니지만, 마을 장로로서 전승과 관습과의 연결을 묻고 싶습니다."
+    },
+    clothing: {
+      ruwata: "의복과 직물은 제 전문 분야가 아니지만, 마을의 소리와 풍경 측면에서 주민의 입장을 묻고 싶습니다.",
+      meira: "직물은 염색과 문양, 계절별 착용 방식까지 함께 봐야 합니다.",
+      tarun: "사람들이 실제로 입을 옷을 먼저 묻고 싶습니다. 젊은 주민의 입장에서 실용성을 따져 보고 싶습니다.",
+      raweran: "의복과 직물은 제 전문 분야가 아니지만, 마을 장로로서 옷차림이 관습과 어떻게 연결되는지 묻고 싶습니다."
+    },
+    music: {
+      ruwata: "사원이나 의례에서 음악과 악기가 어떤 역할을 할 수 있는지, 소리의 전통을 먼저 살피는 편이 좋습니다.",
+      meira: "음악과 악기는 제 전문 분야가 아니지만, 직물 장인으로서 주민의 입장에서 지켜보겠습니다.",
+      tarun: "사람들이 실제로 접하고 즐길 수 있을지, 젊은 주민의 관점에서 묻고 싶습니다.",
+      raweran: "음악과 악기는 제 전문 분야가 아니지만, 마을 장로로서 의례와 소리의 전통이 관습과 어떻게 연결되는지 묻고 싶습니다."
     }
   };
 
@@ -229,6 +346,122 @@
       }
     }
   };
+
+  TOPIC_PROPOSALS.architecture = {
+    ruwata: {
+      support: { point: "건축이 마을의 소리와 풍경에 미치는 영향을 주민의 입장에서 살피기", themes: ["craft-check", "social-check"] },
+      cautious: { point: "건축 결정이 기존 마을 분위기와 어떻게 다른지 비교하기", themes: ["record-compare", "social-check"] },
+      conditional: { point: "건축 범위와 소음·혼잡 문제를 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    meira: {
+      support: { point: "건물 안에서 쓰이는 옷과 천의 방식을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "건축 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "건축 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "일반 주민들이 공간을 어떻게 방문하고 이용할지 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "공간 이용 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "방문 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "건축이 관습과 세대 간 합의에 미치는 영향을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 건물 배치와 전통의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "건축과 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.religion = {
+    ruwata: {
+      support: { point: "의례에서 쓰이는 소리와 악기 전통을 먼저 살피기", themes: ["craft-check", "intergenerational"] },
+      cautious: { point: "종교 결정이 마을의 소리 전통과 어떻게 다른지 비교하기", themes: ["record-compare", "intergenerational"] },
+      conditional: { point: "의례 범위와 소리 기준을 먼저 합의하기", themes: ["scope-rollback", "intergenerational"] }
+    },
+    meira: {
+      support: { point: "의례에서 쓰이는 옷과 천의 방식을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "종교 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "의례 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "일반 주민들이 신앙 공간을 어떻게 이용할지 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "신앙 공간 이용 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "이용 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "의례 순서와 공동체의 기억을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 종교 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "의례와 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.monument = {
+    ruwata: {
+      support: { point: "기념물이 마을의 소리와 풍경에 미치는 영향을 주민의 입장에서 살피기", themes: ["craft-check", "social-check"] },
+      cautious: { point: "기념물 설치가 기존 마을 분위기와 어떻게 다른지 비교하기", themes: ["record-compare", "social-check"] },
+      conditional: { point: "기념물 범위와 유지보수 조건을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    meira: {
+      support: { point: "석상에 표현될 복식과 문양을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "기념물 결정이 의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "기념물 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "일반 주민들이 기념물을 어떻게 찾고 읽을지 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "기념물 이용 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "기념물 방문 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "기념물과 전승·관습의 연결을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 기념물 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "기념물과 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.clothing = {
+    ruwata: {
+      support: { point: "의복이 마을의 소리와 풍경에 미치는 영향을 주민의 입장에서 살피기", themes: ["craft-check", "social-check"] },
+      cautious: { point: "의복 결정이 기존 마을 분위기와 어떻게 다른지 비교하기", themes: ["record-compare", "social-check"] },
+      conditional: { point: "의복 범위와 계절 예외를 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    meira: {
+      support: { point: "직물, 염색, 문양, 계절별 착용 방식을 먼저 확인하기", themes: ["dye-pattern", "social-check"] },
+      cautious: { point: "기존 의복과 계급·옷차림 신호의 차이를 먼저 조사하기", themes: ["naming-record", "guardrail"] },
+      conditional: { point: "의복 범위와 대상을 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "사람들이 실제로 입을 옷을 젊은 세대 관점에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "의복 착용 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "의복 대상·계절·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "의복과 관습·세대 간 합의의 연결을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 옷차림 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "의복과 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
+  TOPIC_PROPOSALS.music = {
+    ruwata: {
+      support: { point: "사원이나 의례에서 음악과 악기의 역할을 먼저 살피기", themes: ["craft-check", "intergenerational"] },
+      cautious: { point: "음악 결정이 기존 소리 전통과 어떻게 다른지 비교하기", themes: ["record-compare", "intergenerational"] },
+      conditional: { point: "음악 범위와 소리 기준을 먼저 합의하기", themes: ["scope-rollback", "intergenerational"] }
+    },
+    meira: {
+      support: { point: "음악과 악기가 주민 생활에 미치는 영향을 먼저 확인하기", themes: ["social-check", "craft-check"] },
+      cautious: { point: "음악 결정이 직물·의복 문화에 미치는 부담을 먼저 조사하기", themes: ["record-compare", "guardrail"] },
+      conditional: { point: "음악 범위와 예외를 먼저 확정하기", themes: ["scope-rollback", "social-check"] }
+    },
+    tarun: {
+      support: { point: "사람들이 실제로 접하고 즐기는 음악과 악기를 현장에서 조사하기", themes: ["social-check", "safety-check"] },
+      cautious: { point: "음악 이용 시 혼란이 생기는 지점을 먼저 확인하기", themes: ["social-check", "safety-check"] },
+      conditional: { point: "음악 대상·장소·기간을 먼저 합의하기", themes: ["scope-rollback", "social-check"] }
+    },
+    raweran: {
+      support: { point: "음악과 소리 전통이 관습과 연결되는 방식을 구전과 함께 살피기", themes: ["intergenerational", "record-compare"] },
+      cautious: { point: "기존 음악 관습과의 충돌을 대조하기", themes: ["record-compare", "scope-rollback"] },
+      conditional: { point: "음악과 관습의 연결을 기록으로 남기기", themes: ["intergenerational", "record-compare"] }
+    }
+  };
+
   TOPIC_PROPOSALS.language = TOPIC_PROPOSALS.naming;
   TOPIC_PROPOSALS.history = TOPIC_PROPOSALS.society;
 
@@ -273,6 +506,36 @@
       meira: "옛 방식이 남긴 문양과 생활의 흔적",
       tarun: "젊은 세대가 실제로 기억하는 방식",
       raweran: "구전과 현행 관습의 차이"
+    },
+    architecture: {
+      ruwata: "건축이 마을의 소리와 풍경에 미치는 영향",
+      meira: "건물 안에서 쓰이는 옷과 천의 방식",
+      tarun: "일반 주민들이 공간을 방문하고 이용하는 방식",
+      raweran: "건물 배치와 전승·관습의 연결"
+    },
+    religion: {
+      ruwata: "의례에서 쓰이는 소리와 악기 전통",
+      meira: "의례에서 쓰이는 옷과 천의 방식",
+      tarun: "일반 주민들이 신앙 공간을 이용하는 방식",
+      raweran: "의례 순서와 공동체의 기억"
+    },
+    monument: {
+      ruwata: "기념물이 마을의 소리와 풍경에 미치는 영향",
+      meira: "석상에 표현될 복식과 문양",
+      tarun: "일반 주민들이 기념물을 찾고 읽는 방식",
+      raweran: "기념물과 전승·관습의 연결"
+    },
+    clothing: {
+      ruwata: "의복이 마을의 소리와 풍경에 미치는 영향",
+      meira: "직물, 염색, 문양, 계절별 착용 방식",
+      tarun: "사람들이 실제로 입을 옷과 실용성",
+      raweran: "옷차림이 관습과 세대 간 합의에 미치는 영향"
+    },
+    music: {
+      ruwata: "사원이나 의례에서 음악과 악기의 역할",
+      meira: "음악과 악기가 주민 생활에 미치는 영향",
+      tarun: "사람들이 실제로 접하고 즐기는 음악과 악기",
+      raweran: "음악과 소리 전통이 관습과 연결되는 방식"
     }
   };
 
@@ -295,54 +558,54 @@
   var OPINION_TEMPLATES = {
     ruwata: {
       support: [
-        "저는 찬성합니다. ‘{focus}’ 안건은 {angle} 먼저 작은 범위에서 시험해 보면 답이 보입니다. 기록에 남는 방식과 사람들의 반응을 함께 살펴보면 좋겠습니다. {lore}",
-        "좋은 시도라고 봅니다. ‘{focus}’ 안건은 서두르기보다, 사람들이 실제로 받아들이는 방식을 먼저 익힐 시간이 필요합니다. {angle} 저는 그 시간을 아끼지 않는 쪽이 오래간다고 생각합니다. {lore}"
+        "저는 찬성합니다. ‘{focus}’ 안건은 {angle} {memoElement} 기록에 남는 방식과 사람들의 반응을 함께 살펴보면 좋겠습니다. {lore}",
+        "좋은 시도라고 봅니다. ‘{focus}’ 안건은 서두르기보다, 사람들이 실제로 받아들이는 방식을 먼저 익힐 시간이 필요합니다. {angle} {memoElement} {lore}"
       ],
       cautious: [
-        "지금은 조금 더 지켜보는 편이 좋겠습니다. ‘{focus}’ 안건은 겉으로 보이는 것보다 사람들이 어떻게 이해하고 쓰는지가 중요합니다. {angle} 작은 규모로 먼저 확인하고 결정해도 늦지 않습니다. {lore}",
-        "서두르면 나중에 고치기 어려운 부분이 생깁니다. ‘{focus}’ 안건이 기존 방식과 어떻게 다른지부터 비교해 봐야 합니다. {angle} 저는 시험 자체에는 반대하지 않지만, 조건을 분명히 하자는 쪽입니다. {lore}"
+        "지금은 조금 더 지켜보는 편이 좋겠습니다. ‘{focus}’ 안건은 겉으로 보이는 것보다 사람들이 어떻게 이해하고 쓰는지가 중요합니다. {angle} {memoElement} {lore}",
+        "서두르면 나중에 고치기 어려운 부분이 생깁니다. ‘{focus}’ 안건이 기존 방식과 어떻게 다른지부터 비교해 봐야 합니다. {angle} {memoElement} {lore}"
       ],
       conditional: [
-        "찬성도 반대도 하기 전에 조건을 정하고 싶습니다. ‘{focus}’ 안건을 어디까지 시험할지, 잘못됐을 때 어떻게 되돌릴지 먼저 합의하면 좋겠습니다. {angle} 그렇게 하면 저도 함께해 볼 수 있습니다. {lore}"
+        "찬성도 반대도 하기 전에 조건을 정하고 싶습니다. ‘{focus}’ 안건을 어디까지 살필지, 잘못됐을 때 어떻게 되돌릴지 먼저 합의하면 좋겠습니다. {angle} {memoElement} {lore}"
       ]
     },
     meira: {
       support: [
-        "저는 해 볼 만하다고 봅니다. ‘{focus}’ 안건은 결국 사람들이 서로를 어떻게 부르고 드러내는지와 이어집니다. {angle} 다만 새로 만들 때는 사람들이 실제로 받아들이는지, 불편함은 없는지 먼저 확인해야 합니다. {lore}",
-        "찬성합니다. 작은 범위에서 먼저 해 보면 ‘{focus}’ 안건이 겉모습뿐 아니라 실제 쓰임에서도 맞는지 알 수 있습니다. {angle} 기존 방식도 함께 견주어 보면 답이 빨리 나올 겁니다. {lore}"
+        "저는 해 볼 만하다고 봅니다. ‘{focus}’ 안건은 결국 사람들이 서로를 어떻게 부르고 드러내는지와 이어집니다. {angle} {memoElement} {lore}",
+        "찬성합니다. ‘{focus}’ 안건이 겉모습뿐 아니라 실제 쓰임에서도 맞는지 알 수 있습니다. {angle} {memoElement} {lore}"
       ],
       cautious: [
-        "조금 서두르는 느낌입니다. ‘{focus}’ 안건을 다루려면 기존 관습과 사람들의 실제 반응부터 기록해 두어야 합니다. {angle} 그래야 새 방식이 나중에 사람들의 일을 흐리지 않습니다. {lore}",
-        "저는 지금은 조건을 더 분명히 하자는 쪽입니다. ‘{focus}’ 안건이 실제 생활에 어떤 부담을 주는지 모른 채 넓히면 다시 고치기 어렵습니다. {angle} 작은 시험과 반응 확인이 먼저입니다. {lore}"
+        "조금 서두르는 느낌입니다. ‘{focus}’ 안건을 다루려면 기존 관습과 사람들의 실제 반응부터 기록해 두어야 합니다. {angle} {memoElement} {lore}",
+        "저는 지금은 조건을 더 분명히 하자는 쪽입니다. ‘{focus}’ 안건이 실제 생활에 어떤 부담을 주는지 모른 채 넓히면 다시 고치기 어렵습니다. {angle} {memoElement} {lore}"
       ],
       conditional: [
-        "쓸 범위와 대상을 먼저 정하면 찬성할 수 있습니다. ‘{focus}’ 안건을 누가, 어디서, 어떻게 적용할지 정해야 합니다. {angle} 그 조건이 서면 저도 견본을 만들어 보겠습니다. {lore}"
+        "쓸 범위와 대상을 먼저 정하면 찬성할 수 있습니다. ‘{focus}’ 안건을 누가, 어디서, 어떻게 적용할지 정해야 합니다. {angle} {memoElement} {lore}"
       ]
     },
     tarun: {
       support: [
-        "저는 해 보자는 쪽입니다. ‘{focus}’ 안건은 젊은 사람들이 먼저 겪어 보는 쪽이 빠릅니다. {angle} 말로만 정하지 말고 작은 범위에서 실제로 해 보면 답이 나옵니다. {lore}",
-        "해 봅시다. ‘{focus}’ 안건은 현장에서 사람들이 어떻게 받아들이는지 봐야 압니다. {angle} 젊은 사람들이 먼저 시험하고, 어른들이 걱정하는 부분은 기록으로 남기면 서로 덜 답답할 겁니다. {lore}"
+        "저는 해 보자는 쪽입니다. ‘{focus}’ 안건은 젊은 사람들이 먼저 겪어 보는 쪽이 빠릅니다. {angle} {memoElement} {lore}",
+        "해 봅시다. ‘{focus}’ 안건은 현장에서 사람들이 어떻게 받아들이는지 봐야 압니다. {angle} {memoElement} {lore}"
       ],
       cautious: [
-        "솔직히 지금은 조금 위험해 보입니다. ‘{focus}’ 안건이 현장에서 바로 통하기에는 준비가 덜 됐어요. {angle} 먼저 작은 범위에서, 익숙한 사람과 함께하는 규칙을 만들면 좋겠습니다. {lore}",
-        "저도 새로움을 좋아하지만 이번 건은 준비가 덜 됐습니다. ‘{focus}’에 필요한 사람과 합의가 정해지지 않았어요. {angle} 준비와 안내부터 맞추고 시작해도 늦지 않습니다. {lore}"
+        "솔직히 지금은 조금 위험해 보입니다. ‘{focus}’ 안건이 현장에서 바로 통하기에는 준비가 덜 됐어요. {angle} {memoElement} {lore}",
+        "저도 새로움을 좋아하지만 이번 건은 준비가 덜 됐습니다. ‘{focus}’에 필요한 사람과 합의가 정해지지 않았어요. {angle} {memoElement} {lore}"
       ],
       conditional: [
-        "조건만 맞으면 저는 바로 나설 수 있습니다. ‘{focus}’ 안건을 언제, 어디서, 누구와 함께할지 정해 주세요. {angle} 특히 현장에서 혼란이 생기지 않게 할 방법만 분명하면 됩니다. {lore}"
+        "조건만 맞으면 저는 바로 나설 수 있습니다. ‘{focus}’ 안건을 언제, 어디서, 누구와 함께할지 정해 주세요. {angle} {memoElement} {lore}"
       ]
     },
     raweran: {
       support: [
-        "옛이야기에도 비슷한 시도가 있었습니다. ‘{focus}’ 안건을 새로 시작하더라도, 마을이 기억하는 이름과 순서를 함께 적어 두면 후대가 덜 헷갈릴 겁니다. {angle} 저는 작은 시험을 먼저 해 보는 데 동의합니다. {lore}",
-        "지금 필요한 변화라면 피하지 말아야 합니다. 다만 ‘{focus}’ 안건이 기존 관습과 어떻게 이어지는지 설명할 수 있어야 합니다. {angle} 기록을 곁들이면 젊은 세대와 어른 세대가 같은 이야기를 나눌 수 있습니다. {lore}"
+        "옛이야기에도 비슷한 시도가 있었습니다. ‘{focus}’ 안건을 새로 시작하더라도, 마을이 기억하는 이름과 순서를 함께 적어 두면 후대가 덜 헷갈릴 겁니다. {angle} {memoElement} {lore}",
+        "지금 필요한 변화라면 피하지 말아야 합니다. 다만 ‘{focus}’ 안건이 기존 관습과 어떻게 이어지는지 설명할 수 있어야 합니다. {angle} {memoElement} {lore}"
       ],
       cautious: [
-        "급하게 바꾸면 나중에 설명하기 어려워집니다. ‘{focus}’ 안건은 지금의 관습과 어떻게 이어지는지부터 구전 기록과 대조해 봐야 합니다. {angle} 완전히 막자는 뜻은 아니고, 시험할 범위와 되돌릴 방법을 정해 두자는 것입니다. {lore}",
-        "저는 전통을 그대로 두자고만 말하지 않습니다. 다만 ‘{focus}’ 안건을 넓히기 전에, 이전에 비슷한 일로 손해 본 사람이 있었는지부터 살펴야 합니다. {angle} 그 기록을 확인한 뒤에 결정해도 늦지 않습니다. {lore}"
+        "급하게 바꾸면 나중에 설명하기 어려워집니다. ‘{focus}’ 안건은 지금의 관습과 어떻게 이어지는지부터 구전 기록과 대조해 봐야 합니다. {angle} {memoElement} {lore}",
+        "저는 전통을 그대로 두자고만 말하지 않습니다. 다만 ‘{focus}’ 안건을 넓히기 전에, 이전에 비슷한 일로 손해 본 사람이 있었는지부터 살펴야 합니다. {angle} {memoElement} {lore}"
       ],
       conditional: [
-        "저는 조건과 기록을 함께 남긴다면 검토할 수 있습니다. ‘{focus}’ 안건이 어떤 관습과 이어지고, 무엇을 바꾸는지 분명히 적어 주세요. {angle} 그래야 나중에 누가 왜 그렇게 했는지 설명할 수 있습니다. {lore}"
+        "저는 조건과 기록을 함께 남긴다면 검토할 수 있습니다. ‘{focus}’ 안건이 어떤 관습과 이어지고, 무엇을 바꾸는지 분명히 적어 주세요. {angle} {memoElement} {lore}"
       ]
     }
   };
@@ -586,12 +849,21 @@
 
   function detectLensKey(text, domains) {
     var normalized = normalize(text);
-    if (/(작명|명명|성씨|호칭|이름|이름짓|이름짓는|작명법)/.test(normalized)) return "naming";
-    if (/(언어|문자|문법|발음|표기|어휘)/.test(normalized)) return "language";
-    var top = domains && domains[0] ? domains[0].domain : "society";
-    if (top === "language") return "naming";
-    if (top === "history" || top === "society" || top === "ritual") return top === "ritual" ? "history" : top;
-    return "default";
+    var lenses = [];
+
+    if (/(작명|명명|성씨|호칭|이름|이름짓|이름짓는|작명법)/.test(normalized)) lenses.push("naming");
+    if (/(언어|문자|문법|발음|표기|어휘)/.test(normalized)) lenses.push("language");
+    if (/(건축|건물|사원|공간|지붕|기둥|배치|구조|건축물|하랏|웰로라|시설)/.test(normalized)) lenses.push("architecture");
+    if (/(종교|신앙|사원|제사|제단|신성|예배|기도|축성|성전|사당|불단|의례|의식)/.test(normalized)) lenses.push("religion");
+    if (/(건국|시조|조상|구전|전통|관습|유래|옛이야기|세대|창건|건국시조|첫째|첫번째|처음)/.test(normalized)) lenses.push("history");
+    if (/(기념물|기념|조각|석상|동상|기념비|상|추모|기림|탑|비석|상징물)/.test(normalized)) lenses.push("monument");
+    if (/(의복|직물|옷감|문양|염색|복식|의상|천|바느질|장신구)/.test(normalized)) lenses.push("clothing");
+    if (/(음악|악기|소리|노래|연주|수랄라|수타리|리듬|선율|북소리)/.test(normalized)) lenses.push("music");
+    if (/(사회|규칙|계급|신분|마을|공동체|제도|분쟁|합의|주민|정치|행사|구성원|출신|혈통|차별|세습|동화|소속|책임|기여|약속)/.test(normalized)) lenses.push("society");
+
+    if (!lenses.length) lenses.push("default");
+
+    return lenses;
   }
 
   function topDomain(meeting) {
@@ -635,6 +907,42 @@
     return items;
   }
 
+  function extractMemoElements(memo) {
+    var elements = [];
+    var text = safeText(memo);
+
+    var patterns = [
+      /(나가\s*사원[^\s,.;]*|사원[^\s,.;]*)/g,
+      /(건국시조[^\s,.;]*|시조[^\s,.;]*)/g,
+      /(첫\s*번째\s*사람들[^\s,.;]*)/g,
+      /(조상들의?\s*석상[^\s,.;]*|석상[^\s,.;]*)/g,
+      /(초기\s*의복[^\s,.;]*|의복[^\s,.;]*)/g,
+      /(지역별\s*복식[^\s,.;]*|복식[^\s,.;]*)/g,
+      /(동남아[^\s,.;]*)/g,
+      /(의례[^\s,.;]*)/g,
+      /(음악[^\s,.;]*|악기[^\s,.;]*)/g,
+      /(방문[^\s,.;]*)/g,
+      /(이용[^\s,.;]*)/g,
+      /(기억[^\s,.;]*)/g,
+      /(전승[^\s,.;]*)/g,
+      /(관습[^\s,.;]*)/g
+    ];
+
+    patterns.forEach(function (pattern) {
+      var matches = text.match(pattern);
+      if (matches) {
+        matches.forEach(function (m) {
+          var cleaned = m.replace(/\s+/g, " ").trim();
+          if (cleaned.length >= 2 && elements.indexOf(cleaned) === -1) {
+            elements.push(cleaned);
+          }
+        });
+      }
+    });
+
+    return elements.slice(0, 6);
+  }
+
   function focusFor(claims, topic) {
     var text = safeText(topic) + " " + (claims || []).map(function (claim) { return claim.text; }).join(" ");
     var normalized = normalize(text);
@@ -662,27 +970,46 @@
   }
 
   function npcConcern(npc, meeting) {
-    var lens = meeting.analysis.lensKey;
-    var concernSet = LENS_CONCERNS[lens] || LENS_CONCERNS[topDomain(meeting)];
-    if (concernSet && concernSet[npc.id]) return concernSet[npc.id];
+    var lenses = meeting.analysis.lenses || [meeting.analysis.lensKey];
+    for (var i = 0; i < lenses.length; i += 1) {
+      var concernSet = LENS_CONCERNS[lenses[i]];
+      if (concernSet && concernSet[npc.id]) return concernSet[npc.id];
+    }
+    var top = topDomain(meeting);
+    var concernSet2 = LENS_CONCERNS[top];
+    if (concernSet2 && concernSet2[npc.id]) return concernSet2[npc.id];
     return GENERAL_CONCERNS[npc.id] || "현장의 조건";
   }
 
   function npcProposal(npc, stance, meeting) {
     var lens = meeting.analysis.lensKey;
+    var lenses = meeting.analysis.lenses || [lens];
     var top = topDomain(meeting);
+
     var roleDomain = npc.id === "ruwata" ? "music" : npc.id === "meira" ? "clothing" : npc.id === "tarun" ? "river" : "history";
     if (top === roleDomain && ROLE_PROPOSALS[npc.id]) return ROLE_PROPOSALS[npc.id][stance];
+
+    for (var i = 0; i < lenses.length; i += 1) {
+      var table = TOPIC_PROPOSALS[lenses[i]];
+      if (table && table[npc.id] && table[npc.id][stance]) return table[npc.id][stance];
+    }
     var table = TOPIC_PROPOSALS[lens] || TOPIC_PROPOSALS[top] || GENERAL_PROPOSALS;
     return (table[npc.id] && table[npc.id][stance]) || GENERAL_PROPOSALS[npc.id][stance];
   }
 
   function npcAngle(npc, meeting) {
     var lens = meeting.analysis.lensKey;
+    var lenses = meeting.analysis.lenses || [lens];
     var top = topDomain(meeting);
+
     var roleDomain = npc.id === "ruwata" ? "music" : npc.id === "meira" ? "clothing" : npc.id === "tarun" ? "river" : "history";
     if (top === roleDomain && ROLE_ANGLES[npc.id] && ROLE_ANGLES[npc.id][top]) {
       return ROLE_ANGLES[npc.id][top];
+    }
+
+    for (var i = 0; i < lenses.length; i += 1) {
+      var table = TOPIC_ANGLES[lenses[i]];
+      if (table && table[npc.id]) return table[npc.id];
     }
     var table = TOPIC_ANGLES[lens] || TOPIC_ANGLES[top];
     if (table && table[npc.id]) return table[npc.id];
@@ -996,14 +1323,17 @@
     var analysisDomains = detectDomains(analysisText);
     var analysisClaims = extractClaimsFromMemo(memo || topic);
     var analysisSignals = memoSignals(analysisText);
+    var analysisLenses = detectLensKey(analysisText, analysisDomains);
     var analysis = {
       keywords: extractKeywords(analysisText),
       domains: analysisDomains,
-      lensKey: detectLensKey(analysisText, analysisDomains),
+      lensKey: analysisLenses[0],
+      lenses: analysisLenses,
       claims: analysisClaims,
       signals: analysisSignals,
       focus: focusFor(analysisClaims, topic),
       memoStatus: memoStatusCounts(memo),
+      memoElements: extractMemoElements(memo || ""),
       stances: {},
       lore: lore
     };
@@ -1046,6 +1376,22 @@
     var rng = makeRng(meeting.id + "|opinion|" + npc.id + "|" + index);
     var template = pick((OPINION_TEMPLATES[npc.id] || OPINION_TEMPLATES.ruwata)[stance], rng);
     var entry = loreFor(npc, meeting);
+
+    var memoElements = meeting.analysis.memoElements || [];
+    var memoElement = "";
+    var expertise = NPC_EXPERTISE[npc.id] || [];
+    for (var i = 0; i < memoElements.length; i += 1) {
+      var el = memoElements[i];
+      var lowerEl = el.toLowerCase();
+      if (expertise.indexOf("music") !== -1 && /음악|악기|소리|노래|의례/.test(lowerEl)) { memoElement = el; break; }
+      if (expertise.indexOf("clothing") !== -1 && /의복|직물|옷감|문양|염색|복식|천|석상/.test(lowerEl)) { memoElement = el; break; }
+      if (expertise.indexOf("monument") !== -1 && /석상|기념물|기념|조각|상|탑|비석/.test(lowerEl)) { memoElement = el; break; }
+      if (expertise.indexOf("history") !== -1 && /건국|시조|조상|구전|전통|유래|기억|역사/.test(lowerEl)) { memoElement = el; break; }
+      if (expertise.indexOf("religion") !== -1 && /사원|제사|제단|신성|예배|기도|의례|의식/.test(lowerEl)) { memoElement = el; break; }
+      if (expertise.indexOf("society") !== -1 && /주민|방문|이용|사회|공동체|생활|접근/.test(lowerEl)) { memoElement = el; break; }
+    }
+    if (!memoElement && memoElements.length) memoElement = memoElements[0];
+
     var values = {
       topic: clip(meeting.topic, 70),
       focus: meeting.analysis.focus || clip(meeting.topic, 70),
@@ -1055,7 +1401,8 @@
       target: "",
       keyPoint: proposal.point,
       myPoint: proposal.point,
-      myConcern: npcConcern(npc, meeting)
+      myConcern: npcConcern(npc, meeting),
+      memoElement: memoElement ? "특히 ‘" + memoElement + "’ 부분을 먼저 살펴야 합니다." : ""
     };
 
     return makeTurn(meeting, {
