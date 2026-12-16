@@ -767,6 +767,28 @@
   background: rgba(255, 255, 255, 0.035);
 }
 
+.ai-saved-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.ai-saved-btn {
+  font-size: 11.5px;
+  padding: 3px 8px;
+}
+
+.ai-saved-btn.is-danger {
+  border-color: rgba(226, 132, 132, 0.55);
+  color: #ffd9d9;
+}
+
+.ai-saved-btn.is-danger:hover {
+  background: rgba(190, 70, 70, 0.28);
+}
+
 .ai-saved-main { min-width: 0; }
 .ai-saved-main b {
   display: block;

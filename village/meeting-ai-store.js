@@ -547,6 +547,101 @@
       return all.records[id] || null;
     }
 
+    function removeLocal(id) {
+      var target = safeText(id).trim();
+      if (!target) return { ok: false, error: "삭제할 회의 기록 id가 없습니다." };
+      var current = allRecords();
+      if (!current.records[target]) return { ok: false, error: "회의 기록을 찾지 못했습니다." };
+
+      delete memory[target];
+      delete current.records[target];
+      delete statuses[target];
+
+      var written = writeAll(current.records);
+      return { ok: written.ok, error: written.error || "" };
+    }
+
+    /**
+     * 회의록 삭제. 로컬을 먼저 지우고, 로그인 상태면 클라우드 사본도 지운다.
+     * (클라우드 사본이 남으면 pull() 때 되살아나므로 함께 지워야 한다.)
+     */
+    async function remove(id, options) {
+      var optsRemove = options || {};
+      var target = safeText(id).trim();
+      var record = target ? get(target) : null;
+      if (!record) {
+        return { ok: false, localOk: false, cloudOk: false, state: "error", error: "회의 기록을 찾지 못했습니다." };
+      }
+
+      var local = removeLocal(target);
+      if (!local.ok) {
+        return { ok: false, localOk: false, cloudOk: false, state: "error", error: local.error };
+      }
+
+      if (optsRemove.cloud === false || !cloud) {
+        return { ok: true, localOk: true, cloudOk: false, state: "local", error: "" };
+      }
+
+      var result;
+      try {
+        if (typeof cloud.remove !== "function") {
+          result = { ok: false, code: "no_cloud", error: "클라우드 삭제를 지원하지 않습니다." };
+        } else {
+          result = await cloud.remove(target);
+        }
+      } catch (error) {
+        result = { ok: false, error: error && error.message ? error.message : String(error) };
+      }
+
+      if (result && result.ok) {
+        setStatus(target, "deleted", "로컬 + 클라우드에서 삭제됨");
+        return { ok: true, localOk: true, cloudOk: true, state: "deleted", error: "" };
+      }
+
+      var kind = classifyError(result || {});
+      var message;
+      if (kind === "not_authenticated") {
+        message = "로컬에서만 삭제했습니다. 로그인하면 클라우드 사본도 지워집니다.";
+      } else if (kind === "missing_table") {
+        message = "로컬에서만 삭제했습니다. 클라우드 회의록 표가 없습니다.";
+      } else {
+        message = "로컬에서는 삭제했지만 클라우드 삭제에 실패했습니다. 다시 시도해 주세요.";
+      }
+      setStatus(target, kind === "not_authenticated" ? "local" : "error", message);
+      return { ok: true, localOk: true, cloudOk: false, state: kind, error: message };
+    }
+
+    /**
+     * 회의록 제목(topic) 변경. 기록관 Canon/공식 데이터는 건드리지 않는다.
+     */
+    async function rename(id, title, options) {
+      var optsRename = options || {};
+      var target = safeText(id).trim();
+      var record = target ? get(target) : null;
+      if (!record) {
+        return { ok: false, state: "error", error: "회의 기록을 찾지 못했습니다.", record: null };
+      }
+
+      var next = safeText(title).replace(/\s+/g, " ").trim().slice(0, 200);
+      if (!next) {
+        return { ok: false, state: "error", error: "새 제목을 입력해 주세요.", record: record };
+      }
+      if (next === record.topic) {
+        return { ok: true, state: "same", error: "", record: record };
+      }
+
+      var updated = clone(record) || record;
+      if (!updated.previousTopic) updated.previousTopic = record.topic;
+      updated.topic = next;
+      updated.renamedAt = now();
+
+      return save(updated, {
+        reason: optsRename.reason || "rename",
+        touch: optsRename.touch,
+        cloud: optsRename.cloud
+      });
+    }
+
     async function pushCloud(record) {
       if (!cloud) return { ok: false, code: "no_cloud" };
       if (typeof cloud.available === "function") {
@@ -780,6 +875,8 @@
       applyRunnerState: applyRunnerState,
       save: save,
       saveLocal: saveLocal,
+      remove: remove,
+      rename: rename,
       sync: sync,
       syncAll: syncAll,
       pull: pull,
@@ -856,6 +953,24 @@
         }
         return { ok: true, version: version };
       },
+      remove: async function (meetingId) {
+        var sb = client();
+        var current = await session();
+        if (!sb || !current) return { ok: false, code: "not_authenticated", error: "로그인이 필요합니다." };
+        var result = await sb.from(TABLE)
+          .delete()
+          .eq("owner_id", current.user.id)
+          .eq("meeting_id", safeText(meetingId));
+        if (result.error) {
+          return {
+            ok: false,
+            code: safeText(result.error.code),
+            status: result.status || 0,
+            error: safeText(result.error.message)
+          };
+        }
+        return { ok: true };
+      },
       list: async function () {
         var sb = client();
         var current = await session();
@@ -900,6 +1015,8 @@
     init: defaultStore.init,
     save: defaultStore.save,
     saveLocal: defaultStore.saveLocal,
+    remove: defaultStore.remove,
+    rename: defaultStore.rename,
     sync: defaultStore.sync,
     syncAll: defaultStore.syncAll,
     pull: defaultStore.pull,

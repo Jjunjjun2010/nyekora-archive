@@ -491,9 +491,24 @@
       main.appendChild(el("div", "ai-saved-meta", metaBits.filter(Boolean).join(" · ")));
       row.appendChild(main);
 
+      var tools = el("div", "ai-saved-tools");
+
       var open = button("meeting-link", "열기");
       open.setAttribute("data-id", record.id);
-      row.appendChild(open);
+      open.setAttribute("data-action", "open");
+      tools.appendChild(open);
+
+      var renameBtn = button("meeting-link ai-saved-btn", "이름변경");
+      renameBtn.setAttribute("data-id", record.id);
+      renameBtn.setAttribute("data-action", "rename");
+      tools.appendChild(renameBtn);
+
+      var deleteBtn = button("meeting-link ai-saved-btn is-danger", "삭제");
+      deleteBtn.setAttribute("data-id", record.id);
+      deleteBtn.setAttribute("data-action", "delete");
+      tools.appendChild(deleteBtn);
+
+      row.appendChild(tools);
       container.appendChild(row);
     });
   }
@@ -636,12 +651,60 @@
     savedList.addEventListener("click", function (event) {
       var target = event.target.closest ? event.target.closest("button[data-id]") : null;
       if (!target) return;
-      openSaved(target.getAttribute("data-id"));
+      var id = target.getAttribute("data-id");
+      var action = target.getAttribute("data-action") || "open";
+      if (action === "rename") { renameSaved(id); return; }
+      if (action === "delete") { deleteSaved(id); return; }
+      openSaved(id);
     });
     wrap.appendChild(savedList);
 
     body.appendChild(wrap);
     updateSavedList();
+  }
+
+  function renameSaved(id) {
+    if (!store || typeof store.rename !== "function") return;
+    var record = store.get(id);
+    if (!record) { updateSavedList(); return; }
+
+    var next = global.prompt ? global.prompt("새 회의록 제목을 입력하세요.", record.topic || "") : null;
+    if (next == null) return;
+    var title = safeText(next).replace(/\s+/g, " ").trim();
+    if (!title || title === record.topic) return;
+
+    store.rename(id, title).then(function (result) {
+      if (state.savedRecord && state.savedRecord.id === id && result && result.record) {
+        state.savedRecord = result.record;
+        if (state.view === "saved") renderSaved();
+      }
+      updateSavedList();
+    }).catch(function () {
+      updateSavedList();
+    });
+  }
+
+  function deleteSaved(id) {
+    if (!store || typeof store.remove !== "function") return;
+    var record = store.get(id);
+    if (!record) { updateSavedList(); return; }
+
+    var ok = global.confirm
+      ? global.confirm("이 AI 회의록을 삭제할까요?\n\n" + (record.topic || "제목 없는 회의"))
+      : true;
+    if (!ok) return;
+
+    store.remove(id).then(function () {
+      if (state.savedRecord && state.savedRecord.id === id) {
+        state.savedRecord = null;
+        state.record = null;
+        state.runner = null;
+        if (state.view === "saved") renderStart();
+      }
+      updateSavedList();
+    }).catch(function () {
+      updateSavedList();
+    });
   }
 
   function openSaved(id) {

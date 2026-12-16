@@ -53,6 +53,17 @@ function makeCloud(options = {}) {
     },
     async list() {
       return { ok: true, records: cloud.remote };
+    },
+    async remove(meetingId) {
+      cloud.removed = cloud.removed || [];
+      cloud.removed.push(meetingId);
+      if (cloud.removeFail) {
+        const failure = cloud.removeFail;
+        cloud.removeFail = null;
+        return Object.assign({ ok: false }, failure);
+      }
+      cloud.remote = (cloud.remote || []).filter((record) => record && record.id !== meetingId);
+      return { ok: true };
     }
   };
   return cloud;
@@ -387,4 +398,60 @@ test("runner state keeps proposal status and clears a stale running mark when fi
   assert.equal(finished.statuses.ruwata, "pending");
   assert.equal(finished.errors.raweran.message, "실패");
   assert.equal(finished.official, false);
+});
+
+test("rename changes only the meeting title and never touches Canon fields", async () => {
+  const { store } = makeStore();
+  const record = storeApi.createRecord({ id: "ai-1", topic: "문법 재정비", memo: "조사 충돌", npcs: NPCS });
+  await store.save(record);
+
+  const result = await store.rename("ai-1", "  문법   재정비(구)  ");
+  assert.equal(result.ok, true);
+
+  const saved = store.get("ai-1");
+  assert.equal(saved.topic, "문법 재정비(구)");
+  assert.equal(saved.previousTopic, "문법 재정비");
+  assert.equal(saved.status, "Proposal");
+  assert.equal(saved.official, false);
+  assert.equal(saved.memo, "조사 충돌");
+  assert.equal(store.list().length, 1);
+});
+
+test("rename rejects an empty title", async () => {
+  const { store } = makeStore();
+  await store.save(storeApi.createRecord({ id: "ai-1", topic: "제목", memo: "메모", npcs: NPCS }));
+  const result = await store.rename("ai-1", "   ");
+  assert.equal(result.ok, false);
+  assert.equal(store.get("ai-1").topic, "제목");
+});
+
+test("remove deletes the local record and the cloud copy so pull cannot revive it", async () => {
+  const { store, storage, cloud } = makeStore();
+  await store.save(storeApi.createRecord({ id: "ai-1", topic: "지울 회의", memo: "메모", npcs: NPCS }));
+  cloud.remote = [JSON.parse(JSON.stringify(store.get("ai-1")))];
+
+  const result = await store.remove("ai-1");
+  assert.equal(result.ok, true);
+  assert.equal(result.cloudOk, true);
+  assert.deepEqual(cloud.removed, ["ai-1"]);
+  assert.equal(store.get("ai-1"), null);
+  assert.equal(store.list().length, 0);
+
+  const parsed = JSON.parse(storage.getItem(storeApi.KEY));
+  assert.deepEqual(Object.keys(parsed.records), []);
+
+  await store.pull();
+  assert.equal(store.get("ai-1"), null);
+});
+
+test("remove keeps working locally when the cloud delete fails", async () => {
+  const { store, cloud } = makeStore();
+  await store.save(storeApi.createRecord({ id: "ai-1", topic: "회의", memo: "메모", npcs: NPCS }));
+  cloud.removeFail = { code: "not_authenticated" };
+
+  const result = await store.remove("ai-1");
+  assert.equal(result.ok, true);
+  assert.equal(result.localOk, true);
+  assert.equal(result.cloudOk, false);
+  assert.equal(store.get("ai-1"), null);
 });
