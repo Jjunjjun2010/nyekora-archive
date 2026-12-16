@@ -453,9 +453,80 @@
     }
   }
 
+    // 저장된 회의록 선택 상태(체크박스). 렌더링 사이에 유지된다.
+  var selectedMeetings = {};
+
+    function selectedMeetingIds() {
+    return Object.keys(selectedMeetings).filter(function (id) { return selectedMeetings[id]; });
+  }
+
+  function updateExportCount() {
+    var node = doc.getElementById("ai-saved-export-count");
+    if (!node) return;
+    node.textContent = selectedMeetingIds().length + "건 선택됨";
+  }
+
+  function copySelectedMeetings() {
+    var ids = selectedMeetingIds();
+    if (!ids.length) {
+      global.alert ? global.alert("먼저 내보낼 회의록을 선택하세요.") : null;
+      return;
+    }
+    var records = ids.map(function (id) { return store.get(id); }).filter(Boolean);
+    if (!records.length) {
+      selectedMeetings = {};
+      updateSavedList();
+      return;
+    }
+    var payload = {
+      exportedAt: new Date().toISOString(),
+      count: records.length,
+      records: records
+    };
+    var text = JSON.stringify(payload, null, 2);
+
+    function fallbackCopy() {
+      var ta = doc.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      doc.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = doc.execCommand("copy"); } catch (error) { ok = false; }
+      doc.body.removeChild(ta);
+      return ok;
+    }
+
+    var done = function (ok) {
+      if (ok) {
+        global.alert ? global.alert("선택한 " + records.length + "건의 회의록을 클립보드에 복사했습니다.") : null;
+      } else {
+        global.prompt ? global.prompt("복사에 실패했습니다. 아래 텍스트를 직접 복사하세요.", text) : null;
+      }
+    };
+
+    if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
+      global.navigator.clipboard.writeText(text).then(function () { done(true); }, function () {
+        done(fallbackCopy());
+      });
+    } else {
+      done(fallbackCopy());
+    }
+  }
+
   function updateSavedList() {
     var container = doc.getElementById("ai-saved-list");
     if (!container) return;
+
+    // 사라진 회의록의 선택 상태는 정리한다.
+    var liveIds = {};
+    try {
+      store.list().forEach(function (record) { liveIds[record.id] = true; });
+    } catch (error) { /* 목록 조회 실패는 선택 유지에 영향 없음 */ }
+    Object.keys(selectedMeetings).forEach(function (id) {
+      if (!liveIds[id]) delete selectedMeetings[id];
+    });
 
     container.innerHTML = "";
     if (!store) {
@@ -475,8 +546,30 @@
       return;
     }
 
+    // 복사 도구 모음 (선택 개수 + 복사 버튼)
+    var toolsBar = el("div", "ai-saved-export");
+    var countLabel = el("span", "ai-saved-export-count",
+      selectedMeetingIds().length + "건 선택됨");
+    countLabel.id = "ai-saved-export-count";
+    var copyBtn = button("meeting-secondary ai-export-btn", "선택한 회의록 JSON으로 복사");
+    copyBtn.addEventListener("click", copySelectedMeetings);
+    toolsBar.appendChild(countLabel);
+    toolsBar.appendChild(copyBtn);
+    container.appendChild(toolsBar);
+
     records.forEach(function (record) {
       var row = el("div", "ai-saved-row");
+      row.classList.add("is-selectable");
+
+      var pick = doc.createElement("input");
+      pick.type = "checkbox";
+      pick.className = "ai-saved-pick";
+      pick.checked = !!selectedMeetings[record.id];
+      pick.setAttribute("data-id", record.id);
+      pick.setAttribute("data-action", "pick");
+      pick.setAttribute("aria-label", "내보내기 선택: " + (record.topic || "제목 없는 회의"));
+      row.appendChild(pick);
+
       var main = el("div", "ai-saved-main");
       main.appendChild(el("b", null, record.topic || "제목 없는 회의"));
 
@@ -649,14 +742,15 @@
     var savedList = el("div", "ai-saved-list");
     savedList.id = "ai-saved-list";
     savedList.addEventListener("click", function (event) {
-      var target = event.target.closest ? event.target.closest("button[data-id]") : null;
-      if (!target) return;
-      var id = target.getAttribute("data-id");
-      var action = target.getAttribute("data-action") || "open";
-      if (action === "rename") { renameSaved(id); return; }
-      if (action === "delete") { deleteSaved(id); return; }
-      openSaved(id);
-    });
+      var target = event.target.closest ? event.target.closest("button[data-id], input[data-action='pick']") : null;
+            if (!target) return;
+            var id = target.getAttribute("data-id");
+            var action = target.getAttribute("data-action") || "open";
+            if (action === "pick") { selectedMeetings[id] = !!target.checked; updateExportCount(); return; }
+            if (action === "rename") { renameSaved(id); return; }
+            if (action === "delete") { deleteSaved(id); return; }
+            openSaved(id);
+          });
     wrap.appendChild(savedList);
 
     body.appendChild(wrap);

@@ -789,6 +789,40 @@
   background: rgba(190, 70, 70, 0.28);
 }
 
+.ai-saved-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px dashed rgba(169, 220, 210, 0.35);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ai-saved-export-count {
+  color: #cfe9e2;
+  font-size: 12px;
+}
+
+.ai-export-btn {
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.ai-saved-row { gap: 8px; }
+
+.ai-saved-row.is-selectable .ai-saved-main b { cursor: default; }
+
+.ai-saved-pick {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #7fd6c2;
+  cursor: pointer;
+}
+
 .ai-saved-main { min-width: 0; }
 .ai-saved-main b {
   display: block;
