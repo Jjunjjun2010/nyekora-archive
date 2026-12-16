@@ -196,3 +196,55 @@ test("generateOpinion requires a valid client", async () => {
     /AI 클라이언트/
   );
 });
+
+test("collectMeetingLore returns rich lore when the provider supports it", () => {
+  globalThis.NyekoraLore = {
+    getMeetingLore() {
+      return {
+        all: [{ id: "a", t: "A", s: "Canon", claim: "c" }],
+        searchResult: "found",
+        statusCounts: { Canon: 1, Proposal: 0, Unknown: 0, Conflict: 0 }
+      };
+    }
+  };
+
+  const rich = engine.collectMeetingLore("주제", "메모");
+  assert.equal(rich.searchResult, "found");
+  assert.equal(rich.all[0].id, "a");
+
+  delete globalThis.NyekoraLore;
+  assert.equal(engine.collectMeetingLore("주제", "메모"), null);
+});
+
+test("collectMeetingLore returns null when only legacy getRelevant exists", () => {
+  globalThis.NyekoraLore = {
+    getRelevant() {
+      return { items: [{ id: "a", t: "A", s: "Canon", claim: "c" }] };
+    }
+  };
+  assert.equal(engine.collectMeetingLore("주제", "메모"), null);
+  delete globalThis.NyekoraLore;
+});
+
+test("buildLoreUsage maps referenced lore ids to NPC ids", () => {
+  const usage = engine.buildLoreUsage(
+    [{ id: "a" }, { id: "b" }, { id: "c" }],
+    {
+      ruwata: { sourceRefs: ["a", "zzz"] },
+      meira: { sourceRefs: ["a", "b"] },
+      tarun: { sourceRefs: [] }
+    }
+  );
+
+  assert.deepEqual(usage.a, ["ruwata", "meira"]);
+  assert.deepEqual(usage.b, ["meira"]);
+  assert.equal(usage.c, undefined);
+  assert.equal(usage.zzz, undefined);
+});
+
+test("buildLoreUsage ignores opinions that did not cite any provided lore", () => {
+  const usage = engine.buildLoreUsage([{ id: "a" }], {
+    raweran: { sourceRefs: ["unknown-id"] }
+  });
+  assert.deepEqual(usage, {});
+});

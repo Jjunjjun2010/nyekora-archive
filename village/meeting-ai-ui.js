@@ -101,13 +101,15 @@
       throw new Error("회의용 NPC 정보를 찾지 못했습니다. meeting-npcs.js 로드 여부를 확인해 주세요.");
     }
 
-    var lore = Array.isArray(opts.lore) ? opts.lore.slice(0, 6) : [];
+    var lore = Array.isArray(opts.lore) ? opts.lore.slice(0, 20) : [];
+    var searchResult = opts.searchResult || (lore.length ? "found" : "none");
     var onChange = typeof opts.onChange === "function" ? opts.onChange : null;
 
     var state = {
       topic: topic,
       memo: memo,
       lore: lore,
+      searchResult: searchResult,
       npcs: npcs,
       statuses: {},
       opinions: {},
@@ -672,19 +674,34 @@
         throw new Error("회의용 NPC 정보를 찾지 못했습니다. meeting-npcs.js 로드 여부를 확인해 주세요.");
       }
 
-      var lore = typeof engine.collectLore === "function" ? engine.collectLore(topic, memo) : [];
+      var meetingLore = typeof engine.collectMeetingLore === "function"
+        ? engine.collectMeetingLore(topic, memo)
+        : null;
+      var lore;
+      var searchResult;
+      if (meetingLore && Array.isArray(meetingLore.all)) {
+        lore = meetingLore.all;
+        searchResult = meetingLore.searchResult || (lore.length ? "found" : "none");
+      } else {
+        lore = typeof engine.collectLore === "function" ? engine.collectLore(topic, memo) : [];
+        searchResult = lore.length ? "found" : "none";
+      }
+
       var runner = createRunner({
         engine: engine,
         topic: topic,
         memo: memo,
         npcs: npcs,
         lore: lore,
+        searchResult: searchResult,
         onChange: onRunnerChange
       });
 
       state.runner = runner;
       state.savedRecord = null;
-      state.record = store ? store.createRecord({ topic: topic, memo: memo, npcs: npcs }) : null;
+      state.record = store
+        ? store.createRecord({ topic: topic, memo: memo, npcs: npcs, lore: lore, searchResult: searchResult })
+        : null;
       state.starting = false;
       state.view = "session";
       syncRecordFromRunner();
@@ -710,7 +727,9 @@
       state.record = store.createRecord({
         topic: state.runner.state.topic,
         memo: state.runner.state.memo,
-        npcs: state.runner.state.npcs
+        npcs: state.runner.state.npcs,
+        lore: state.runner.state.lore,
+        searchResult: state.runner.state.searchResult
       });
     }
     state.record = store.applyRunnerState(state.record, state.runner.state);
@@ -837,6 +856,120 @@
       box.appendChild(el("p", "ai-field-value", items.join(" ")));
     }
     return box;
+  }
+
+  var LORE_STATUS_LABEL = {
+    Canon: "Canon · 확정",
+    Proposal: "Proposal · 제안",
+    Unknown: "Unknown · 미확인",
+    Conflict: "Conflict · 충돌"
+  };
+
+  function loreStatusKey(status) {
+    if (status === "Canon") return "canon";
+    if (status === "Proposal") return "proposal";
+    if (status === "Conflict") return "conflict";
+    return "unknown";
+  }
+
+  function npcNameMap(npcs) {
+    var map = {};
+    (Array.isArray(npcs) ? npcs : []).forEach(function (npc) {
+      var id = safeText(npc.id);
+      if (id) map[id] = shortName(npc);
+    });
+    return map;
+  }
+
+  function renderLoreItem(entry, npcIds, nameById) {
+    var li = el("li", "ai-lore-item");
+    var top = el("div", "ai-lore-item-top");
+    top.appendChild(el(
+      "span",
+      "ai-lore-status is-" + loreStatusKey(entry.s),
+      LORE_STATUS_LABEL[entry.s] || safeText(entry.s) || "Unknown"
+    ));
+    var cat = safeText(entry.cName) || safeText(entry.categoryName) || safeText(entry.c);
+    if (cat) top.appendChild(el("span", "ai-lore-cat", cat));
+    top.appendChild(el("b", "ai-lore-name", safeText(entry.t) || safeText(entry.id)));
+    li.appendChild(top);
+
+    if (safeText(entry.reason)) {
+      li.appendChild(el("p", "ai-lore-reason", "관련 이유: " + safeText(entry.reason)));
+    }
+
+    var names = (Array.isArray(npcIds) ? npcIds : []).map(function (id) {
+      return (nameById && nameById[id]) || id;
+    }).filter(Boolean);
+    if (names.length) {
+      li.appendChild(el("p", "ai-lore-used-by", "참고한 NPC: " + names.join(", ")));
+    }
+    return li;
+  }
+
+  /**
+   * 별도의 '참고한 기록관 자료' 영역.
+   * - 자료를 NPC가 실제로 사용한 경우 / 검색했지만 사용하지 않은 경우를 구분한다.
+   * - 검색 결과가 없거나 부족한 경우에도 그 사실을 표시한다.
+   */
+  function renderLorePanel(lore, loreUsage, searchResult, npcs, summary) {
+    var wrap = el("section", "ai-lore");
+    var items = Array.isArray(lore) ? lore : [];
+    var usage = loreUsage && typeof loreUsage === "object" ? loreUsage : {};
+    var nameById = npcNameMap(npcs);
+
+    var head = el("div", "ai-lore-head");
+    head.appendChild(el("h3", "ai-lore-title", "참고한 기록관 자료"));
+    if (summary) head.appendChild(el("span", "ai-lore-summary", summary));
+    wrap.appendChild(head);
+
+    if (!items.length || searchResult === "none") {
+      wrap.appendChild(el(
+        "p",
+        "ai-lore-note is-empty",
+        "관련 기록관 자료를 찾지 못했습니다. 이는 해당 설정이 존재하지 않는다는 뜻이 아니며, 근거가 부족한 부분은 추측으로 채우지 않았습니다."
+      ));
+      return wrap;
+    }
+
+    if (searchResult === "insufficient") {
+      wrap.appendChild(el(
+        "p",
+        "ai-lore-note is-thin",
+        "관련 자료가 충분치 않습니다. 확정된 기준이 부족하므로, 남은 부분은 확인이 필요한 사항으로 남겼습니다."
+      ));
+    }
+
+    var used = [];
+    var unused = [];
+    items.forEach(function (entry) {
+      if (usage[entry.id] && usage[entry.id].length) used.push(entry);
+      else unused.push(entry);
+    });
+
+    if (used.length) {
+      var usedGroup = el("div", "ai-lore-group");
+      usedGroup.appendChild(el("span", "ai-lore-group-label", "NPC가 실제로 참고한 자료"));
+      var usedList = el("ul", "ai-lore-list");
+      used.forEach(function (entry) {
+        usedList.appendChild(renderLoreItem(entry, usage[entry.id], nameById));
+      });
+      usedGroup.appendChild(usedList);
+      wrap.appendChild(usedGroup);
+    }
+
+    if (unused.length) {
+      var details = el("details", "ai-lore-unused");
+      details.appendChild(el("summary", null, "검색했지만 사용하지 않은 자료 " + unused.length + "건"));
+      var unusedList = el("ul", "ai-lore-list");
+      unused.forEach(function (entry) {
+        unusedList.appendChild(renderLoreItem(entry, [], nameById));
+      });
+      details.appendChild(unusedList);
+      wrap.appendChild(details);
+    }
+
+    return wrap;
   }
 
   function renderCard(snapshot, npc) {
@@ -1007,6 +1140,20 @@
 
     wrap.appendChild(memoDetails(snapshot.memo));
 
+    var loreUsage = engine && typeof engine.buildLoreUsage === "function"
+      ? engine.buildLoreUsage(snapshot.lore, snapshot.opinions)
+      : {};
+    var loreSummary = snapshot.lore && snapshot.lore.length
+      ? snapshot.lore.length + "건 제공"
+      : "";
+    wrap.appendChild(renderLorePanel(
+      snapshot.lore,
+      loreUsage,
+      snapshot.searchResult,
+      snapshot.npcs,
+      loreSummary
+    ));
+
     var grid = el("div", "ai-cards");
     snapshot.npcs.forEach(function (npc) {
       grid.appendChild(renderCard(snapshot, npc));
@@ -1073,6 +1220,8 @@
     var snapshot = {
       topic: record.topic,
       memo: record.memo,
+      lore: record.lore || [],
+      searchResult: record.searchResult || ((record.lore && record.lore.length) ? "found" : "none"),
       npcs: npcs,
       statuses: statuses,
       opinions: record.opinions || {},
@@ -1103,6 +1252,17 @@
     wrap.appendChild(saveStatus);
 
     wrap.appendChild(memoDetails(record.memo));
+
+    var loreSummary = record.lore && record.lore.length
+      ? record.lore.length + "건 제공"
+      : "";
+    wrap.appendChild(renderLorePanel(
+      record.lore || [],
+      record.loreUsage || {},
+      snapshot.searchResult,
+      npcs,
+      loreSummary
+    ));
 
     var grid = el("div", "ai-cards");
     npcs.forEach(function (npc) {

@@ -69,9 +69,17 @@
     "신분": ["rank", "hierarchy"],
     "언어": ["language"],
     "문자": ["script", "writing"],
+    "문법": ["grammar", "word-order"],
+    "어순": ["word-order", "grammar"],
     "역사": ["history"],
     "사회": ["society"],
-    "관습": ["custom", "society"]
+    "관습": ["custom", "society"],
+    "사원": ["temple"],
+    "temple": ["사원"],
+    "문양": ["pattern", "carving"],
+    "조각": ["carving"],
+    "직물": ["fabric", "textile"],
+    "의례": ["ritual"]
   };
 
   function safeString(value) {
@@ -434,7 +442,245 @@
     };
   }
 
-  global.NyekoraLore = {
+  /* ------------------------------------------------------------------
+     회의용 확장 검색 (getMeetingLore)
+     - 주제·메모로 기록관 자료를 넓게 검색하되, 동일 카테고리에 제한하지 않는다.
+     - 관련 Canon을 적극적으로 보강하고, 상태별(Canon/Proposal/Unknown/Conflict)로 나눈다.
+     - AI에 넘길 항목은 상태 균형을 맞춰 최대 12개로 고른다. (Proposal/Unknown을 Canon처럼 섞지 않기 위함)
+     - 이 파일은 데이터를 수정하지 않는다. 읽기 전용이다.
+     ------------------------------------------------------------------ */
+
+  function safeArray(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  // 카테고리 이름과 같은 범용 태그는 '관련 근거'로 쓰지 않는다.
+  // (예: 'architecture' 태그만 같다고 모든 건축 Canon을 끌어오면 노이즈가 커진다)
+  var GENERIC_CATEGORY_TAGS = {
+    language: true, music: true, history: true,
+    clothing: true, society: true, architecture: true
+  };
+
+  function isGenericTag(tag) {
+    return !!GENERIC_CATEGORY_TAGS[safeString(tag).toLowerCase()];
+  }
+
+  function specificTags(entry) {
+    return safeArray(entry.tags).filter(function (tag) { return !isGenericTag(tag); });
+  }
+
+  function buildReason(entry, terms) {
+    var titleNorm = normalize(entry.t);
+    var claimNorm = normalize(entry.claim);
+    var tagNorm = normalize(specificTags(entry).join(" "));
+    var reasons = [];
+
+    terms.forEach(function (term) {
+      if (reasons.length >= 2) return;
+      if (titleNorm.indexOf(term) !== -1) reasons.push("제목에 '" + term + "' 포함");
+      else if (tagNorm.indexOf(term) !== -1) reasons.push("태그에 '" + term + "' 포함");
+      else if (claimNorm.indexOf(term) !== -1) reasons.push("내용에 '" + term + "' 포함");
+    });
+
+    var out = unique(reasons).slice(0, 2);
+    if (!out.length) {
+      var cat = categoryName(entry.c);
+      out.push(cat ? "관련 카테고리(" + cat + ")" : "회의 주제와 연관");
+    }
+    return out.join(", ");
+  }
+
+  function decorateEntry(entry, terms) {
+    var copy = {};
+    Object.keys(entry).forEach(function (key) { copy[key] = entry[key]; });
+    copy.reason = buildReason(entry, terms);
+    copy.cName = categoryName(entry.c);
+    return copy;
+  }
+
+  function emptyMeetingLore(topicText, memoText) {
+    return {
+      version: "meeting-lore-v1",
+      query: (topicText + " " + memoText).trim(),
+      topic: topicText,
+      memo: memoText,
+      groups: { Canon: [], Proposal: [], Unknown: [], Conflict: [] },
+      promptItems: [],
+      all: [],
+      totalFound: 0,
+      statusCounts: { Canon: 0, Proposal: 0, Unknown: 0, Conflict: 0 },
+      hasCanon: false,
+      hasProposal: false,
+      byCategory: {},
+      searchResult: "none"
+    };
+  }
+
+  function getMeetingLore(topic, memo, options) {
+    var opts = options || {};
+    var totalLimit = typeof opts.totalLimit === "number" && opts.totalLimit > 0 ? opts.totalLimit : 24;
+    var perStatusLimit = typeof opts.perStatusLimit === "number" && opts.perStatusLimit > 0 ? opts.perStatusLimit : 6;
+    var promptLimit = typeof opts.promptLimit === "number" && opts.promptLimit > 0 ? opts.promptLimit : 12;
+
+    var topicText = safeString(topic).trim();
+    var memoText = safeString(memo).trim();
+    var combined = (topicText + " " + memoText).trim();
+
+    if (!combined) return emptyMeetingLore(topicText, memoText);
+
+    var seen = {};
+    var gathered = [];
+    function add(entry) {
+      if (!entry || !entry.id || seen[entry.id]) return;
+      seen[entry.id] = true;
+      gathered.push(entry);
+    }
+
+    // 1) 넓은 다중 쿼리 검색 (모든 카테고리)
+    selectRelevant(combined, totalLimit).forEach(add);
+    if (topicText) selectRelevant(topicText, totalLimit).forEach(add);
+    if (memoText) selectRelevant(memoText, totalLimit).forEach(add);
+
+    var terms = queryTerms(combined);
+
+    // 1-1) selectRelevant의 점수 임계값에서 잘린 교차 카테고리 자료를 보강한다.
+    //      질문의 핵심어가 제목/태그에 있는 항목을 카테고리 제한 없이 추가한다.
+    if (terms.length) {
+      var looseCount = 0;
+      getEntries().forEach(function (entry) {
+        if (looseCount >= 12) return;
+        if (seen[entry.id]) return;
+        var titleNorm = normalize(entry.t);
+        var tagNorm = normalize(specificTags(entry).join(" "));
+        var hit = terms.some(function (term) {
+          return titleNorm.indexOf(term) !== -1 || tagNorm.indexOf(term) !== -1;
+        });
+        if (!hit) return;
+        add(entry);
+        looseCount += 1;
+      });
+    }
+
+    var gatheredTags = {};
+    var focusCats = {};
+    gathered.forEach(function (entry) {
+      specificTags(entry).forEach(function (tag) { gatheredTags[tag] = true; });
+      if (entry.c) focusCats[entry.c] = true;
+    });
+
+    // 2) 관련 Canon 보강: 수집된 항목과 태그/검색어를 공유하는 Canon을 적극 포함
+    var supplement = 0;
+    if (gathered.length && Object.keys(focusCats).length) {
+      getEntries().forEach(function (entry) {
+        if (supplement >= 8) return;
+        if (seen[entry.id] || entry.s !== "Canon" || !focusCats[entry.c]) return;
+        var tags = safeArray(entry.tags);
+        var tagHit = tags.some(function (tag) { return !isGenericTag(tag) && gatheredTags[tag]; });
+        var textHit = terms.some(function (term) {
+          return normalize(entry.t).indexOf(term) !== -1 || normalize(entry.claim).indexOf(term) !== -1;
+        });
+        if (!tagHit && !textHit) return;
+        add(entry);
+        supplement += 1;
+      });
+    }
+
+    // 3) 상태별 그룹 (관련도 순서 유지)
+    var groups = { Canon: [], Proposal: [], Unknown: [], Conflict: [] };
+    gathered.forEach(function (entry) {
+      if (groups[entry.s]) groups[entry.s].push(entry);
+    });
+
+    // 3-1) 우선순위 분석기가 있으면 Proposal을 검토 우선순위 순으로 정렬한다.
+    //      (분석기는 읽기 전용이며 상태를 바꾸지 않는다. 없으면 관련도 순서를 유지한다.)
+    var priorityScores = {};
+    try {
+      var priorityApi = global.NyekoraPriority;
+      if (priorityApi && typeof priorityApi.analyze === "function") {
+        var analysis = priorityApi.analyze(getEntries(), { sourceLabel: "회의 검색" });
+        (analysis && Array.isArray(analysis.items) ? analysis.items : []).forEach(function (item) {
+          if (item && item.e && item.e.id && typeof item.total === "number") {
+            priorityScores[item.e.id] = item.total;
+          }
+        });
+      }
+    } catch (error) {
+      priorityScores = {};
+    }
+    if (Object.keys(priorityScores).length) {
+      groups.Proposal.sort(function (a, b) {
+        var sa = priorityScores[a.id] == null ? -1 : priorityScores[a.id];
+        var sb = priorityScores[b.id] == null ? -1 : priorityScores[b.id];
+        return sb - sa;
+      });
+    }
+
+    // 4) 상태별 상한 + 관련 이유 부착
+    ["Canon", "Proposal", "Unknown", "Conflict"].forEach(function (status) {
+      groups[status] = groups[status].slice(0, perStatusLimit).map(function (entry) {
+        var safe = decorateEntry(entry, terms);
+        if (priorityScores[entry.id] != null) safe.priorityScore = priorityScores[entry.id];
+        return safe;
+      });
+    });
+
+    // 5) AI 제공분: 상태 균형 (Canon 4 / Proposal 4 / Unknown 2 / Conflict 2, 남으면 채움)
+    var quotas = { Canon: 4, Proposal: 4, Unknown: 2, Conflict: 2 };
+    var balanced = [];
+    var overflow = [];
+    ["Canon", "Proposal", "Unknown", "Conflict"].forEach(function (status) {
+      balanced = balanced.concat(groups[status].slice(0, quotas[status]));
+      overflow = overflow.concat(groups[status].slice(quotas[status]));
+    });
+    if (balanced.length < promptLimit && overflow.length) {
+      balanced = balanced.concat(overflow.slice(0, promptLimit - balanced.length));
+    }
+    var promptItems = balanced.slice(0, promptLimit);
+    var rank = { Canon: 0, Proposal: 1, Unknown: 2, Conflict: 3 };
+    promptItems.sort(function (a, b) {
+      var ra = rank[a.s] == null ? 9 : rank[a.s];
+      var rb = rank[b.s] == null ? 9 : rank[b.s];
+      return ra - rb;
+    });
+
+    var statusCounts = {
+      Canon: groups.Canon.length,
+      Proposal: groups.Proposal.length,
+      Unknown: groups.Unknown.length,
+      Conflict: groups.Conflict.length
+    };
+    var hasCanon = groups.Canon.length > 0;
+    var hasProposal = groups.Proposal.length > 0;
+    var searchResult;
+    if (!gathered.length) searchResult = "none";
+    else if (!hasCanon && !hasProposal) searchResult = "insufficient";
+    else searchResult = "found";
+
+    var byCategory = {};
+    promptItems.forEach(function (entry) {
+      var key = entry.c || "unknown";
+      if (!byCategory[key]) byCategory[key] = [];
+      byCategory[key].push(entry);
+    });
+
+    return {
+      version: "meeting-lore-v1",
+      query: combined,
+      topic: topicText,
+      memo: memoText,
+      groups: groups,
+      promptItems: promptItems,
+      all: promptItems,
+      totalFound: gathered.length,
+      statusCounts: statusCounts,
+      hasCanon: hasCanon,
+      hasProposal: hasProposal,
+      byCategory: byCategory,
+      searchResult: searchResult
+    };
+  }
+
+  var api = {
     ARCHIVE_DB_KEY: ARCHIVE_DB_KEY,
     statusLabel: STATUS_LABEL,
     getEntries: getEntries,
@@ -443,7 +689,11 @@
     toBrief: toBrief,
     toRefs: toRefs,
     getRelevant: getRelevant,
+    getMeetingLore: getMeetingLore,
     _normalize: normalize,
     _queryTerms: queryTerms
   };
-})(typeof window !== "undefined" ? window : this);
+
+  global.NyekoraLore = api;
+  if (typeof module === "object" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

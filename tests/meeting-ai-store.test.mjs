@@ -279,6 +279,74 @@ test("pull imports newer cloud records and keeps newer local records", async () 
   assert.equal(store.get("ai-remote").official, false);
 });
 
+test("meeting records keep referenced lore and per-NPC usage across save", async () => {
+  const { store } = makeStore();
+  const lore = [
+    {
+      id: "a",
+      t: "확정 설정",
+      c: "language",
+      cName: "언어",
+      s: "Canon",
+      claim: "확정 내용",
+      reason: "제목에 '문법' 포함"
+    },
+    {
+      id: "b",
+      t: "제안 설정",
+      c: "music",
+      cName: "음악",
+      s: "Proposal",
+      claim: "제안 내용",
+      reason: "관련 카테고리(음악)"
+    }
+  ];
+
+  let record = store.createRecord({
+    id: "ai-1",
+    topic: "문법",
+    memo: "메모",
+    npcs: NPCS,
+    lore,
+    searchResult: "found"
+  });
+
+  const snapshot = {
+    topic: "문법",
+    memo: "메모",
+    npcs: NPCS,
+    lore,
+    searchResult: "found",
+    statuses: { ruwata: "done", meira: "done", tarun: "pending", raweran: "pending" },
+    opinions: {
+      ruwata: Object.assign(opinion("ruwata", "찬성", "루와타 의견"), { sourceRefs: ["a"] }),
+      meira: Object.assign(opinion("meira", "조건부", "메이라 의견"), { sourceRefs: ["b"] })
+    },
+    errors: {},
+    running: true
+  };
+
+  record = store.applyRunnerState(record, snapshot);
+  await store.save(record);
+
+  const saved = store.get("ai-1");
+  assert.equal(saved.lore.length, 2);
+  assert.equal(saved.lore[0].s, "Canon");
+  assert.equal(saved.lore[0].reason, "제목에 '문법' 포함");
+  assert.deepEqual(saved.loreUsage.a, ["ruwata"]);
+  assert.deepEqual(saved.loreUsage.b, ["meira"]);
+  assert.equal(saved.searchResult, "found");
+  assert.equal(saved.status, "Proposal");
+  assert.equal(saved.official, false);
+});
+
+test("search result defaults to none when no lore is present", () => {
+  const record = storeApi.createRecord({ id: "ai-2", topic: "빈 검색", memo: "", npcs: NPCS });
+  assert.equal(record.searchResult, "none");
+  assert.deepEqual(record.lore, []);
+  assert.deepEqual(record.loreUsage, {});
+});
+
 test("runner state keeps proposal status and clears a stale running mark when finished", () => {
   const record = storeApi.createRecord({
     id: "ai-1",

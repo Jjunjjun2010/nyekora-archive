@@ -13,11 +13,13 @@
 (function (global) {
   "use strict";
 
-  var VERSION = "ai-meeting-store-v1";
+  var VERSION = "ai-meeting-store-v2";
   var KEY = "nyekora-village:ai-meetings:v1";
   var TABLE = "meeting_ai_records";
   var MAX_RECORDS = 30;
   var MAX_CLOUD_RECORDS = 30;
+  var MAX_LORE_ITEMS = 20;
+  var LORE_STATUSES = ["Canon", "Proposal", "Unknown", "Conflict"];
 
   function safeText(value) {
     return value == null ? "" : String(value);
@@ -127,6 +129,70 @@
     return out;
   }
 
+  function normalizeLoreEntry(entry) {
+    if (!entry || typeof entry !== "object") return null;
+    var id = safeText(entry.id).trim().slice(0, 80);
+    if (!id) return null;
+    var status = safeText(entry.s).slice(0, 20);
+    if (LORE_STATUSES.indexOf(status) === -1) status = "Unknown";
+    return {
+      id: id,
+      t: safeText(entry.t).slice(0, 200),
+      c: safeText(entry.c).slice(0, 40),
+      cName: safeText(entry.cName || entry.categoryName).slice(0, 60),
+      s: status,
+      claim: safeText(entry.claim).slice(0, 600),
+      reason: safeText(entry.reason).slice(0, 300)
+    };
+  }
+
+  function normalizeLoreList(list, maxItems) {
+    var limit = typeof maxItems === "number" ? maxItems : MAX_LORE_ITEMS;
+    var seen = {};
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (item) {
+      var safe = normalizeLoreEntry(item);
+      if (!safe || seen[safe.id] || out.length >= limit) return;
+      seen[safe.id] = true;
+      out.push(safe);
+    });
+    return out;
+  }
+
+  function normalizeLoreUsage(raw, validIds) {
+    var out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach(function (id) {
+      if (validIds && !validIds[id]) return;
+      var npcs = toTextArray(raw[id], 20, 40);
+      if (npcs.length) out[id] = npcs;
+    });
+    return out;
+  }
+
+  function normalizeSearchResult(value, foundCount) {
+    var text = safeText(value);
+    if (text === "found" || text === "insufficient" || text === "none") return text;
+    return foundCount > 0 ? "found" : "none";
+  }
+
+  function computeLoreUsage(lore, opinions) {
+    var valid = {};
+    (Array.isArray(lore) ? lore : []).forEach(function (item) {
+      if (item && item.id) valid[item.id] = true;
+    });
+    var out = {};
+    Object.keys(opinions || {}).forEach(function (npcId) {
+      var refs = opinions[npcId] && opinions[npcId].sourceRefs;
+      (Array.isArray(refs) ? refs : []).forEach(function (id) {
+        if (!valid[id]) return;
+        if (!out[id]) out[id] = [];
+        if (out[id].indexOf(npcId) === -1) out[id].push(npcId);
+      });
+    });
+    return out;
+  }
+
   function deriveGeneration(record, statuses, opinions, errors) {
     var order = (record.order && record.order.length ? record.order : record.npcs.map(function (npc) {
       return npc.id;
@@ -229,6 +295,13 @@
     record.cloudDirty = raw.cloudDirty === undefined ? !record.cloudSyncedAt : !!raw.cloudDirty;
     record.note = safeText(raw.note).slice(0, 500);
     record.importedFromDom = !!raw.importedFromDom;
+
+    record.lore = normalizeLoreList(raw.lore, MAX_LORE_ITEMS);
+    var loreIds = {};
+    record.lore.forEach(function (item) { loreIds[item.id] = true; });
+    record.loreUsage = normalizeLoreUsage(raw.loreUsage, loreIds);
+    record.searchResult = normalizeSearchResult(raw.searchResult, record.lore.length);
+
     return record;
   }
 
@@ -264,7 +337,10 @@
       cloudSyncedAt: "",
       cloudDirty: true,
       note: "",
-      importedFromDom: false
+      importedFromDom: false,
+      lore: normalizeLoreList(opts.lore, MAX_LORE_ITEMS),
+      loreUsage: {},
+      searchResult: normalizeSearchResult(opts.searchResult, Array.isArray(opts.lore) ? opts.lore.length : 0)
     };
     npcs.forEach(function (npc) {
       record.statuses[npc.id] = "pending";
@@ -308,6 +384,15 @@
       });
     }
     next.errors = normalizeErrors(snapshot.errors);
+
+    next.lore = Array.isArray(snapshot.lore)
+      ? normalizeLoreList(snapshot.lore, MAX_LORE_ITEMS)
+      : (base.lore || []);
+    next.loreUsage = computeLoreUsage(next.lore, next.opinions);
+    next.searchResult = normalizeSearchResult(
+      snapshot.searchResult !== undefined ? snapshot.searchResult : base.searchResult,
+      next.lore.length
+    );
 
     var counts = deriveGeneration(next, statuses, next.opinions, next.errors);
     var finished = !snapshot.running && counts.done + counts.failed >= counts.total;

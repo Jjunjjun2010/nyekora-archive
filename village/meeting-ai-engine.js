@@ -16,10 +16,10 @@
 (function (global) {
   "use strict";
 
-  var VERSION = "ai-opinion-v1";
+  var VERSION = "ai-opinion-v2";
   var ALLOWED_NPC_IDS = ["ruwata", "meira", "tarun", "raweran"];
   var LORE_STATUSES = { Canon: true, Proposal: true, Unknown: true, Conflict: true };
-  var DEFAULT_LORE_LIMIT = 6;
+  var DEFAULT_LORE_LIMIT = 12;
 
   // 이 스크립트의 위치를 기준으로 meeting-npcs.js를 찾을 수 있게 한다.
   var SELF_SRC = (function () {
@@ -173,6 +173,44 @@
     }
   }
 
+  /**
+   * 회의용 확장 검색. 기록관이 getMeetingLore를 제공하면 상태별로 나눈 결과를 돌려주고,
+   * 없으면 null을 돌려준다. (호출부는 collectLore로 대체 가능)
+   */
+  function collectMeetingLore(topic, memo, options) {
+    var provider = global.NyekoraLore;
+    if (!provider || typeof provider.getMeetingLore !== "function") return null;
+    try {
+      return provider.getMeetingLore(topic, memo, options || {});
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * NPC 의견의 sourceRefs를 실제로 전달한 기록관 자료와 대조해
+   * 자료 id별로 참고한 NPC 목록을 만든다.
+   *   { [loreId]: [npcId, ...] }
+   */
+  function buildLoreUsage(loreItems, opinions) {
+    var valid = {};
+    (Array.isArray(loreItems) ? loreItems : []).forEach(function (item) {
+      if (item && item.id) valid[item.id] = true;
+    });
+
+    var usage = {};
+    Object.keys(opinions || {}).forEach(function (npcId) {
+      var opinion = opinions[npcId];
+      var refs = opinion && Array.isArray(opinion.sourceRefs) ? opinion.sourceRefs : [];
+      refs.forEach(function (refId) {
+        if (!valid[refId]) return;
+        if (!usage[refId]) usage[refId] = [];
+        if (usage[refId].indexOf(npcId) === -1) usage[refId].push(npcId);
+      });
+    });
+    return usage;
+  }
+
   function client() {
     return global.NyekoraMeetingAI || null;
   }
@@ -298,6 +336,8 @@
     sanitizeNpc: sanitizeNpc,
     sanitizeLore: sanitizeLore,
     collectLore: collectLore,
+    collectMeetingLore: collectMeetingLore,
+    buildLoreUsage: buildLoreUsage,
     providerList: providerList,
     resolveNpcList: resolveNpcList,
     generateOpinion: generateOpinion,

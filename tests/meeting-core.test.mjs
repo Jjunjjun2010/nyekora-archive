@@ -259,3 +259,64 @@ test("buildRepairMessages asks for JSON only after a bad response", () => {
   assert.equal(repaired[2].role, "assistant");
   assert.match(repaired[3].content, /JSON/);
 });
+
+test("buildOpinionMessages separates the user memo from archive lore", () => {
+  const messages = buildOpinionMessages({
+    topic: "문법",
+    memo: "사용자가 적은 메모",
+    npc: RUWATA,
+    lore: [{ id: "canon-1", t: "확정", s: "Canon", c: "language", claim: "확정 내용" }],
+    previous: []
+  });
+  const user = messages[1].content;
+  assert.match(user, /\[사용자 메모 — 참고 입력/);
+  assert.match(user, /기록관 확정 자료와 별개/);
+});
+
+test("buildOpinionMessages states the three-way distinction and consistency review", () => {
+  const messages = buildOpinionMessages({
+    topic: "문법",
+    memo: "메모",
+    npc: RUWATA,
+    lore: [
+      { id: "canon-1", t: "확정", s: "Canon", c: "language", claim: "확정 내용" },
+      { id: "prop-1", t: "제안", s: "Proposal", c: "language", claim: "제안 내용" },
+      { id: "unk-1", t: "미확인", s: "Unknown", c: "language", claim: "미확인 내용" },
+      { id: "con-1", t: "충돌", s: "Conflict", c: "language", claim: "충돌 내용" }
+    ],
+    previous: []
+  });
+  const system = messages[0].content;
+  const user = messages[1].content;
+
+  assert.match(system, /기존 확정 설정/);
+  assert.match(system, /작성자가 검토 중인 설정/);
+  assert.match(system, /새로운 제안/);
+  assert.match(system, /일치하는가, 구체화하는가, 충돌하는가/);
+  assert.match(system, /중복 제시하지 않는다/);
+
+  assert.match(user, /관련 기록관 자료/);
+  assert.match(user, /\[확정 Canon\] id=canon-1/);
+  assert.match(user, /\[제안 Proposal\] id=prop-1/);
+  assert.match(user, /\[미확인 Unknown\] id=unk-1/);
+  assert.match(user, /\[충돌 Conflict\] id=con-1/);
+});
+
+test("buildOpinionMessages warns against invention when no lore is found", () => {
+  const messages = buildOpinionMessages({ topic: "t", memo: "m", npc: RUWATA, lore: [], previous: [] });
+  const user = messages[1].content;
+  assert.match(user, /관련 기록관 자료: 없음/);
+  assert.match(user, /설정이 존재하지 않는다/);
+  assert.match(user, /추측으로 빈 부분을 채우지 말고/);
+});
+
+test("normalizeLore accepts up to twelve items for the meeting prompt", () => {
+  const many = [];
+  for (let i = 0; i < 20; i += 1) {
+    many.push({ id: "id-" + i, t: "T" + i, s: "Canon", c: "language", claim: "c" + i });
+  }
+  const messages = buildOpinionMessages({ topic: "t", memo: "m", npc: RUWATA, lore: many, previous: [] });
+  const user = messages[1].content;
+  assert.match(user, /id=id-11/);
+  assert.doesNotMatch(user, /id=id-12/);
+});

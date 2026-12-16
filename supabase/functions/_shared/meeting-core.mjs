@@ -36,6 +36,8 @@ export const LORE_STATUS_LABEL = {
   Conflict: "충돌"
 };
 
+const LORE_STATUS_ORDER = { Canon: 0, Proposal: 1, Unknown: 2, Conflict: 3 };
+
 const STANCE_ALIASES = {
   "찬성": "찬성",
   "지지": "찬성",
@@ -183,10 +185,28 @@ export function normalizePrevious(raw, limit = 3) {
 
 function loreLines(lore) {
   if (!lore.length) {
-    return ["관련 기록관 자료: 없음 (확정된 자료를 찾지 못했다. 없는 설정을 지어내지 않는다.)"];
+    return [
+      "관련 기록관 자료: 없음",
+      "→ 기록관에서 관련 자료를 찾지 못했다. 이것은 '설정이 존재하지 않는다'는 뜻이 아니다. " +
+        "없는 설정을 지어내거나 추측으로 빈 부분을 채우지 말고, 근거가 부족하다고 밝힌다."
+    ];
   }
-  const lines = ["관련 기록관 자료:"];
-  for (const entry of lore) {
+
+  const lines = [
+    "관련 기록관 자료 (아래 상태 표시를 반드시 구분해서 다룰 것):",
+    "- [확정 Canon] = 작성자가 확정한 공식 설정. 변경하지 않고 판단의 기준으로 삼는다.",
+    "- [제안 Proposal] = 작성자가 검토 중인 설정. 기존 설정과 연결·보완·충돌 여부를 검토한다.",
+    "- [미확인 Unknown] = 아직 확인되지 않은 내용. 확정된 사실처럼 다루지 않는다.",
+    "- [충돌 Conflict] = 서로 다른 서술이 충돌. 아직 확정되지 않았다고 밝힌다."
+  ];
+
+  const sorted = lore.slice().sort((a, b) => {
+    const ra = LORE_STATUS_ORDER[a.s] == null ? 9 : LORE_STATUS_ORDER[a.s];
+    const rb = LORE_STATUS_ORDER[b.s] == null ? 9 : LORE_STATUS_ORDER[b.s];
+    return ra - rb;
+  });
+
+  for (const entry of sorted) {
     const label = LORE_STATUS_LABEL[entry.s] || entry.s;
     lines.push(`- [${label} ${entry.s}] id=${entry.id} / ${entry.t}: ${entry.claim}`);
   }
@@ -218,7 +238,7 @@ export function buildOpinionMessages({ topic, memo, npc, lore, previous }) {
     values: []
   };
   const guide = NPC_ROLE_GUIDE[profile.id] || NPC_ROLE_GUIDE.ruwata;
-  const loreList = normalizeLore(lore, 6);
+  const loreList = normalizeLore(lore, 12);
   const previousList = normalizePrevious(previous, 3);
 
   const system = [
@@ -240,6 +260,20 @@ export function buildOpinionMessages({ topic, memo, npc, lore, previous }) {
     "- 기록관 자료에 없는 고유명사·설정을 새로 만들어 공식 설정처럼 말하지 않는다.",
     "- 새로운 아이디어를 내려면 '제안'임을 분명히 밝힌다.",
     "- 사용자가 메모에서 '미정'이라고 표시한 내용은 절대 확정하지 않고, 미정 또는 추가 확인 사항으로 남긴다.",
+    "- 기록관 자료가 없거나 부족하면, 그것을 '설정이 존재하지 않는다'는 뜻으로 단정하지 말고 근거가 부족하다고 밝힌다.",
+    "- 근거가 부족한 부분을 추측으로 채우지 않는다.",
+    "",
+    "세 가지 구분 (반드시 지킬 것):",
+    "1) 기존 확정 설정 = [확정 Canon]. 변경하지 않고 판단의 기준으로만 삼는다. 특별한 충돌 근거가 없으면 이미 확정된 내용을 다시 확정 대상으로 꺼내지 않는다.",
+    "2) 작성자가 검토 중인 설정 = [제안 Proposal]. 기존 설정과 연결·보완·충돌하는지 검토한다.",
+    "3) 새로운 제안 = 당신이 새로 내는 아이디어. 반드시 '제안'임을 밝히고, 결과는 Proposal로만 남는다.",
+    "",
+    "기존 설정 검토 규칙:",
+    "- 당신의 의견이 기존 Canon과 일치하는가, 구체화하는가, 충돌하는가를 reasoning에서 짚는다.",
+    "- 기존 설정에서 아직 설명되지 않은 부분(빈틈)이 무엇인지 밝힌다.",
+    "- 이미 확정된 내용을 새 제안처럼 중복 제시하지 않는다.",
+    "- 여러 카테고리의 설정을 연결할 수 있으면 연결점을 제시한다.",
+    "- 사용자 메모와 기록관 자료는 서로 별개다. 메모에만 있는 내용을 기록관 확정 설정처럼 말하지 않는다.",
     "",
     "메모 충실성 규칙:",
     "- 사용자 메모 원문 전체를 읽고, 임의로 축약하거나 핵심 내용을 누락하지 않는다.",
@@ -258,7 +292,7 @@ export function buildOpinionMessages({ topic, memo, npc, lore, previous }) {
     "- 모든 문자열은 한국어로 작성한다.",
     "- stance는 반드시 다음 중 하나다: 찬성, 반대, 조건부, 보류.",
     "- opinion은 3~5문장, reasoning은 1~2문장으로 간결하게 쓴다.",
-    "- sourceRefs에는 위에 제시된 기록관 자료의 id만 넣는다. 인용하지 않았으면 빈 배열로 둔다.",
+    "- 의견에 기록관 자료를 근거로 삼았으면 sourceRefs에 그 자료의 id를 반드시 넣는다. 기록관 자료에 근거하지 않은 순수 제안이면 빈 배열로 둔다.",
     "- questions와 uncertainties는 0~2개짜리 문자열 배열이다.",
     "",
     "JSON 형식:",
@@ -278,7 +312,7 @@ export function buildOpinionMessages({ topic, memo, npc, lore, previous }) {
     "[회의 주제]",
     clip(topic, 200),
     "",
-    "[사용자 메모 원문]",
+    "[사용자 메모 — 참고 입력 (기록관 확정 자료와 별개)]",
     safeText(memo),
     "",
     ...loreLines(loreList),

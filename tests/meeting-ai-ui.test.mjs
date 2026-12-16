@@ -143,6 +143,37 @@ test("a failed NPC keeps earlier opinions and only that NPC is retried", async (
   assert.equal(runner.state.finished, true);
 });
 
+test("createRunner records the search result and passes rich lore to the engine", async () => {
+  const engine = makeEngine();
+  const runner = ui.createRunner({
+    engine,
+    topic: "주제",
+    memo: "메모",
+    npcs: NPCS,
+    lore: [{ id: "a", t: "A", s: "Canon", claim: "c", reason: "이유" }],
+    searchResult: "insufficient",
+    onChange: () => {}
+  });
+
+  assert.equal(runner.state.searchResult, "insufficient");
+  assert.equal(runner.state.lore.length, 1);
+
+  await runner.run();
+  assert.equal(engine.calls[0].lore[0].id, "a");
+});
+
+test("createRunner defaults the search result to none without lore", () => {
+  const runner = ui.createRunner({
+    engine: makeEngine(),
+    topic: "주제",
+    memo: "메모",
+    npcs: NPCS,
+    onChange: () => {}
+  });
+  assert.equal(runner.state.searchResult, "none");
+  assert.deepEqual(runner.state.lore, []);
+});
+
 test("runner ignores a second run and a retry while busy", async () => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
