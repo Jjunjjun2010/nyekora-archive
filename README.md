@@ -358,4 +358,56 @@ node --test tests/meeting-engine.test.mjs tests/meeting-store.test.mjs \
   tests/meeting-ai-store.test.mjs
 ```
 
+### 12-9. 기록관 자료 검색·지식 품질 강화
+회의 AI가 사용자 메모에만 의존하지 않고, 기록관에 축적된 Canon/우선순위 자료를
+핵심 지식 기반으로 활용하도록 검색과 프롬프트를 강화했습니다.
+
+**회의 전 검색 (`village/npc-lore.js`의 `getMeetingLore`)**
+- 주제·메모·조합 쿼리로 **모든 카테고리**를 검색합니다. (문법 회의라도 관련 예문·문자·의복·건축을 함께 찾음)
+- 결과를 상태별(`Canon`/`Proposal`/`Unknown`/`Conflict`)로 나눕니다.
+- 검색어에 직접 걸리지 않아도, 같은 태그/검색어를 공유하는 **관련 Canon을 적극 보강**합니다.
+- `priority-analyzer.js`가 있으면 `Proposal`을 검토 우선순위 순으로 정렬합니다. (읽기 전용)
+- AI에 넘길 항목은 상태 균형(Canon 4 / Proposal 4 / Unknown 2 / Conflict 2, 최대 12)을 맞춥니다.
+- 검색 결과 상태를 `found`(찾음) / `insufficient`(자료 부족) / `none`(없음)으로 구분합니다.
+
+**세 가지 구분 (프롬프트 규칙)**
+- 기존 확정 설정(`Canon`): 변경하지 않고 판단의 기준으로만 삼음.
+- 작성자가 검토 중인 설정(`Proposal`): 기존 설정과 연결·보완·충돌 여부를 검토.
+- 새로운 제안: NPC가 내는 아이디어이며 결과는 Proposal로만 보존.
+- 사용자 메모는 **[사용자 메모 — 참고 입력]**으로 기록관 자료와 분리해 전달합니다.
+- 이미 확정된 내용은 특별한 충돌 근거가 없으면 다시 확정 대상으로 꺼내지 않습니다.
+- 자료가 없거나 부족하면 "설정이 없다"고 단정하지 않고 근거 부족을 밝히며, 추측으로 빈 부분을 채우지 않습니다.
+
+**'참고한 기록관 자료' 영역 (`village/meeting-ai-ui.js`)**
+- 회의 화면에 별도 영역을 표시합니다: 설정 이름 · 카테고리 · 상태 배지 · 관련 이유 · 참고한 NPC.
+- **NPC가 실제로 참고한 자료**와 **검색했지만 사용하지 않은 자료**를 구분합니다.
+- 자료가 없으면 "찾지 못함"(설정 부재 아님)을, 부족하면 "자료 부족"을 표시합니다.
+
+**저장·동기화**
+- 회의 기록에 `lore`(검색 자료), `loreUsage`(자료별 참고 NPC), `searchResult`를 함께 저장합니다.
+- `meeting-ai-store.js`가 기존처럼 `localStorage` + Supabase `meeting_ai_records`에 저장하므로,
+  참고 자료 정보도 **클라우드와 함께 동기화**됩니다. (로컬 고정 아님)
+- 기록관 설정 데이터는 `nyekora-cloud.js`가 Supabase `nyekora_archive`와 동기화하며,
+  검색기는 이 동기화된 데이터를 읽습니다.
+
+관련 파일:
+| 파일 | 역할 |
+|---|---|
+| `village/npc-lore.js` | `getMeetingLore` — 상태별·교차 카테고리 검색, Canon 보강, 우선순위 정렬 |
+| `village/meeting-ai-engine.js` | `collectMeetingLore` / `buildLoreUsage` — 검색 연동·자료 사용 추적 |
+| `village/meeting-ai-ui.js` | '참고한 기록관 자료' 영역, 검색 결과/사용 여부 표시 |
+| `village/meeting-ai-store.js` | `lore`/`loreUsage`/`searchResult` 저장·정규화 |
+| `supabase/functions/_shared/meeting-core.mjs` | 세 가지 구분·상태별 자료·기존 설정 검토 프롬프트 |
+| `tests/npc-lore-meeting.test.mjs` | 교차 카테고리·Canon 보강·자료 부족·우선순위 균형 테스트 |
+
+> 프롬프트·서버 검증 변경은 `meeting-ai` Edge Function을 다시 배포해야 적용됩니다.
+> ```bash
+> supabase functions deploy meeting-ai
+> ```
+
+테스트:
+```bash
+node --test tests/
+```
+
 
