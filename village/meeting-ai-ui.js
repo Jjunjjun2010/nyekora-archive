@@ -1406,10 +1406,12 @@
     renderStart();
   }
 
-  api.open = openPanel;
+    api.open = openPanel;
   api.close = closePanel;
   api.saveCurrent = manualSave;
   api.renderSavedList = updateSavedList;
+  api.renameSaved = renameSaved;
+  api.deleteSaved = deleteSaved;
 
   if (toggle) toggle.addEventListener("click", openPanel);
   closeBtn.addEventListener("click", closePanel);
