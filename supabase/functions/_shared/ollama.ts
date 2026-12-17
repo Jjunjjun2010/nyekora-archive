@@ -26,6 +26,12 @@ export type OllamaChatOptions = {
   maxTokens?: number;
   timeoutMs?: number;
   model?: string;
+  /**
+   * Ollama OpenAI 호환 엔드포인트의 추론 제어.
+   * "none"이면 thinking 모델의 추론을 끈다(지원 모델 한정).
+   * 구조화 JSON 과제에서 추론 토큰이 출력 한도를 잠식하는 것을 막는다.
+   */
+  reasoningEffort?: "none" | "low" | "medium" | "high" | "max";
 };
 
 export type OllamaChatResult = {
@@ -85,6 +91,7 @@ export async function chatCompletion(
         stream: false,
         temperature,
         max_tokens: maxTokens,
+        ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });

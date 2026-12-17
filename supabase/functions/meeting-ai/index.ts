@@ -63,7 +63,7 @@ const MAX_PREVIOUS_ITEMS = 3;
 const SYNTHESIS_TIMEOUT_MS = 60_000;
 const SYNTHESIS_REPAIR_TIMEOUT_MS = 45_000;
 const MAX_SYNTHESIS_TOKENS = 4096;
-const MAX_SYNTHESIS_REPAIR_TOKENS = 2600;
+const MAX_SYNTHESIS_REPAIR_TOKENS = 4096;
 
 type ErrorType =
   | "unauthorized"
@@ -525,6 +525,7 @@ async function handleSynthesis(payload: Record<string, unknown>): Promise<Respon
       temperature: 0.4,
       maxTokens: MAX_SYNTHESIS_TOKENS,
       timeoutMs: SYNTHESIS_TIMEOUT_MS,
+      reasoningEffort: "none", // 추론 토큰이 JSON 출력을 잘라먹지 않게 한다
     });
   } catch (err) {
     return mapOllamaError(err, "synthesis");
@@ -554,6 +555,7 @@ async function handleSynthesis(payload: Record<string, unknown>): Promise<Respon
         temperature: 0.2,
         maxTokens: MAX_SYNTHESIS_REPAIR_TOKENS,
         timeoutMs: SYNTHESIS_REPAIR_TIMEOUT_MS,
+        reasoningEffort: "none",
       });
       repaired = true;
       result = retry;
@@ -589,6 +591,14 @@ async function handleSynthesis(payload: Record<string, unknown>): Promise<Respon
     );
   }
 
+  if (parsed.salvaged) {
+    console.log("meeting-ai synthesis salvaged truncated reply", {
+      attempt: repaired ? 1 : 0,
+      finish_reason: result.finishReason,
+      model: result.model,
+    });
+  }
+
   return jsonResponse({
     ok: true,
     action: "synthesis",
@@ -597,6 +607,7 @@ async function handleSynthesis(payload: Record<string, unknown>): Promise<Respon
     model: result.model,
     synthesis: parsed.synthesis,
     repaired,
+    salvaged: !!parsed.salvaged,
     used_fallback: result.usedFallback,
     latency_ms: Date.now() - started,
   });

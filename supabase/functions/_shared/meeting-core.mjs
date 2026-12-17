@@ -530,6 +530,8 @@ export function buildSynthesisMessages({ topic, memo, creatorNote, opinions, lor
     "9) 출력은 간결하게 작성한다: summary/rationale/scope는 각각 1~2문장,",
     "   각 배열은 핵심 항목 최대 3개, 각 point는 한 문장으로 제한한다.",
     "   빈 배열을 허용하며, JSON을 끝까지 완성하고 불필요한 설명은 쓰지 않는다.",
+    "10) 결론에 필요한 최소한만 검토한 뒤 바로 JSON을 작성한다.",
+    "   추론 과정·근거 나열을 길게 출력하지 말고, JSON 밖 텍스트는 절대 쓰지 않는다.",
     "",
     "JSON 형식:",
     "{",
@@ -613,11 +615,70 @@ export function buildSynthesisRepairMessages(messages, rawReply, options = {}) {
 }
 
 /**
+ * 잘린 JSON(예: finish_reason=length)을 구조적으로 닫아 파싱 가능한 객체로 복원한다.
+ * - 문자열/이스케이프 상태와 중괄호·대괄호 스택을 추적해 열린 구간을 닫는다.
+ * - 불완전한 값이 남아 파싱에 실패하면 마지막 쉼표/콜론 이후 조각을 잘라 재시도한다.
+ * - 원문을 새로 만들지 않고, 이미 생성된 공개 응답만 복원한다.
+ */
+function repairTruncatedJson(rawText) {
+  const trimmed = safeText(rawText).trim();
+  const start = trimmed.indexOf("{");
+  if (start === -1) return null;
+  const candidate = trimmed.slice(start);
+
+  function closeValue(text) {
+    let inString = false;
+    let escaped = false;
+    const stack = [];
+    let out = "";
+    for (const ch of text) {
+      out += ch;
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === "{" || ch === "[") stack.push(ch);
+      else if (ch === "}" || ch === "]") stack.pop();
+    }
+    if (inString) out += '"';
+    out = out.replace(/[,\s]+$/, "");
+    for (let i = stack.length - 1; i >= 0; i -= 1) out += stack[i] === "{" ? "}" : "]";
+    return out;
+  }
+
+  const attempts = [closeValue(candidate)];
+  // 마지막으로 시작된 키/값 조각이 불완전하면 그 조각을 잘라낸 뒤 다시 닫는다.
+  const cut = candidate.replace(/[^,\[{:]+$/, "").replace(/[,:\s]+$/, "");
+  if (cut && cut !== candidate) attempts.push(closeValue(cut));
+
+  for (const attempt of attempts) {
+    try {
+      const parsed = JSON.parse(attempt);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch {
+      // 다음 복원 시도로 넘어간다.
+    }
+  }
+  return null;
+}
+
+/**
  * 종합 AI 응답을 검증·정규화한다.
- * @returns {{ok: true, synthesis: object} | {ok: false, reason: string}}
+ * @returns {{ok: true, synthesis: object, salvaged: boolean} | {ok: false, reason: string}}
  */
 export function parseSynthesis(rawText, options = {}) {
-  const data = extractJson(rawText);
+  let data = extractJson(rawText);
+  let salvaged = false;
+  if (!data) {
+    const recovered = repairTruncatedJson(rawText);
+    if (recovered) {
+      data = recovered;
+      salvaged = true;
+    }
+  }
   if (!data || typeof data !== "object") {
     return { ok: false, reason: "json_parse" };
   }
@@ -669,6 +730,7 @@ export function parseSynthesis(rawText, options = {}) {
 
   return {
     ok: true,
+    salvaged,
     synthesis: {
       proposal: {
         title,

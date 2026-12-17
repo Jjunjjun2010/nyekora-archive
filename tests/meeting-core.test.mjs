@@ -354,6 +354,9 @@ test("buildSynthesisMessages keeps memos, creator note, opinions and lore status
   assert.match(system, /단 하나의 유력안/);
   assert.match(system, /Canon을 새로 확정하지 않는다/);
   assert.match(system, /creatorReflection/);
+  assert.match(system, /간결/);
+  assert.match(system, /JSON을 끝까지 완성/);
+  assert.match(system, /추론 과정/);
   assert.ok(user.includes(memo));
   assert.ok(user.includes(creatorNote));
   assert.ok(user.includes("루와타 원문 의견"));
@@ -454,4 +457,45 @@ test("buildSynthesisRepairMessages asks for a compact, complete JSON object", ()
   assert.equal(broken.length, base.length + 2);
   assert.equal(broken[broken.length - 2].role, "assistant");
   assert.match(broken[broken.length - 2].content, /잘린 응답/);
+});
+
+test("parseSynthesis salvages a reply truncated mid-string", () => {
+  const raw = '{"proposal":{"title":"직물 문양 제안","summary":"전통 문양을 새 천에 조합한다",' +
+    '"rationale":"장인의 의견이 일치한다","scope":"마을 축제 의상"},"support":[' +
+    '{"type":"npc","npcId":"ruwata","stance":"찬성","point":"소리와 재료 관점에서 타당"},' +
+    '{"type":"lore","loreId":"sutari-metal-bars","point":"기록관 근거"}],"creatorReflection":' +
+    '{"addressed":["창작자 의견 반영"],"conflicts":[],"note":"판단 요약"},"openQuestions":["미해결 질문';
+
+  const parsed = parseSynthesis(raw, {
+    allowedNpcIds: ["ruwata"], allowedLoreIds: ["sutari-metal-bars"]
+  });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.salvaged, true);
+  assert.equal(parsed.synthesis.proposal.title, "직물 문양 제안");
+  assert.equal(parsed.synthesis.proposal.summary, "전통 문양을 새 천에 조합한다");
+  assert.equal(parsed.synthesis.support.length, 2);
+  assert.deepEqual(parsed.synthesis.openQuestions, ["미해결 질문"]);
+  assert.deepEqual(parsed.synthesis.dissent, []);
+});
+
+test("parseSynthesis salvages a reply truncated after a trailing comma", () => {
+  const raw = '{"proposal":{"title":"T","summary":"S"},"support":[{"type":"npc","npcId":"ruwata",';
+  const parsed = parseSynthesis(raw, { allowedNpcIds: ["ruwata"], allowedLoreIds: [] });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.salvaged, true);
+  assert.equal(parsed.synthesis.proposal.title, "T");
+});
+
+test("parseSynthesis does not salvage text that lacks the required proposal", () => {
+  const raw = '{"support":[{"type":"npc","npcId":"ruwata","point":"근거';
+  assert.deepEqual(parseSynthesis(raw), { ok: false, reason: "empty_proposal" });
+  assert.deepEqual(parseSynthesis("설명만 있고 JSON은 없음"), { ok: false, reason: "json_parse" });
+});
+
+test("complete JSON is parsed normally without salvage", () => {
+  const parsed = parseSynthesis(JSON.stringify({
+    proposal: { title: "T", summary: "S" }
+  }));
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.salvaged, false);
 });
