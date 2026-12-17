@@ -1483,14 +1483,23 @@
     synthBtn.disabled = ro || !opinionCount || !engine || typeof engine.generateSynthesis !== "function" ||
       !ai || typeof ai.synthesis !== "function" || state.auth !== "ready";
     if (synthBtn.disabled) {
-      synthBtn.title = "의견이 있고 로그인된 상태에서 종합할 수 있습니다.";
+      synthBtn.title = ro
+        ? "읽기 전용 모드에서는 종합할 수 없습니다."
+        : !opinionCount
+          ? "종합할 NPC 의견이 없습니다."
+          : state.auth !== "ready"
+            ? "로그인 확인이 끝난 뒤 종합할 수 있습니다."
+            : "종합 기능을 불러오지 못했습니다.";
     }
     synthBtn.addEventListener("click", function () {
       synthBtn.disabled = true;
-      engine.generateSynthesis({
-        record: record,
-        creatorNote: record.creatorNote,
-        now: function () { return new Date().toISOString(); }
+      synthBtn.textContent = "종합 중…";
+      Promise.resolve().then(function () {
+        return engine.generateSynthesis({
+          record: record,
+          creatorNote: record.creatorNote,
+          now: function () { return new Date().toISOString(); }
+        });
       }).then(function (generated) {
         var next = JSON.parse(JSON.stringify(record));
         var history = Array.isArray(next.synthesisHistory) ? next.synthesisHistory.slice(0, 3) : [];
@@ -1575,6 +1584,9 @@
               else state.record = result.record;
             }
             renderCurrentView();
+          }).catch(function (error) {
+            state.saveError = friendlyError(error);
+            renderCurrentView();
           });
         });
         actions.appendChild(decideBtn);
@@ -1596,6 +1608,9 @@
             archiveDecision(record.id, synthesis.id, { store: store }).then(function (result) {
               if (!result.ok) state.saveError = result.error;
               else state.saveError = "";
+              renderCurrentView();
+            }).catch(function (error) {
+              state.saveError = friendlyError(error);
               renderCurrentView();
             });
           });
