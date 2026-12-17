@@ -28,6 +28,7 @@
   var MAX_SYNTHESIS_HISTORY = 3;
   var MAX_SUPPORT_ITEMS = 12;
   var DECISION_KINDS = ["adopt", "revise", "hold", "reject"];
+  var MAX_DECISION_HISTORY = 20;
 
   function safeText(value) {
     return value == null ? "" : String(value);
@@ -354,6 +355,36 @@
     return out;
   }
 
+  /** 이전 결정을 되돌리지 않고 보존한다. (최대 20건) */
+  function normalizeDecisionHistory(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (item) {
+      var safe = normalizeDecision(item, "");
+      if (!safe || out.length >= MAX_DECISION_HISTORY) return;
+      out.push(safe);
+    });
+    return out;
+  }
+
+  function isReadOnly(options) {
+    if (options && options.readOnly !== undefined) return !!options.readOnly;
+    try {
+      return typeof isRO === "function" && !!isRO();
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function findSynthesis(record, synthesisId) {
+    if (!record || !synthesisId) return null;
+    if (record.synthesis && record.synthesis.id === synthesisId) return record.synthesis;
+    var found = null;
+    (Array.isArray(record.synthesisHistory) ? record.synthesisHistory : []).forEach(function (item) {
+      if (item && item.id === synthesisId) found = item;
+    });
+    return found;
+  }
+
   function computeLoreUsage(lore, opinions) {
     var valid = {};
     (Array.isArray(lore) ? lore : []).forEach(function (item) {
@@ -488,6 +519,7 @@
     if (raw.synthesisHistory !== undefined) record.synthesisHistory = normalizeSynthesisHistory(raw.synthesisHistory);
     if (raw.synthesisError !== undefined) record.synthesisError = normalizeSynthesisError(raw.synthesisError);
     if (raw.decisions !== undefined) record.decisions = normalizeDecisions(raw.decisions);
+    if (raw.decisionHistory !== undefined) record.decisionHistory = normalizeDecisionHistory(raw.decisionHistory);
 
     return record;
   }
@@ -533,7 +565,8 @@
       synthesis: null,
       synthesisHistory: [],
       synthesisError: null,
-      decisions: {}
+      decisions: {},
+      decisionHistory: []
     };
     npcs.forEach(function (npc) {
       record.statuses[npc.id] = "pending";
@@ -835,6 +868,92 @@
       });
     }
 
+    /**
+     * 창작자가 종합 제안에 대해 채택/수정/보류/거부를 내린다.
+     * - AI가 결정을 대신 내리지 않으며, 결정자(by)는 항상 "creator"다.
+     * - 이전 결정은 decisionHistory에 남기고 새 결정으로 덮어쓴다.
+     * - 읽기 전용 방문자는 거부한다.
+     */
+    async function decideSynthesis(id, synthesisId, decision, options) {
+      var opts = options || {};
+      var targetId = safeText(id).trim();
+      var record = targetId ? get(targetId) : null;
+      if (!record) {
+        return { ok: false, state: "error", error: "회의 기록을 찾지 못했습니다.", record: null };
+      }
+      if (isReadOnly(opts)) {
+        return { ok: false, state: "read_only", error: "읽기 전용 방문자는 결정을 기록할 수 없습니다.", record: record };
+      }
+      var synId = safeText(synthesisId).trim();
+      if (!findSynthesis(record, synId)) {
+        return { ok: false, state: "error", error: "종합 제안을 찾지 못했습니다.", record: record };
+      }
+      var kind = safeText(decision);
+      if (DECISION_KINDS.indexOf(kind) === -1) {
+        return { ok: false, state: "error", error: "결정 값이 올바르지 않습니다.", record: record };
+      }
+      var reason = safeText(opts.reason).trim();
+      if (!reason) {
+        return { ok: false, state: "error", error: "결정 사유를 입력해 주세요.", record: record };
+      }
+      var revisedText = safeText(opts.revisedText).trim();
+      if (kind === "revise" && !revisedText) {
+        return { ok: false, state: "error", error: "수정할 내용을 입력해 주세요.", record: record };
+      }
+
+      var decidedAt = typeof opts.now === "function" ? opts.now() : now();
+      var next = clone(record) || record;
+      var previous = next.decisions && next.decisions[synId] ? clone(next.decisions[synId]) : null;
+      var history = Array.isArray(next.decisionHistory) ? next.decisionHistory.slice() : [];
+      if (previous) {
+        history.push(previous);
+        if (history.length > MAX_DECISION_HISTORY) history = history.slice(-MAX_DECISION_HISTORY);
+      }
+      var entry = {
+        synthesisId: synId,
+        decision: kind,
+        revisedText: kind === "revise" ? revisedText.slice(0, 4000) : "",
+        reason: reason.slice(0, 2000),
+        decidedAt: decidedAt,
+        by: "creator",             // 하드코딩: 창작자만 결정한다
+        archivedEntryId: previous ? safeText(previous.archivedEntryId) : ""
+      };
+      next.decisions = next.decisions && typeof next.decisions === "object" ? next.decisions : {};
+      next.decisions[synId] = entry;
+      next.decisionHistory = history;
+      next.updatedAt = decidedAt;
+
+      var local = saveLocal(next, { touch: false });
+      if (!local.ok) {
+        return { ok: false, state: "error", error: local.error, record: null };
+      }
+      setStatus(targetId, "local", "창작자 결정이 저장되었습니다.");
+      return { ok: true, state: "saved", decision: entry, record: local.record, error: "" };
+    }
+
+    /** 기록관 저장 후 해당 항목 id를 결정 기록에 연결한다. (중복 저장 방지용) */
+    function markSynthesisArchived(id, synthesisId, entryId) {
+      var targetId = safeText(id).trim();
+      var record = targetId ? get(targetId) : null;
+      var synId = safeText(synthesisId).trim();
+      var archiveId = safeText(entryId).trim();
+      if (!record || !synId || !archiveId) return { ok: false, error: "연결할 정보가 없습니다." };
+      var decision = record.decisions && record.decisions[synId];
+      if (!decision) return { ok: false, error: "결정 기록을 찾지 못했습니다." };
+
+      var next = clone(record) || record;
+      next.decisions[synId].archivedEntryId = archiveId;
+      var history = Array.isArray(next.decisionHistory) ? next.decisionHistory : [];
+      for (var i = history.length - 1; i >= 0; i -= 1) {
+        if (history[i] && history[i].synthesisId === synId) {
+          history[i].archivedEntryId = archiveId;
+          break;
+        }
+      }
+      var saved = saveLocal(next, { touch: false });
+      return { ok: saved.ok, record: saved.record, error: saved.error || "" };
+    }
+
     async function pushCloud(record) {
       if (!cloud) return { ok: false, code: "no_cloud" };
       if (typeof cloud.available === "function") {
@@ -1070,6 +1189,8 @@
       saveLocal: saveLocal,
       remove: remove,
       rename: rename,
+      decideSynthesis: decideSynthesis,
+      markSynthesisArchived: markSynthesisArchived,
       sync: sync,
       syncAll: syncAll,
       pull: pull,
@@ -1210,6 +1331,8 @@
     saveLocal: defaultStore.saveLocal,
     remove: defaultStore.remove,
     rename: defaultStore.rename,
+    decideSynthesis: defaultStore.decideSynthesis,
+    markSynthesisArchived: defaultStore.markSynthesisArchived,
     sync: defaultStore.sync,
     syncAll: defaultStore.syncAll,
     pull: defaultStore.pull,

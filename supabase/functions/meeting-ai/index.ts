@@ -4,9 +4,11 @@
   목적:
   - 1단계: AI 연결 인프라(ping / complete)
   - 2단계: NPC별 의견 생성(opinion)
+  - 3단계: 유력 제안 종합(synthesis) — 호출 정확히 1회, 실패 시 재요청 없음
 
-  - 이번 단계에서 NPC 간 토론, 사용자 반응, 최종 보고서는 아직 구현하지 않는다.
-  - 의견 결과는 항상 Proposal이며 공식 설정(Canon)을 자동 변경하지 않는다.
+  - 이번 단계에서 NPC 간 토론, 사용자 반응은 아직 구현하지 않는다.
+  - 의견/종합 결과는 항상 Proposal이며 공식 설정(Canon)을 자동 변경하지 않는다.
+  - 창작자의 결정(채택/수정/보류/거부)은 브라우저에서만 이루어지며 서버가 대신 내리지 않는다.
 
   보안:
   - OLLAMA_API_KEY는 이 함수의 시크릿에만 존재한다. 브라우저로 전달되지 않는다.
@@ -25,10 +27,14 @@ import { chatCompletion, OllamaError, type OllamaMessage } from "../_shared/olla
 import {
   buildOpinionMessages,
   buildRepairMessages,
+  buildSynthesisMessages,
+  MAX_CREATOR_NOTE_CHARS,
+  MAX_SYNTHESIS_OPINIONS,
   normalizeLore,
   normalizeNpc,
   normalizePrevious,
   parseOpinion,
+  parseSynthesis,
 } from "../_shared/meeting-core.mjs";
 
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") || "*";
@@ -52,6 +58,8 @@ const MAX_OPINION_REPAIR_TOKENS = 2400;
 const MAX_MEMO_CHARS = 12000;
 const MAX_LORE_ITEMS = 12;
 const MAX_PREVIOUS_ITEMS = 3;
+const SYNTHESIS_TIMEOUT_MS = 60_000;
+const MAX_SYNTHESIS_TOKENS = 2000;
 
 type ErrorType =
   | "unauthorized"
@@ -441,6 +449,115 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
   });
 }
 
+/**
+ * 유력 제안 종합.
+ * - AI 호출은 정확히 1회. 파싱 실패 시 재요청하지 않고 502를 반환한다.
+ * - 부분 회의(의견 1~3건)도 허용한다. 0건은 거부한다.
+ * - 허용되지 않은 npcId/loreId 인용은 parseSynthesis에서 제거한다.
+ * - 결과는 Proposal이며 official:false. Canon 승격/창작자 결정을 서버가 하지 않는다.
+ */
+async function handleSynthesis(payload: Record<string, unknown>): Promise<Response> {
+  const topic = clampText(payload.topic, 200);
+  if (!topic) {
+    return errorResponse(400, "회의 주제가 필요합니다.", "bad_request");
+  }
+
+  const memo = typeof payload.memo === "string" ? payload.memo : "";
+  if (memo.length > MAX_MEMO_CHARS) {
+    return errorResponse(
+      400,
+      `메모가 너무 깁니다. 최대 ${MAX_MEMO_CHARS}자까지 지원합니다.`,
+      "bad_request",
+    );
+  }
+
+  const creatorNote = typeof payload.creatorNote === "string"
+    ? payload.creatorNote.slice(0, MAX_CREATOR_NOTE_CHARS)
+    : "";
+  const rawOpinions = Array.isArray(payload.opinions) ? payload.opinions : [];
+  if (rawOpinions.length === 0) {
+    return errorResponse(400, "종합할 의견이 없습니다.", "bad_request");
+  }
+  if (rawOpinions.length > MAX_SYNTHESIS_OPINIONS) {
+    return errorResponse(
+      400,
+      `의견은 최대 ${MAX_SYNTHESIS_OPINIONS}건까지 종합할 수 있습니다.`,
+      "bad_request",
+    );
+  }
+
+  const opinions = rawOpinions
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .map((item) => ({
+      npcId: clampText(item.npcId, 40),
+      stance: clampText(item.stance, 20),
+      opinion: clampText(item.opinion, 1600),
+      focusElement: clampText(item.focusElement, 200),
+      reasoning: clampText(item.reasoning, 1000),
+      questions: Array.isArray(item.questions) ? item.questions : [],
+      sourceRefs: Array.isArray(item.sourceRefs) ? item.sourceRefs : [],
+      uncertainties: Array.isArray(item.uncertainties) ? item.uncertainties : [],
+    }))
+    .filter((item) => item.npcId && item.opinion);
+
+  if (!opinions.length) {
+    return errorResponse(400, "종합할 의견이 없습니다.", "bad_request");
+  }
+
+  const lore = normalizeLore(payload.lore, MAX_LORE_ITEMS);
+  const allowedNpcIds = opinions.map((item) => item.npcId);
+  const allowedLoreIds = lore.map((entry) => entry.id);
+  const messages = buildSynthesisMessages({
+    topic, memo, creatorNote, opinions, lore,
+  }) as OllamaMessage[];
+  const started = Date.now();
+
+  let result;
+  try {
+    result = await chatCompletion({
+      messages,
+      temperature: 0.4,
+      maxTokens: MAX_SYNTHESIS_TOKENS,
+      timeoutMs: SYNTHESIS_TIMEOUT_MS,
+    });
+  } catch (err) {
+    return mapOllamaError(err, "synthesis");
+  }
+
+  const parsed = parseSynthesis(result.reply, { allowedNpcIds, allowedLoreIds });
+  if (!parsed.ok) {
+    console.error("meeting-ai synthesis parse failed", {
+      reason: parsed.reason || "",
+      reply_length: result.reply.length,
+      finish_reason: result.finishReason,
+      model: result.model,
+    });
+    return errorResponse(
+      502,
+      "AI 종합 결과 형식이 올바르지 않습니다. 다시 시도해 주세요.",
+      "parse_error",
+      undefined,
+      {
+        reason: parsed.reason || "",
+        finish_reason: result.finishReason,
+        repair_attempted: false,
+      },
+    );
+  }
+
+  return jsonResponse({
+    ok: true,
+    action: "synthesis",
+    status: "Proposal",
+    official: false,
+    model: result.model,
+    synthesis: parsed.synthesis,
+    repaired: false,
+    used_fallback: result.usedFallback,
+    latency_ms: Date.now() - started,
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders() });
@@ -483,6 +600,7 @@ Deno.serve(async (req: Request) => {
   if (action === "ping") return await handlePing();
   if (action === "complete") return await handleComplete(payload);
   if (action === "opinion") return await handleOpinion(payload);
+  if (action === "synthesis") return await handleSynthesis(payload);
 
   return errorResponse(
     400,

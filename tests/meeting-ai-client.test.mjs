@@ -200,3 +200,41 @@ test("client source does not contain server-side API secrets", () => {
   assert.doesNotMatch(source, /ollama\.com/);
   assert.doesNotMatch(source, /Bearer\s+[A-Za-z0-9_-]{20,}/);
 });
+
+test("synthesis forces the synthesis action and returns Proposal metadata", async () => {
+  setConfig();
+  mockSupabase({ access_token: "t" });
+
+  let captured = null;
+  globalThis.fetch = async (url, init) => {
+    captured = { url, init };
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          ok: true,
+          action: "synthesis",
+          status: "Proposal",
+          official: false,
+          model: "glm-5.3-flash",
+          synthesis: { proposal: { title: "유력 제안", summary: "요약" } },
+          repaired: false,
+          latency_ms: 1200
+        };
+      }
+    };
+  };
+
+  const ai = loadFresh();
+  const result = await ai.synthesis({ action: "ping", topic: "주제", opinions: [] });
+
+  const body = JSON.parse(captured.init.body);
+  assert.equal(body.action, "synthesis"); // 위조된 action을 강제로 덮어쓴다
+  assert.equal(body.topic, "주제");
+  assert.equal(result.action, "synthesis");
+  assert.equal(result.status, "Proposal");
+  assert.equal(result.official, false);
+  assert.equal(result.synthesis.proposal.title, "유력 제안");
+  restoreGlobals();
+});

@@ -4,10 +4,13 @@ import {
   ALLOWED_NPC_IDS,
   buildOpinionMessages,
   buildRepairMessages,
+  buildSynthesisMessages,
+  MAX_CREATOR_NOTE_CHARS,
   normalizeLore,
   normalizeNpc,
   normalizeStance,
   parseOpinion,
+  parseSynthesis,
   undecidedTokens
 } from "../supabase/functions/_shared/meeting-core.mjs";
 
@@ -319,4 +322,108 @@ test("normalizeLore accepts up to twelve items for the meeting prompt", () => {
   const user = messages[1].content;
   assert.match(user, /id=id-11/);
   assert.doesNotMatch(user, /id=id-12/);
+});
+
+// ---------------------------------------------------------------------------
+// 세션 B 3단계: action="synthesis" 프롬프트/파서
+// ---------------------------------------------------------------------------
+
+const SYNTHESIS_OPINIONS = [
+  { npcId: "ruwata", stance: "찬성", opinion: "루와타 원문 의견", focusElement: "소리", reasoning: "이유", questions: [], sourceRefs: ["sutari-metal-bars"], uncertainties: [] },
+  { npcId: "meira", stance: "조건부", opinion: "메이라 원문 의견", focusElement: "직물", reasoning: "이유", questions: [], sourceRefs: [], uncertainties: [] },
+  { npcId: "tarun", stance: "반대", opinion: "타룬 원문 의견", focusElement: "강", reasoning: "이유", questions: [], sourceRefs: [], uncertainties: [] }
+];
+
+test("buildSynthesisMessages keeps memos, creator note, opinions and lore statuses verbatim", () => {
+  const memo = "사용자 메모 원문\n둘째 줄";
+  const creatorNote = "창작자 최종 의견 원문 — 최우선 제약";
+  const messages = buildSynthesisMessages({
+    topic: "직물 문양",
+    memo,
+    creatorNote,
+    opinions: SYNTHESIS_OPINIONS,
+    lore: LORE
+  });
+
+  assert.equal(messages.length, 2);
+  const system = messages[0].content;
+  const user = messages[1].content;
+  assert.match(system, /조정자/);
+  assert.match(system, /단 하나의 유력안/);
+  assert.match(system, /Canon을 새로 확정하지 않는다/);
+  assert.match(system, /creatorReflection/);
+  assert.ok(user.includes(memo));
+  assert.ok(user.includes(creatorNote));
+  assert.ok(user.includes("루와타 원문 의견"));
+  assert.ok(user.includes("메이라 원문 의견"));
+  assert.ok(user.includes("타룬 원문 의견"));
+  assert.match(user, /\[확정 Canon\] id=sutari-metal-bars/);
+  assert.match(user, /\[제안 Proposal\] id=lang-name-basa/);
+});
+
+test("buildSynthesisMessages tolerates a missing creator note and no lore", () => {
+  const user = buildSynthesisMessages({
+    topic: "주제", memo: "메모", creatorNote: "", opinions: [], lore: []
+  })[1].content;
+  assert.match(user, /창작자가 별도 의견을 남기지 않음/);
+  assert.match(user, /관련 기록관 자료: 없음/);
+  assert.match(user, /사용 가능한 의견 없음/);
+});
+
+test("parseSynthesis normalizes the seven required result sections", () => {
+  const raw = "```json\n" + JSON.stringify({
+    proposal: { title: "유력 제안", summary: "제안 본문", rationale: "타당한 이유", scope: "적용 범위" },
+    support: [
+      { type: "npc", npcId: "ruwata", stance: "찬성", point: "루와타 요지" },
+      { type: "lore", loreId: "sutari-metal-bars", t: "Sutari", s: "Canon", point: "기록관 근거" }
+    ],
+    creatorReflection: { addressed: ["창작자 의견 반영"], conflicts: ["상충 항목"], note: "판단 요약" },
+    openQuestions: ["미해결 질문"],
+    uncertainties: ["불확실성"],
+    dissent: [{ npcId: "tarun", point: "반대 요지" }]
+  }) + "\n```";
+
+  const parsed = parseSynthesis(raw, {
+    allowedNpcIds: ["ruwata", "meira", "tarun"],
+    allowedLoreIds: ["sutari-metal-bars"]
+  });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.synthesis.proposal.title, "유력 제안");
+  assert.equal(parsed.synthesis.proposal.summary, "제안 본문");
+  assert.deepEqual(parsed.synthesis.support.map((item) => item.type), ["npc", "lore"]);
+  assert.deepEqual(parsed.synthesis.creatorReflection.addressed, ["창작자 의견 반영"]);
+  assert.deepEqual(parsed.synthesis.openQuestions, ["미해결 질문"]);
+  assert.deepEqual(parsed.synthesis.dissent, [{ npcId: "tarun", point: "반대 요지" }]);
+});
+
+test("parseSynthesis drops disallowed lore and NPC citations", () => {
+  const raw = JSON.stringify({
+    proposal: { title: "제안", summary: "요약" },
+    support: [
+      { type: "lore", loreId: "invented-lore", point: "없는 자료" },
+      { type: "npc", npcId: "intruder", point: "없는 발언자" },
+      { type: "npc", npcId: "ruwata", point: "허용된 근거" },
+      { type: "unknown", npcId: "ruwata", point: "잘못된 타입" }
+    ],
+    dissent: [{ npcId: "intruder", point: "무효" }, { npcId: "meira", point: "유효" }]
+  });
+  const parsed = parseSynthesis(raw, {
+    allowedNpcIds: ["ruwata", "meira"],
+    allowedLoreIds: ["real-lore"]
+  });
+
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.synthesis.support, [
+    { type: "npc", npcId: "ruwata", loreId: "", stance: "", point: "허용된 근거" }
+  ]);
+  assert.deepEqual(parsed.synthesis.dissent, [{ npcId: "meira", point: "유효" }]);
+});
+
+test("parseSynthesis rejects broken JSON and an empty proposal", () => {
+  assert.deepEqual(parseSynthesis("not json"), { ok: false, reason: "json_parse" });
+  assert.deepEqual(
+    parseSynthesis(JSON.stringify({ proposal: { title: "", summary: "요약" } })),
+    { ok: false, reason: "empty_proposal" }
+  );
+  assert.equal(MAX_CREATOR_NOTE_CHARS, 4000);
 });

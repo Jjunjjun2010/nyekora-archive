@@ -34,6 +34,9 @@
   }
 
   function stanceKey(stance) {
+    var shared = global.NyekoraMeetingAIEngine;
+    if (shared && typeof shared.stanceKey === "function") return shared.stanceKey(stance);
+    // 엔진이 아직 로드되지 않은 경우의 동일한 기본 분류.
     var text = safeText(stance).trim();
     if (/조건부|조건/.test(text)) return "conditional";
     if (/반대|거부/.test(text)) return "oppose";
@@ -238,6 +241,179 @@
     };
   }
 
+  var DECISION_KINDS = ["adopt", "revise", "hold", "reject"];
+
+  function readOnlyMode(options) {
+    if (options && options.readOnly !== undefined) return !!options.readOnly;
+    try {
+      return typeof isRO === "function" && !!isRO();
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /** 창작자 결정 입력 검증. 읽기 전용 방문자와 사유 없는 결정은 거부한다. */
+  function canDecide(options) {
+    var opts = options || {};
+    var kind = safeText(opts.decision);
+    if (DECISION_KINDS.indexOf(kind) === -1) {
+      return { ok: false, state: "invalid_decision", message: "결정 값이 올바르지 않습니다." };
+    }
+    if (!safeText(opts.synthesisId).trim()) {
+      return { ok: false, state: "invalid_synthesis", message: "종합 제안을 찾지 못했습니다." };
+    }
+    if (readOnlyMode(opts)) {
+      return { ok: false, state: "read_only", message: "읽기 전용 방문자는 결정을 기록할 수 없습니다." };
+    }
+    if (!safeText(opts.reason).trim()) {
+      return { ok: false, state: "reason_required", message: "결정 사유를 입력해 주세요." };
+    }
+    if (kind === "revise" && !safeText(opts.revisedText).trim()) {
+      return { ok: false, state: "revised_text_required", message: "수정할 내용을 입력해 주세요." };
+    }
+    return { ok: true, state: "ok", message: "" };
+  }
+
+  /**
+   * 채택/수정된 제안을 기록관 Proposal 항목으로 조립한다.
+   * 보류/거부는 null을 돌려 기록관으로 보내지 않는다.
+   */
+  function buildArchiveEntry(record, synthesis, decision) {
+    if (!record || !synthesis || !decision) return null;
+    var kind = safeText(decision.decision);
+    if (kind !== "adopt" && kind !== "revise") return null;
+
+    var proposal = synthesis.proposal && typeof synthesis.proposal === "object" ? synthesis.proposal : {};
+    var title = clip(proposal.title, 200) || safeText(record.topic) || "AI 회의 제안";
+    var finalText = kind === "revise" ? safeText(decision.revisedText) : safeText(proposal.summary);
+    var participants = (Array.isArray(record.npcs) ? record.npcs : []).map(function (npc) {
+      return {
+        id: safeText(npc && npc.id),
+        koName: safeText(npc && npc.koName),
+        name: safeText(npc && npc.name)
+      };
+    });
+    var supportLines = (Array.isArray(synthesis.support) ? synthesis.support : []).map(function (item) {
+      return "- " + (safeText(item.npcId) || safeText(item.loreId)) + ": " + safeText(item.point);
+    });
+    var reflection = synthesis.creatorReflection && typeof synthesis.creatorReflection === "object"
+      ? synthesis.creatorReflection : {};
+    var sections = [
+      { key: "proposal", title: "유력 제안", text: title + "\n" + finalText },
+      { key: "basis", title: "근거", text: supportLines.join("\n") || "근거가 제공되지 않았습니다." },
+      {
+        key: "creator",
+        title: "창작자 의견 반영",
+        text: "반영: " + toArray(reflection.addressed).join(", ") +
+          "\n상충/미반영: " + toArray(reflection.conflicts).join(", ") +
+          "\n" + safeText(reflection.note)
+      },
+      {
+        key: "decision",
+        title: "창작자 결정",
+        text: (kind === "revise" ? "수정 채택" : "채택") + " · 사유: " + safeText(decision.reason) +
+          (kind === "revise" ? "\n최종 문장: " + finalText : "")
+      }
+    ];
+    var reportText = sections.map(function (section) {
+      return "[" + section.title + "]\n" + section.text;
+    }).join("\n\n") + "\n\nProposal · 공식 설정이 아닙니다. Canon으로 자동 승격되지 않습니다.";
+
+    var safeRecordId = safeText(record.id).replace(/[^A-Za-z0-9_-]/g, "");
+    var safeSynthesisId = safeText(synthesis.id).replace(/[^A-Za-z0-9_-]/g, "");
+    return {
+      id: "ai-meeting-" + safeRecordId + "-" + safeSynthesisId,
+      t: title,
+      c: "meeting",
+      s: "Proposal",
+      official: false,
+      v: 2,
+      lg: "ko",
+      tags: ["meeting-report", "npc-simulation", "ai-synthesis"],
+      claim: clip(finalText || title, 600),
+      src: [],
+      ex: "",
+      meeting: {
+        id: safeText(record.id) + ":" + safeText(synthesis.id),
+        topic: safeText(record.topic),
+        memo: safeText(record.memo),
+        createdAt: safeText(record.createdAt),
+        status: "reported",
+        participants: participants,
+        synthesisId: safeText(synthesis.id),
+        decision: JSON.parse(JSON.stringify(decision)),
+        official: false,
+        report: {
+          status: "Proposal",
+          official: false,
+          proposalOnly: true,
+          sections: sections,
+          text: reportText,
+          finalProposals: [{ title: title, summary: finalText }]
+        }
+      }
+    };
+  }
+
+  /**
+   * 채택/수정 제안을 기존 queueForArchive -> importPending -> commit 경로로 저장하고,
+   * 성공하면 기록관 항목 id를 결정 기록에 연결한다. 중복 저장은 차단한다.
+   */
+  async function archiveDecision(recordId, synthesisId, options) {
+    var opts = options || {};
+    var aiStore = opts.store || global.NyekoraMeetingAIStore;
+    if (!aiStore || typeof aiStore.get !== "function") {
+      return { ok: false, state: "error", error: "회의 저장 모듈을 찾지 못했습니다." };
+    }
+    if (readOnlyMode(opts)) {
+      return { ok: false, state: "read_only", error: "읽기 전용 방문자는 기록관에 저장할 수 없습니다." };
+    }
+    var record = aiStore.get(recordId);
+    if (!record) return { ok: false, state: "error", error: "회의 기록을 찾지 못했습니다." };
+
+    var synId = safeText(synthesisId).trim();
+    var synthesis = null;
+    if (record.synthesis && record.synthesis.id === synId) synthesis = record.synthesis;
+    (Array.isArray(record.synthesisHistory) ? record.synthesisHistory : []).forEach(function (item) {
+      if (item && item.id === synId) synthesis = item;
+    });
+    var decision = record.decisions && record.decisions[synId];
+    if (!synthesis || !decision) {
+      return { ok: false, state: "error", error: "종합 또는 결정 기록을 찾지 못했습니다." };
+    }
+    if (decision.archivedEntryId) {
+      return {
+        ok: false, state: "already_archived", entryId: decision.archivedEntryId,
+        error: "이미 기록관에 저장된 제안입니다."
+      };
+    }
+    if (decision.decision !== "adopt" && decision.decision !== "revise") {
+      return { ok: false, state: "not_adopted", error: "채택 또는 수정된 제안만 저장할 수 있습니다." };
+    }
+
+    var entry = buildArchiveEntry(record, synthesis, decision);
+    if (!entry) return { ok: false, state: "error", error: "기록관 항목을 만들지 못했습니다." };
+    var meetingStore = opts.meetingStore || global.NyekoraMeetingStore;
+    if (!meetingStore || typeof meetingStore.queueForArchive !== "function") {
+      return { ok: false, state: "error", error: "기록관 대기열을 사용할 수 없습니다." };
+    }
+    var queued = meetingStore.queueForArchive(entry);
+    if (!queued.ok) {
+      return { ok: false, state: "error", error: queued.error || "저장 대기열에 넣지 못했습니다." };
+    }
+
+    if (opts.commit !== false) {
+      var archive = opts.archive || global.NyekoraMeetingArchive;
+      if (archive && typeof archive.importPending === "function" && !archive.importPending(entry.meeting.id)) {
+        return { ok: false, state: "error", error: "기록관 저장을 완료하지 못했습니다.", entryId: entry.id };
+      }
+    }
+    if (typeof aiStore.markSynthesisArchived === "function") {
+      aiStore.markSynthesisArchived(recordId, synId, entry.id);
+    }
+    return { ok: true, state: "archived", entryId: entry.id, entry: entry };
+  }
+
   var api = {
     VERSION: VERSION,
     NOTICE: NOTICE,
@@ -245,7 +421,10 @@
     TOPIC_LIMIT: TOPIC_LIMIT,
     stanceKey: stanceKey,
     friendlyError: friendlyError,
-    createRunner: createRunner
+    createRunner: createRunner,
+    canDecide: canDecide,
+    buildArchiveEntry: buildArchiveEntry,
+    archiveDecision: archiveDecision
   };
 
   global.NyekoraMeetingAIUI = api;
@@ -1232,6 +1411,205 @@
     return details;
   }
 
+  function renderCurrentView() {
+    if (state.view === "saved") renderSaved();
+    else renderSession();
+  }
+
+  function persistReviewRecord(record, reason) {
+    if (!store || !record) return Promise.resolve(null);
+    return store.save(record, { reason: reason || "review" }).then(function (result) {
+      var saved = result && result.record ? result.record : record;
+      if (state.view === "saved" && state.savedRecord) state.savedRecord = saved;
+      else state.record = saved;
+      updateSaveStatus();
+      return saved;
+    }).catch(function (error) {
+      state.saveError = friendlyError(error);
+      updateSaveStatus();
+      return null;
+    });
+  }
+
+  function textList(label, items) {
+    if (!Array.isArray(items) || !items.length) return null;
+    var box = el("div", "ai-review-list");
+    box.appendChild(el("span", "ai-field-label", label));
+    var list = el("ul", "ai-field-list");
+    items.forEach(function (item) {
+      list.appendChild(el("li", null, safeText(item && item.point ? item.point : item)));
+    });
+    box.appendChild(list);
+    return box;
+  }
+
+  /** 창작자 최종 의견 → 종합 → 결정 → 기록관 저장까지 한 패널에서 처리한다. */
+  function renderReviewPanel(record) {
+    if (!record) return el("div");
+    var wrap = el("section", "ai-review");
+    var ro = readOnlyMode();
+    wrap.appendChild(el("h3", null, "창작자 검토 — 종합과 결정"));
+
+    // 1. 창작자 최종 의견 (원문 보존, 종합 시 최우선 제약)
+    var noteArea = el("textarea", "ai-note-input");
+    noteArea.rows = 4;
+    noteArea.maxLength = 4000;
+    noteArea.placeholder = "NPC 의견을 모두 읽은 뒤 남기는 최종 의견 (선택)";
+    noteArea.disabled = ro;
+    noteArea.value = record.creatorNote && record.creatorNote.text ? record.creatorNote.text : "";
+    noteArea.addEventListener("change", function () {
+      var text = noteArea.value;
+      var next = JSON.parse(JSON.stringify(record));
+      next.creatorNote = text.trim()
+        ? { text: text.slice(0, 4000), at: new Date().toISOString(), by: "creator" }
+        : null;
+      persistReviewRecord(next, "creator-note").then(renderCurrentView);
+    });
+    wrap.appendChild(el("label", "ai-review-label", "창작자 최종 의견"));
+    wrap.appendChild(noteArea);
+
+    var synthesis = record.synthesis;
+    var actions = el("div", "meeting-actions");
+
+    // 2. 종합 실행 (AI 호출 정확히 1회)
+    var opinionCount = record.opinions ? Object.keys(record.opinions).length : 0;
+    var synthBtn = button("meeting-secondary", synthesis ? "다시 종합 (AI 1회)" : "유력 제안 종합 (AI 1회)");
+    synthBtn.disabled = ro || !opinionCount || !engine || typeof engine.generateSynthesis !== "function" ||
+      !ai || typeof ai.synthesis !== "function" || state.auth !== "ready";
+    if (synthBtn.disabled) {
+      synthBtn.title = "의견이 있고 로그인된 상태에서 종합할 수 있습니다.";
+    }
+    synthBtn.addEventListener("click", function () {
+      synthBtn.disabled = true;
+      engine.generateSynthesis({
+        record: record,
+        creatorNote: record.creatorNote,
+        now: function () { return new Date().toISOString(); }
+      }).then(function (generated) {
+        var next = JSON.parse(JSON.stringify(record));
+        var history = Array.isArray(next.synthesisHistory) ? next.synthesisHistory.slice(0, 3) : [];
+        if (next.synthesis) history.unshift(next.synthesis);
+        next.synthesisHistory = history.slice(0, 3);
+        next.synthesis = generated;
+        next.synthesisError = null;
+        return persistReviewRecord(next, "synthesis");
+      }).then(function () {
+        renderCurrentView();
+      }).catch(function (error) {
+        state.saveError = friendlyError(error);
+        renderCurrentView();
+      });
+    });
+    actions.appendChild(synthBtn);
+
+    // 3. 종합 카드 — NPC 발언이 아니라 '종합'임을 고정 표시
+    if (synthesis) {
+      var card = el("div", "ai-synthesis-card");
+      card.appendChild(el("span", "meeting-badge", "종합 · NPC 발언 아님"));
+      if (synthesis.basedOn && synthesis.basedOn.completeness === "partial") {
+        card.appendChild(el("span", "meeting-badge is-partial", "부분 회의 · " +
+          safeText(synthesis.basedOn.opinionNpcIds ? synthesis.basedOn.opinionNpcIds.length : 0) + "건"));
+      }
+      var proposal = synthesis.proposal && typeof synthesis.proposal === "object" ? synthesis.proposal : {};
+      card.appendChild(el("h4", null, safeText(proposal.title)));
+      card.appendChild(el("p", null, safeText(proposal.summary)));
+      card.appendChild(el("p", "ai-synthesis-rationale", safeText(proposal.rationale)));
+      card.appendChild(el("p", "ai-synthesis-scope", safeText(proposal.scope)));
+      [
+        textList("근거", synthesis.support),
+        textList("창작자 의견 반영", (synthesis.creatorReflection || {}).addressed),
+        textList("상충·미반영", (synthesis.creatorReflection || {}).conflicts),
+        textList("미해결 질문", synthesis.openQuestions),
+        textList("불확실성", synthesis.uncertainties),
+        textList("NPC 간 이견", synthesis.dissent)
+      ].forEach(function (node) { if (node) card.appendChild(node); });
+      wrap.appendChild(card);
+
+      // 4. 창작자 결정 — AI가 대신 내리지 않는다.
+      var reason = el("textarea", "ai-reason-input");
+      reason.rows = 2;
+      reason.maxLength = 2000;
+      reason.placeholder = "결정 사유 (필수)";
+      reason.disabled = ro;
+      var revised = el("textarea", "ai-revised-input");
+      revised.rows = 3;
+      revised.maxLength = 4000;
+      revised.placeholder = "수정 채택 시 최종 문장";
+      revised.disabled = ro;
+      wrap.appendChild(el("label", "ai-review-label", "창작자 결정 사유"));
+      wrap.appendChild(reason);
+      wrap.appendChild(el("label", "ai-review-label", "수정된 제안 (수정 채택 시)"));
+      wrap.appendChild(revised);
+
+      [["adopt", "채택"], ["revise", "수정 채택"], ["hold", "보류"], ["reject", "거부"]].forEach(function (kind) {
+        var decideBtn = button("meeting-secondary", kind[1]);
+        decideBtn.disabled = ro || !store || typeof store.decideSynthesis !== "function";
+        decideBtn.addEventListener("click", function () {
+          var check = canDecide({
+            decision: kind[0],
+            synthesisId: synthesis.id,
+            reason: reason.value,
+            revisedText: revised.value,
+            readOnly: ro
+          });
+          if (!check.ok) {
+            state.saveError = check.message;
+            renderCurrentView();
+            return;
+          }
+          store.decideSynthesis(record.id, synthesis.id, kind[0], {
+            reason: reason.value,
+            revisedText: revised.value,
+            now: function () { return new Date().toISOString(); }
+          }).then(function (result) {
+            if (!result.ok) state.saveError = result.error;
+            else {
+              state.saveError = "";
+              if (state.view === "saved") state.savedRecord = result.record;
+              else state.record = result.record;
+            }
+            renderCurrentView();
+          });
+        });
+        actions.appendChild(decideBtn);
+      });
+
+      var decision = record.decisions && record.decisions[synthesis.id];
+      if (decision) {
+        var label = { adopt: "채택", revise: "수정 채택", hold: "보류", reject: "거부" }[decision.decision] || decision.decision;
+        wrap.appendChild(el("p", "ai-decision-line", "결정: " + label + " · 사유: " + safeText(decision.reason) +
+          " · " + formatTime(decision.decidedAt)));
+        if (decision.decision === "revise" && decision.revisedText) {
+          wrap.appendChild(el("p", "ai-decision-final", "최종 문장: " + safeText(decision.revisedText)));
+        }
+        if (decision.decision === "adopt" || decision.decision === "revise") {
+          var archiveBtn = button("meeting-primary",
+            decision.archivedEntryId ? "기록관에 저장됨" : "기록관에 Proposal 저장");
+          archiveBtn.disabled = ro || !!decision.archivedEntryId;
+          archiveBtn.addEventListener("click", function () {
+            archiveDecision(record.id, synthesis.id, { store: store }).then(function (result) {
+              if (!result.ok) state.saveError = result.error;
+              else state.saveError = "";
+              renderCurrentView();
+            });
+          });
+          actions.appendChild(archiveBtn);
+        }
+      }
+      (Array.isArray(record.decisionHistory) ? record.decisionHistory : []).forEach(function (past) {
+        if (!past || past.synthesisId !== synthesis.id) return;
+        wrap.appendChild(el("p", "ai-decision-history", "이전 결정: " + safeText(past.decision) +
+          " · " + safeText(past.reason)));
+      });
+    }
+
+    if (ro) {
+      wrap.appendChild(el("p", "meeting-note", "읽기 전용 방문자는 결정하거나 기록관에 저장할 수 없습니다."));
+    }
+    wrap.appendChild(actions);
+    return wrap;
+  }
+
   function renderSession() {
     var runner = state.runner;
     if (!runner) {
@@ -1316,6 +1694,8 @@
       grid.appendChild(renderCard(snapshot, npc));
     });
     wrap.appendChild(grid);
+
+    wrap.appendChild(renderReviewPanel(state.record || syncRecordFromRunner()));
 
     wrap.appendChild(el("p", "meeting-note", NOTICE + " Canon으로 자동 승격되지 않습니다."));
 
@@ -1426,6 +1806,8 @@
       grid.appendChild(renderCard(snapshot, npc));
     });
     wrap.appendChild(grid);
+
+    wrap.appendChild(renderReviewPanel(record));
 
     wrap.appendChild(el("p", "meeting-note", NOTICE + " Canon으로 자동 승격되지 않습니다."));
 

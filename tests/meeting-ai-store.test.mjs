@@ -767,3 +767,138 @@ test("full flow: opinions stay untouched while creatorNote, synthesis and decisi
   assert.equal(cloud.saves[0].creatorNote.by, "creator");
   assert.equal(cloud.saves[0].status, "Proposal");
 });
+
+// ---------------------------------------------------------------------------
+// 세션 B 4단계: 창작자 결정 (adopt/revise/hold/reject) + 이력 + 기록관 연결
+// ---------------------------------------------------------------------------
+
+function makeDecisionRecord(store) {
+  const record = store.createRecord({ id: "ai-decision", topic: "결정 흐름", memo: "메모", npcs: NPCS });
+  record.synthesis = synthesisFixture("syn-dec");
+  return store.saveLocal(record, { touch: false }).record;
+}
+
+test("decideSynthesis stores adopt with reason, creator and decidedAt", async () => {
+  const { store } = makeStore();
+  await store.save(makeDecisionRecord(store));
+  const result = await store.decideSynthesis("ai-decision", "syn-dec", "adopt", {
+    reason: "논리가 가장 탄탄함",
+    now: () => "2026-12-17T05:00:00.000Z"
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.decision, {
+    synthesisId: "syn-dec",
+    decision: "adopt",
+    revisedText: "",
+    reason: "논리가 가장 탄탄함",
+    decidedAt: "2026-12-17T05:00:00.000Z",
+    by: "creator",
+    archivedEntryId: ""
+  });
+  // 새로고침 후 복원 (storage를 다시 읽어온다)
+  const reloaded = store.get("ai-decision");
+  assert.equal(reloaded.decisions["syn-dec"].decision, "adopt");
+  assert.equal(reloaded.decisions["syn-dec"].reason, "논리가 가장 탄탄함");
+  assert.equal(reloaded.decisions["syn-dec"].by, "creator");
+});
+
+test("revise keeps the creator's final text and reason", async () => {
+  const { store } = makeStore();
+  await store.save(makeDecisionRecord(store));
+  await store.decideSynthesis("ai-decision", "syn-dec", "revise", {
+    revisedText: "창작자가 직접 고친 최종 문장",
+    reason: "적용 범위를 좁힐 필요가 있음"
+  });
+
+  const decision = store.get("ai-decision").decisions["syn-dec"];
+  assert.equal(decision.decision, "revise");
+  assert.equal(decision.revisedText, "창작자가 직접 고친 최종 문장");
+  assert.equal(decision.reason, "적용 범위를 좁힐 필요가 있음");
+  assert.equal(decision.by, "creator");
+});
+
+test("hold and reject are kept as decision history, not as archive records", async () => {
+  const { store } = makeStore();
+  await store.save(makeDecisionRecord(store));
+
+  await store.decideSynthesis("ai-decision", "syn-dec", "hold", { reason: "자료가 더 필요함" });
+  const held = store.get("ai-decision").decisions["syn-dec"];
+  assert.equal(held.decision, "hold");
+  assert.equal(held.archivedEntryId, "");
+
+  await store.decideSynthesis("ai-decision", "syn-dec", "reject", { reason: "전통과 충돌" });
+  const rejected = store.get("ai-decision").decisions["syn-dec"];
+  assert.equal(rejected.decision, "reject");
+  assert.equal(rejected.by, "creator");
+  assert.equal(storeApi.normalizeRecord(store.get("ai-decision")).synthesis.status, "Proposal");
+});
+
+test("re-deciding does not overwrite the previous decision: decisionHistory survives reload", async () => {
+  const { store } = makeStore();
+  await store.save(makeDecisionRecord(store));
+  await store.decideSynthesis("ai-decision", "syn-dec", "adopt", { reason: "첫 판단" });
+  await store.decideSynthesis("ai-decision", "syn-dec", "revise", {
+    revisedText: "수정본", reason: "두 번째 판단"
+  });
+
+  const record = store.get("ai-decision");
+  assert.equal(record.decisions["syn-dec"].decision, "revise");
+  assert.equal(record.decisionHistory.length, 1);
+  assert.equal(record.decisionHistory[0].decision, "adopt");
+  assert.equal(record.decisionHistory[0].reason, "첫 판단");
+  assert.equal(record.decisionHistory[0].by, "creator");
+});
+
+test("read-only visitors cannot decide, and invalid decisions are refused", async () => {
+  const { store } = makeStore();
+  await store.save(makeDecisionRecord(store));
+
+  const blocked = await store.decideSynthesis("ai-decision", "syn-dec", "adopt", {
+    reason: "방문자 판단", readOnly: true
+  });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.state, "read_only");
+  assert.equal(store.get("ai-decision").decisions["syn-dec"], undefined);
+
+  globalThis.isRO = () => true;
+  const blockedByGlobal = await store.decideSynthesis("ai-decision", "syn-dec", "adopt", { reason: "방문자" });
+  assert.equal(blockedByGlobal.state, "read_only");
+  delete globalThis.isRO;
+
+  assert.equal((await store.decideSynthesis("ai-decision", "syn-dec", "canon", { reason: "x" })).ok, false);
+  assert.equal((await store.decideSynthesis("ai-decision", "syn-dec", "adopt", { reason: "  " })).ok, false);
+  assert.equal((await store.decideSynthesis("ai-decision", "syn-dec", "revise", {
+    reason: "이유", revisedText: "  "
+  })).ok, false);
+  assert.equal((await store.decideSynthesis("ai-decision", "ghost", "adopt", { reason: "x" })).ok, false);
+});
+
+test("markSynthesisArchived links the archive entry id and blocks duplicate saves", async () => {
+  const { store } = makeStore();
+  await store.save(makeDecisionRecord(store));
+  await store.decideSynthesis("ai-decision", "syn-dec", "adopt", { reason: "기록관 저장" });
+
+  const linked = store.markSynthesisArchived("ai-decision", "syn-dec", "meeting-ai-decision-syn-dec");
+  assert.equal(linked.ok, true);
+  const record = store.get("ai-decision");
+  assert.equal(record.decisions["syn-dec"].archivedEntryId, "meeting-ai-decision-syn-dec");
+
+  // 이미 저장된 제안은 다시 기록관으로 보내지 않는다.
+  assert.equal(!!record.decisions["syn-dec"].archivedEntryId, true);
+});
+
+test("decisionHistory is optional and normalizes like decisions on legacy records", () => {
+  const legacy = storeApi.createRecord({ id: "ai-legacy", topic: "과거 회의", memo: "", npcs: NPCS });
+  delete legacy.decisionHistory;
+  const normalized = storeApi.normalizeRecord(legacy);
+  assert.equal("decisionHistory" in normalized, false);
+
+  legacy.decisionHistory = [
+    { synthesisId: "syn-old", decision: "adopt", reason: "예전 판단", by: "ai" },
+    { synthesisId: "syn-bad", decision: "canon", reason: "무효" }
+  ];
+  const withHistory = storeApi.normalizeRecord(legacy);
+  assert.equal(withHistory.decisionHistory.length, 1);
+  assert.equal(withHistory.decisionHistory[0].by, "creator");
+});

@@ -447,3 +447,125 @@ test("buildSynthesisPayload consumes real stored records without any AI client",
   ]);
   assert.equal(payload.opinions[0].opinion, "저장된 루와타 의견");
 });
+
+// ---------------------------------------------------------------------------
+// 세션 B 3단계: generateSynthesis — AI 호출 정확히 1회
+// ---------------------------------------------------------------------------
+
+function stubSynthesis(overrides = {}) {
+  const calls = [];
+  globalThis.NyekoraMeetingAI = {
+    async synthesis(payload) {
+      calls.push(payload);
+      return Object.assign({
+        ok: true,
+        action: "synthesis",
+        status: "Proposal",
+        official: false,
+        model: "glm-5.3-flash",
+        synthesis: {
+          proposal: { title: "유력 제안", summary: "제안 본문", rationale: "타당한 이유", scope: "적용 범위" },
+          support: [{ type: "npc", npcId: "ruwata", stance: "찬성", point: "근거 요지" }],
+          creatorReflection: { addressed: ["창작자 의견 반영"], conflicts: ["상충 항목"], note: "판단 요약" },
+          openQuestions: ["미해결 질문"],
+          uncertainties: ["불확실성"],
+          dissent: [{ npcId: "tarun", point: "반대 요지" }]
+        },
+        repaired: false,
+        latency_ms: 900
+      }, overrides);
+    }
+  };
+  return calls;
+}
+
+function fullOpinions() {
+  const opinions = {};
+  const statuses = {};
+  NPC_LIST.forEach((npc) => {
+    opinions[npc.id] = makeOpinion(npc.id, "찬성", npc.id + "의 원문 의견");
+    statuses[npc.id] = "done";
+  });
+  return { opinions, statuses };
+}
+
+test("generateSynthesis calls AI exactly once and returns a Proposal synthesis", async () => {
+  const calls = stubSynthesis();
+  const full = fullOpinions();
+  const record = makeRecord({
+    opinions: full.opinions,
+    statuses: full.statuses,
+    lore: [{ id: "lore-1", t: "자료", s: "Canon", claim: "근거" }],
+    loreUsage: { "lore-1": ["ruwata"] }
+  });
+
+  const synthesis = await engine.generateSynthesis({
+    record,
+    makeId: () => "syn-test-1",
+    now: () => "2026-12-17T04:00:00.000Z"
+  });
+
+  assert.equal(calls.length, 1); // 재시도/복구 호출 없음
+  assert.deepEqual(calls[0].opinions.map((item) => item.npcId),
+    ["ruwata", "meira", "tarun", "raweran"]);
+  assert.equal(synthesis.id, "syn-test-1");
+  assert.equal(synthesis.kind, "ai-synthesis");
+  assert.equal(synthesis.status, "Proposal");
+  assert.equal(synthesis.official, false);
+  assert.equal(synthesis.model, "glm-5.3-flash");
+  assert.equal(synthesis.generatedAt, "2026-12-17T04:00:00.000Z");
+  assert.equal(synthesis.latencyMs, 900);
+  assert.equal(synthesis.proposal.title, "유력 제안");
+  assert.deepEqual(synthesis.creatorReflection.addressed, ["창작자 의견 반영"]);
+  assert.deepEqual(synthesis.openQuestions, ["미해결 질문"]);
+  assert.deepEqual(synthesis.uncertainties, ["불확실성"]);
+  assert.deepEqual(synthesis.dissent, [{ npcId: "tarun", point: "반대 요지" }]);
+  assert.equal(synthesis.basedOn.completeness, "complete");
+  assert.deepEqual(synthesis.basedOn.loreIds, ["lore-1"]);
+  assert.equal("decision" in synthesis, false); // 서버/AI는 결정을 내리지 않는다
+  assert.equal("by" in synthesis, false);
+});
+
+test("generateSynthesis supports a partial meeting with a creator note", async () => {
+  const calls = stubSynthesis();
+  const record = makeRecord({
+    opinions: {
+      ruwata: makeOpinion("ruwata", "찬성", "루와타 의견"),
+      meira: makeOpinion("meira", "조건부", "메이라 의견"),
+      tarun: makeOpinion("tarun", "반대", "타룬 의견")
+    },
+    statuses: { ruwata: "done", meira: "done", tarun: "done", raweran: "error" },
+    errors: { raweran: { message: "502", code: "request_failed" } }
+  });
+  const creatorNote = { text: "창작자 최종 의견 원문", at: "2026-12-17T03:30:00.000Z", by: "creator" };
+
+  const synthesis = await engine.generateSynthesis({
+    record,
+    creatorNote,
+    makeId: () => "syn-partial",
+    now: () => "2026-12-17T04:00:00.000Z"
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].creatorNote, creatorNote.text);
+  assert.equal(synthesis.basedOn.completeness, "partial");
+  assert.deepEqual(synthesis.basedOn.opinionNpcIds, ["ruwata", "meira", "tarun"]);
+  assert.deepEqual(synthesis.basedOn.missingNpcIds, ["raweran"]);
+  assert.deepEqual(synthesis.basedOn.failedNpcIds, ["raweran"]);
+  assert.equal(synthesis.basedOn.creatorNoteAt, "2026-12-17T03:30:00.000Z");
+});
+
+test("generateSynthesis refuses an empty meeting before calling AI", async () => {
+  const calls = stubSynthesis();
+  await assert.rejects(
+    () => engine.generateSynthesis({ record: makeRecord() }),
+    /종합할 의견이 없습니다/
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("generateSynthesis rejects a malformed AI response", async () => {
+  globalThis.NyekoraMeetingAI = { async synthesis() { return { ok: true, status: "Proposal" }; } };
+  const record = makeRecord({ opinions: { ruwata: makeOpinion("ruwata", "찬성", "의견") } });
+  await assert.rejects(() => engine.generateSynthesis({ record }), /올바르지 않습니다/);
+});

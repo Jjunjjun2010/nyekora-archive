@@ -6,6 +6,8 @@
     (토론·사용자 반응·최종 보고서는 이후 단계)
   - buildSynthesisPayload()는 저장된 회의 레코드에서 종합 재료만 조립하는
     순수 함수다. (AI 호출 0회, 서버/UI 연결은 이후 단계)
+  - generateSynthesis()는 종합을 위해 AI를 정확히 한 번 호출하고
+    Proposal 성격의 synthesis 객체를 만든다. (결정은 창작자만 내린다)
   - Edge Function(meeting-ai)의 opinion action을 호출한다.
   - 결과는 항상 Proposal 성격이며, Canon을 자동 변경하지 않는다.
 
@@ -417,6 +419,88 @@
   }
 
   /**
+   * 유력 제안 종합. AI 호출은 정확히 한 번만 수행한다.
+   * 의견이 0건이면 호출하지 않고 거부한다. 부분 회의(1건 이상)는 허용한다.
+   */
+  async function generateSynthesis(options) {
+    var opts = options || {};
+    var record = opts.record;
+    if (!record || typeof record !== "object") {
+      throw new Error("종합할 회의 기록이 없습니다.");
+    }
+    var payload = buildSynthesisPayload(record, opts.creatorNote);
+    if (!payload.canSynthesize) {
+      throw new Error(payload.reason || "종합할 의견이 없습니다.");
+    }
+
+    var api = client();
+    if (!api || typeof api.synthesis !== "function") {
+      throw new Error("AI 클라이언트를 불러오지 못했습니다. (meeting-ai-client.js)");
+    }
+
+    var result = await api.synthesis({
+      topic: payload.topic,
+      memo: payload.memo,
+      creatorNote: payload.creatorNote,
+      opinions: payload.opinions,
+      lore: payload.lore,
+      loreUsage: payload.loreUsage
+    });
+    if (!result || !result.synthesis || typeof result.synthesis !== "object") {
+      throw new Error("AI 종합 응답이 올바르지 않습니다.");
+    }
+
+    var raw = result.synthesis;
+    var proposal = raw.proposal && typeof raw.proposal === "object" ? raw.proposal : {};
+    var reflection = raw.creatorReflection && typeof raw.creatorReflection === "object"
+      ? raw.creatorReflection : {};
+    var noteArg = opts.creatorNote && typeof opts.creatorNote === "object" ? opts.creatorNote : null;
+    var sourceNote = noteArg
+      || (record.creatorNote && typeof record.creatorNote === "object" ? record.creatorNote : {});
+    var now = typeof opts.now === "function" ? opts.now() : new Date().toISOString();
+
+    return {
+      id: typeof opts.makeId === "function"
+        ? opts.makeId()
+        : "syn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+      kind: "ai-synthesis",           // NPC 발언이 아닌 종합
+      schemaVersion: 1,
+      status: "Proposal",             // 하드코딩: 자동 Canon 금지
+      official: false,                // 하드코딩
+      engineVersion: "ai-synthesis-v1",
+      model: safeText(result.model),
+      generatedAt: now,
+      repaired: !!result.repaired,    // 서버가 복구 1회를 수행한 경우
+      latencyMs: typeof result.latency_ms === "number" && isFinite(result.latency_ms)
+        ? Math.max(0, Math.floor(result.latency_ms)) : 0,
+      basedOn: {
+        opinionNpcIds: payload.opinions.map(function (item) { return item.npcId; }),
+        missingNpcIds: payload.missingNpcIds.slice(),
+        failedNpcIds: payload.failedNpcIds.slice(),
+        loreIds: payload.lore.map(function (item) { return safeText(item.id); }),
+        creatorNoteId: safeText(opts.creatorNoteId || sourceNote.id),
+        creatorNoteAt: safeText(sourceNote.at),
+        completeness: payload.completeness
+      },
+      proposal: {
+        title: safeText(proposal.title),
+        summary: safeText(proposal.summary),
+        rationale: safeText(proposal.rationale),
+        scope: safeText(proposal.scope)
+      },
+      support: Array.isArray(raw.support) ? raw.support.slice() : [],
+      creatorReflection: {
+        addressed: Array.isArray(reflection.addressed) ? reflection.addressed.slice() : [],
+        conflicts: Array.isArray(reflection.conflicts) ? reflection.conflicts.slice() : [],
+        note: safeText(reflection.note)
+      },
+      openQuestions: Array.isArray(raw.openQuestions) ? raw.openQuestions.slice() : [],
+      uncertainties: Array.isArray(raw.uncertainties) ? raw.uncertainties.slice() : [],
+      dissent: Array.isArray(raw.dissent) ? raw.dissent.slice() : []
+    };
+  }
+
+  /**
    * 콘솔/개발용 데모. 기록관 검색 → 4명 의견 생성까지 한 번에 수행한다.
    */
   async function demo(topic, memo, options) {
@@ -456,6 +540,7 @@
     buildLoreUsage: buildLoreUsage,
     stanceKey: stanceKey,
     buildSynthesisPayload: buildSynthesisPayload,
+    generateSynthesis: generateSynthesis,
     providerList: providerList,
     resolveNpcList: resolveNpcList,
     generateOpinion: generateOpinion,

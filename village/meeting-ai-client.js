@@ -5,8 +5,8 @@
   - 서버 측 AI API 키는 절대 브라우저에 두지 않는다.
     여기서는 공개용 anon/publishable 키와 로그인 세션 토큰만 사용한다.
   - 로그인 세션이 없으면 호출하지 않고 not_authenticated 오류를 돌려준다.
-  - 이번 단계에서는 ping / complete(범용 완성)만 노출한다.
-    NPC 의견·토론·보고서 생성은 이후 단계에서 action을 추가한다.
+  - opinion(NPC 의견)과 synthesis(유력 제안 종합)을 노출한다.
+    종합은 호출 시 정확히 한 번만 요청하며, 재시도는 호출부가 결정한다.
 
   사용 예:
     NyekoraMeetingAI.ping().then(console.log)
@@ -161,6 +161,12 @@
     return callAI(body, Object.assign({ timeoutMs: 60000 }, options || {}));
   }
 
+  function synthesis(payload, options) {
+    var body = Object.assign({}, payload || {});
+    body.action = "synthesis";
+    return callAI(body, Object.assign({ timeoutMs: 60000 }, options || {}));
+  }
+
   /**
    * 콘솔/개발용 진단. 실제 AI 호출(ping)까지 수행하고 결과를 구조화해 돌려준다.
    */
@@ -217,6 +223,7 @@
     complete: complete,
     request: request,
     opinion: opinion,
+    synthesis: synthesis,
     test: test
   };
 
