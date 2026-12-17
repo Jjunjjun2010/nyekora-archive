@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const engine = require("../village/meeting-ai-engine.js");
+const storeApi = require("../village/meeting-ai-store.js");
 
 const NPC_LIST = [
   { id: "ruwata", name: "Ruwata", koName: "루와타", job: "전통 악기 제작자", personality: "신중", knowledge: ["수랄라"], lens: "재료와 소리", values: ["검증"] },
@@ -247,4 +248,202 @@ test("buildLoreUsage ignores opinions that did not cite any provided lore", () =
     raweran: { sourceRefs: ["unknown-id"] }
   });
   assert.deepEqual(usage, {});
+});
+
+// ---------------------------------------------------------------------------
+// 세션 A 2단계: buildSynthesisPayload + stanceKey 공용화
+// (meeting-plan.txt §3, §6-2: AI 호출 0회, 서버/UI 미수정)
+// ---------------------------------------------------------------------------
+
+function makeRecord(overrides = {}) {
+  return Object.assign({
+    id: "ai-synthesis-test",
+    topic: "직물 문양과 전통",
+    memo: "첫 문장\n둘째 문장",
+    order: ["ruwata", "meira", "tarun", "raweran"],
+    npcs: NPC_LIST,
+    statuses: {},
+    opinions: {},
+    errors: {},
+    lore: [],
+    loreUsage: {},
+    creatorNote: null
+  }, overrides);
+}
+
+test("buildSynthesisPayload blocks synthesis when there are no opinions", () => {
+  const payload = engine.buildSynthesisPayload(makeRecord());
+
+  assert.equal(payload.canSynthesize, false);
+  assert.equal(payload.reason, "종합할 의견이 없습니다");
+  assert.deepEqual(payload.opinions, []);
+  assert.equal(payload.completeness, "partial");
+  assert.deepEqual(payload.missingNpcIds, ["ruwata", "meira", "tarun", "raweran"]);
+  assert.deepEqual(payload.failedNpcIds, []);
+  assert.equal(payload.topic, "직물 문양과 전통");
+  assert.equal(payload.memo, "첫 문장\n둘째 문장");
+});
+
+test("buildSynthesisPayload allows one opinion as a partial meeting", () => {
+  const record = makeRecord({
+    opinions: { tarun: makeOpinion("tarun", "찬성", "한 건만 나온 의견") }
+  });
+  const payload = engine.buildSynthesisPayload(record);
+
+  assert.equal(payload.canSynthesize, true);
+  assert.equal(payload.reason, "");
+  assert.equal(payload.completeness, "partial");
+  assert.equal(payload.opinionCount, 1);
+  assert.equal(payload.npcCount, 4);
+  assert.deepEqual(payload.missingNpcIds, ["ruwata", "meira", "raweran"]);
+  assert.deepEqual(payload.opinions[0], {
+    npcId: "tarun",
+    stance: "찬성",
+    opinion: "한 건만 나온 의견",
+    focusElement: "tarun의 주목 요소",
+    reasoning: "tarun의 판단 이유",
+    questions: [],
+    uncertainties: [],
+    sourceRefs: []
+  });
+});
+
+test("buildSynthesisPayload orders successful opinions and reports the failed NPC", () => {
+  // 객체 키 순서를 일부러 어긋나게 해 record.order 기준임을 검증한다.
+  const record = makeRecord({
+    opinions: {
+      tarun: makeOpinion("tarun", "반대", "타룬 의견"),
+      ruwata: makeOpinion("ruwata", "찬성", "루와타 의견"),
+      meira: makeOpinion("meira", "조건부", "메이라 의견")
+    },
+    statuses: { ruwata: "done", meira: "done", tarun: "done", raweran: "error" },
+    errors: { raweran: { message: "AI 서버 오류 (502)", code: "request_failed", status: 502 } }
+  });
+  const payload = engine.buildSynthesisPayload(record);
+
+  assert.deepEqual(payload.opinions.map((item) => item.npcId), ["ruwata", "meira", "tarun"]);
+  assert.equal(payload.completeness, "partial");
+  assert.equal(payload.canSynthesize, true);
+  assert.deepEqual(payload.failedNpcIds, ["raweran"]);
+  assert.deepEqual(payload.missingNpcIds, ["raweran"]);
+  assert.deepEqual(payload.dissentHints, {
+    agree: ["ruwata"], oppose: ["tarun"], conditional: ["meira"], hold: [], other: []
+  });
+});
+
+test("buildSynthesisPayload marks a fully completed meeting as complete", () => {
+  const opinions = {};
+  const statuses = {};
+  NPC_LIST.forEach((npc) => {
+    opinions[npc.id] = makeOpinion(npc.id, "찬성", npc.id + "의 의견");
+    statuses[npc.id] = "done";
+  });
+  const payload = engine.buildSynthesisPayload(makeRecord({ opinions, statuses }));
+
+  assert.equal(payload.canSynthesize, true);
+  assert.equal(payload.completeness, "complete");
+  assert.equal(payload.opinionCount, 4);
+  assert.deepEqual(payload.opinions.map((item) => item.npcId),
+    ["ruwata", "meira", "tarun", "raweran"]);
+  assert.deepEqual(payload.missingNpcIds, []);
+  assert.deepEqual(payload.failedNpcIds, []);
+});
+
+test("buildSynthesisPayload preserves the creator note verbatim", () => {
+  const longNote = "창작자 최종 의견 — 원문 유지\n" + "가".repeat(5000);
+  const record = makeRecord({
+    opinions: { ruwata: makeOpinion("ruwata", "찬성", "의견") },
+    creatorNote: { text: longNote, at: "2026-12-17T03:00:00.000Z", by: "creator" }
+  });
+
+  assert.equal(engine.buildSynthesisPayload(record).creatorNote, longNote);
+  assert.equal(engine.buildSynthesisPayload(record, { text: longNote }).creatorNote, longNote);
+  assert.equal(engine.buildSynthesisPayload(record, longNote).creatorNote, longNote);
+  assert.equal(engine.buildSynthesisPayload(record).creatorNote.length, longNote.length); // 자르지 않음
+});
+
+test("buildSynthesisPayload carries lore up to 12 with statuses, usage and no archive material", () => {
+  const lore = [];
+  for (let index = 0; index < 13; index += 1) {
+    lore.push({
+      id: "l" + index,
+      t: "자료 " + index,
+      s: index % 2 ? "Proposal" : "Canon",
+      claim: "근거 " + index,
+      c: "language",
+      reason: "이유"
+    });
+  }
+  const record = makeRecord({
+    opinions: {
+      ruwata: Object.assign(makeOpinion("ruwata", "찬성", "의견"), { sourceRefs: ["l0"] })
+    },
+    lore,
+    loreUsage: { l0: ["ruwata"] }
+  });
+
+  const payload = engine.buildSynthesisPayload(record);
+  assert.equal(payload.lore.length, 12);
+  assert.deepEqual(payload.lore[0], lore[0]);
+  assert.equal(payload.lore[1].s, "Proposal"); // 참고 자료 상태 유지
+  assert.deepEqual(payload.loreUsage, { l0: ["ruwata"] });
+  assert.deepEqual(payload.opinions[0].sourceRefs, ["l0"]); // 원문 유지
+
+  const empty = engine.buildSynthesisPayload(makeRecord({
+    opinions: { ruwata: makeOpinion("ruwata", "찬성", "의견") }
+  }));
+  assert.deepEqual(empty.lore, []);
+  assert.deepEqual(empty.loreUsage, {});
+});
+
+test("stanceKey is shared from the engine and drives dissentHints", () => {
+  assert.equal(engine.stanceKey("찬성"), "agree");
+  assert.equal(engine.stanceKey("동의"), "agree");
+  assert.equal(engine.stanceKey("반대"), "oppose");
+  assert.equal(engine.stanceKey("거부"), "oppose");
+  assert.equal(engine.stanceKey("조건부 찬성"), "conditional"); // 조건부가 최우선 (기존 UI와 동일)
+  assert.equal(engine.stanceKey("보류"), "hold");
+  assert.equal(engine.stanceKey("기타 의견"), "other");
+
+  const payload = engine.buildSynthesisPayload(makeRecord({
+    opinions: {
+      ruwata: makeOpinion("ruwata", "조건부 찬성", "의견1"),
+      meira: makeOpinion("meira", "반대", "의견2"),
+      tarun: makeOpinion("tarun", "보류", "의견3")
+    }
+  }));
+  assert.deepEqual(payload.dissentHints, {
+    agree: [], oppose: ["meira"], conditional: ["ruwata"], hold: ["tarun"], other: []
+  });
+});
+
+test("buildSynthesisPayload consumes real stored records without any AI client", () => {
+  let record = storeApi.createRecord({ id: "ai-compat", topic: "저장 호환", memo: "메모", npcs: NPC_LIST });
+  record = storeApi.applyRunnerState(record, {
+    topic: "저장 호환",
+    memo: "메모",
+    npcs: NPC_LIST,
+    statuses: { ruwata: "done", meira: "done", tarun: "pending", raweran: "pending" },
+    opinions: {
+      ruwata: makeOpinion("ruwata", "찬성", "저장된 루와타 의견"),
+      meira: makeOpinion("meira", "조건부", "저장된 메이라 의견")
+    },
+    errors: {},
+    running: false
+  });
+  record.creatorNote = { text: "저장된 최종 의견", at: "2026-12-17T03:00:00.000Z", by: "creator" };
+  delete globalThis.NyekoraMeetingAI; // 순수 함수이므로 AI 클라이언트가 없어도 동작한다.
+
+  const payload = engine.buildSynthesisPayload(record);
+  assert.equal(payload.canSynthesize, true);
+  assert.equal(payload.completeness, "partial");
+  assert.equal(payload.creatorNote, "저장된 최종 의견");
+  assert.deepEqual(payload.opinions.map((item) => item.npcId), ["ruwata", "meira"]);
+  assert.deepEqual(payload.failedNpcIds, []);
+  assert.deepEqual(payload.missingNpcIds, ["tarun", "raweran"]);
+  assert.deepEqual(Object.keys(payload.opinions[0]), [
+    "npcId", "stance", "opinion", "focusElement", "reasoning",
+    "questions", "uncertainties", "sourceRefs"
+  ]);
+  assert.equal(payload.opinions[0].opinion, "저장된 루와타 의견");
 });

@@ -2,8 +2,10 @@
   니에코라 마을 - AI NPC 의견 생성 엔진 (meeting-ai-engine.js)
 
   - 기존 규칙 기반 회의 엔진(meeting-engine.js, rules-v1)과 완전히 분리된 모듈이다.
-  - 이번 단계에서는 'NPC별 의견 생성'만 담당한다.
+  - 이번 단계에서는 'NPC별 의견 생성'과 종합 입력 조립만 담당한다.
     (토론·사용자 반응·최종 보고서는 이후 단계)
+  - buildSynthesisPayload()는 저장된 회의 레코드에서 종합 재료만 조립하는
+    순수 함수다. (AI 호출 0회, 서버/UI 연결은 이후 단계)
   - Edge Function(meeting-ai)의 opinion action을 호출한다.
   - 결과는 항상 Proposal 성격이며, Canon을 자동 변경하지 않는다.
 
@@ -211,6 +213,120 @@
     return usage;
   }
 
+  /**
+   * 입장 표현을 공용 키로 분류한다. (meeting-ai-ui.js의 기존 휴리스틱과 동일)
+   * UI 배지와 종합 입력의 dissentHints가 같은 분류를 쓰도록 엔진에 공용화한다.
+   * UI가 이 함수를 참조하도록 바꾸는 작업은 UI 수정이 허용된 다음 단계에서 진행.
+   */
+  function stanceKey(stance) {
+    var text = safeText(stance).trim();
+    if (/조건부|조건/.test(text)) return "conditional";
+    if (/반대|거부/.test(text)) return "oppose";
+    if (/보류|중립|유보/.test(text)) return "hold";
+    if (/찬성|동의|지지/.test(text)) return "agree";
+    return "other";
+  }
+
+  /**
+   * 종합(유력 제안) 입력 조립. AI 호출 없이 저장된 레코드만 읽는다.
+   * - topic/memo/creatorNote/opinion 원문은 축약하지 않는다.
+   * - 의견은 회의 순서(order)대로, 성공한 의견만 담는다.
+   * - 실패/미응답 NPC는 missingNpcIds / failedNpcIds로 구분해 명시한다.
+   * - 의견 0건이면 canSynthesize=false로 종합 불가를 알린다.
+   */
+  function buildSynthesisPayload(record, creatorNote) {
+    var src = record && typeof record === "object" ? record : {};
+    var note = creatorNote && typeof creatorNote === "object" ? creatorNote : null;
+    var creatorText = typeof creatorNote === "string"
+      ? creatorNote
+      : safeText(note ? note.text : (src.creatorNote && src.creatorNote.text));
+
+    // 회의 순서: order 우선, 구 레코드 대비 npcs로 보완.
+    var orderedIds = [];
+    (Array.isArray(src.order) ? src.order : []).forEach(function (value) {
+      var npcId = safeText(value).trim();
+      if (npcId && orderedIds.indexOf(npcId) === -1) orderedIds.push(npcId);
+    });
+    (Array.isArray(src.npcs) ? src.npcs : []).forEach(function (npc) {
+      var npcId = safeText(npc && npc.id).trim();
+      if (npcId && orderedIds.indexOf(npcId) === -1) orderedIds.push(npcId);
+    });
+
+    var sourceOpinions = src.opinions && typeof src.opinions === "object" ? src.opinions : {};
+    function toPayloadOpinion(npcId, item) {
+      return {
+        npcId: npcId,
+        stance: safeText(item.stance),
+        opinion: safeText(item.opinion),           // 원문 그대로 (요약/잘라내기 금지)
+        focusElement: safeText(item.focusElement),
+        reasoning: safeText(item.reasoning),
+        questions: Array.isArray(item.questions) ? item.questions.slice() : [],
+        uncertainties: Array.isArray(item.uncertainties) ? item.uncertainties.slice() : [],
+        sourceRefs: Array.isArray(item.sourceRefs) ? item.sourceRefs.slice() : []
+      };
+    }
+
+    var opinions = [];
+    orderedIds.forEach(function (npcId) {
+      var item = sourceOpinions[npcId];
+      if (item && typeof item === "object") opinions.push(toPayloadOpinion(npcId, item));
+    });
+    // order/npcs 밖에 남은 의견도 유실하지 않는다(구 레코드 호환).
+    Object.keys(sourceOpinions).forEach(function (npcId) {
+      if (orderedIds.indexOf(npcId) !== -1) return;
+      var item = sourceOpinions[npcId];
+      if (item && typeof item === "object") opinions.push(toPayloadOpinion(npcId, item));
+    });
+
+    var errors = src.errors && typeof src.errors === "object" ? src.errors : {};
+    var statuses = src.statuses && typeof src.statuses === "object" ? src.statuses : {};
+    var missingNpcIds = [];
+    var failedNpcIds = [];
+    orderedIds.forEach(function (npcId) {
+      if (sourceOpinions[npcId]) return;
+      missingNpcIds.push(npcId);                    // 응답 없는 NPC
+      if (statuses[npcId] === "error" || errors[npcId]) failedNpcIds.push(npcId); // 오류 난 NPC
+    });
+
+    var dissentHints = { agree: [], oppose: [], conditional: [], hold: [], other: [] };
+    opinions.forEach(function (item) {
+      var key = stanceKey(item.stance);
+      if (dissentHints[key]) dissentHints[key].push(item.npcId);
+    });
+
+    // 참고 자료: 최대 12건, id/t/s/claim 등 상태와 원문 유지. (정화는 서버 담당)
+    var lore = (Array.isArray(src.lore) ? src.lore : []).slice(0, DEFAULT_LORE_LIMIT)
+      .filter(function (item) { return item && typeof item === "object"; })
+      .map(function (item) {
+        var copy = {};
+        Object.keys(item).forEach(function (key) { copy[key] = item[key]; });
+        return copy;
+      });
+    var loreUsage = {};
+    var sourceUsage = src.loreUsage && typeof src.loreUsage === "object" ? src.loreUsage : {};
+    Object.keys(sourceUsage).forEach(function (loreId) {
+      loreUsage[loreId] = Array.isArray(sourceUsage[loreId]) ? sourceUsage[loreId].slice() : [];
+    });
+
+    var canSynthesize = opinions.length > 0;
+    return {
+      topic: safeText(src.topic),
+      memo: safeText(src.memo),                     // 원문 유지, 축약 금지
+      creatorNote: creatorText,                     // 원문 유지, 축약 금지
+      opinions: opinions,
+      lore: lore,
+      loreUsage: loreUsage,
+      dissentHints: dissentHints,
+      completeness: opinions.length < orderedIds.length ? "partial" : "complete",
+      canSynthesize: canSynthesize,
+      reason: canSynthesize ? "" : "종합할 의견이 없습니다",
+      missingNpcIds: missingNpcIds,
+      failedNpcIds: failedNpcIds,
+      opinionCount: opinions.length,
+      npcCount: orderedIds.length
+    };
+  }
+
   function client() {
     return global.NyekoraMeetingAI || null;
   }
@@ -338,6 +454,8 @@
     collectLore: collectLore,
     collectMeetingLore: collectMeetingLore,
     buildLoreUsage: buildLoreUsage,
+    stanceKey: stanceKey,
+    buildSynthesisPayload: buildSynthesisPayload,
     providerList: providerList,
     resolveNpcList: resolveNpcList,
     generateOpinion: generateOpinion,
