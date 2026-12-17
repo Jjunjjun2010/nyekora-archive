@@ -118,5 +118,14 @@
     "locator": "app://archive-editor",
     "access": "direct",
     "notes": "기록관의 승인/거부/상태 변경 기능이 자동으로 붙이는 작성자 결정 기록. 사유와 날짜는 항목의 출처 위치 칸에 적힌다."
+  },
+  {
+    "id": "archive-entry",
+    "kind": "app_generated",
+    "title": "기록관 항목 상호 참조",
+    "label": "기록관 항목 (기록관 내부 출처)",
+    "locator": "app://archive-entry",
+    "access": "direct",
+    "notes": "기록관 안의 다른 항목을 근거로 표기할 때 쓰는 내부 출처. 두 번째 칸에 참조한 항목 id를 적는다."
   }
 ]
