@@ -455,3 +455,315 @@ test("remove keeps working locally when the cloud delete fails", async () => {
   assert.equal(result.cloudOk, false);
   assert.equal(store.get("ai-1"), null);
 });
+
+// ---------------------------------------------------------------------------
+// 세션 A 1단계: creatorNote / synthesis / decisions 저장 구조
+// (meeting-plan.txt §2, §6-1: 기존 레코드 라운드트립이 필수 선행 테스트)
+// ---------------------------------------------------------------------------
+
+function synthesisFixture(id, overrides = {}) {
+  return Object.assign({
+    id,
+    kind: "ai-synthesis",
+    schemaVersion: 1,
+    status: "Proposal",
+    official: false,
+    engineVersion: "ai-synthesis-v1",
+    model: "glm-test",
+    generatedAt: "2026-12-17T01:10:00.000Z",
+    repaired: false,
+    latencyMs: 1200,
+    basedOn: {
+      opinionNpcIds: ["ruwata", "meira", "tarun", "raweran"],
+      missingNpcIds: [],
+      failedNpcIds: [],
+      loreIds: [],
+      creatorNoteId: "",
+      creatorNoteAt: "",
+      completeness: "complete"
+    },
+    proposal: { title: "유력 제안", summary: "요약", rationale: "이유", scope: "범위" },
+    support: [],
+    creatorReflection: { addressed: [], conflicts: [], note: "" },
+    openQuestions: [],
+    uncertainties: [],
+    dissent: []
+  }, overrides);
+}
+
+test("old records without synthesis fields survive load, save and reload unchanged", async () => {
+  const { store, storage } = makeStore();
+  const oldRaw = {
+    id: "ai-old",
+    kind: "ai-opinion",
+    schemaVersion: 1,
+    status: "Proposal",
+    official: false,
+    topic: "기존 회의",
+    memo: "기존 메모",
+    createdAt: "2026-12-16T09:00:00.000Z",
+    updatedAt: "2026-12-16T10:00:00.000Z",
+    npcs: NPCS,
+    order: ["ruwata", "meira", "tarun", "raweran"],
+    statuses: { ruwata: "done", meira: "done", tarun: "done", raweran: "error" },
+    opinions: {
+      ruwata: opinion("ruwata", "찬성", "루와타의 기존 의견"),
+      meira: opinion("meira", "조건부", "메이라의 기존 의견"),
+      tarun: opinion("tarun", "반대", "타룬의 기존 의견")
+    },
+    errors: { raweran: { message: "AI 서버 오류 (502)", code: "request_failed", status: 502 } },
+    generation: {
+      state: "partial",
+      total: 4,
+      done: 3,
+      failed: 1,
+      currentNpcId: "",
+      startedAt: "2026-12-16T09:00:00.000Z",
+      completedAt: "2026-12-16T10:00:00.000Z"
+    },
+    previousTopic: "이전 제목",
+    renamedAt: "2026-12-16T09:30:00.000Z",
+    cloudVersion: 2,
+    cloudSyncedAt: "2026-12-16T10:00:00.000Z",
+    cloudDirty: false,
+    note: "",
+    importedFromDom: false,
+    lore: [{ id: "a", t: "자료", c: "language", cName: "언어", s: "Canon", claim: "내용", reason: "이유" }],
+    loreUsage: { a: ["ruwata"] },
+    searchResult: "found"
+  };
+  // 기존 localStorage에 이미 저장되어 있던 상태를 시뮬레이션한다.
+  storage.setItem(storeApi.KEY, JSON.stringify({
+    version: 1,
+    records: { "ai-old": oldRaw },
+    updatedAt: oldRaw.updatedAt
+  }));
+
+  const loaded = store.get("ai-old");
+  assert.equal(loaded.topic, "기존 회의");
+  assert.equal(loaded.generation.state, "partial");
+  assert.equal(loaded.errors.raweran.status, 502);
+  assert.equal(loaded.previousTopic, "이전 제목");
+  assert.deepEqual(loaded.opinions, JSON.parse(JSON.stringify(oldRaw.opinions)));
+  // 신규 필드는 raw에 없으므로 필드 자체가 생기지 않는다(통과 방식).
+  assert.equal("creatorNote" in loaded, false);
+  assert.equal("synthesis" in loaded, false);
+  assert.equal("synthesisHistory" in loaded, false);
+  assert.equal("synthesisError" in loaded, false);
+  assert.equal("decisions" in loaded, false);
+
+  // 로드 -> save() -> 재로드 라운드트립: opinions와 기존 데이터 무손상.
+  await store.save(loaded);
+  const kept = JSON.parse(storage.getItem(storeApi.KEY)).records["ai-old"];
+  assert.deepEqual(kept.opinions, JSON.parse(JSON.stringify(oldRaw.opinions)));
+  assert.equal(kept.topic, "기존 회의");
+  assert.equal(kept.previousTopic, "이전 제목");
+  assert.equal(kept.renamedAt, "2026-12-16T09:30:00.000Z");
+  assert.equal(kept.errors.raweran.status, 502);
+  assert.equal(kept.generation.state, "partial");
+  assert.equal(kept.status, "Proposal");
+  assert.equal(kept.official, false);
+  ["creatorNote", "synthesis", "synthesisHistory", "synthesisError", "decisions"].forEach((key) => {
+    assert.equal(key in kept, false);
+  });
+});
+
+test("new records start with the five optional synthesis containers", () => {
+  const record = storeApi.createRecord({ id: "ai-c1", topic: "초기값", memo: "", npcs: NPCS });
+  assert.equal(record.creatorNote, null);
+  assert.equal(record.synthesis, null);
+  assert.deepEqual(record.synthesisHistory, []);
+  assert.equal(record.synthesisError, null);
+  assert.deepEqual(record.decisions, {});
+  assert.equal(record.status, "Proposal");
+  assert.equal(record.official, false);
+});
+
+test("creatorNote keeps creator authorship, caps at 4000 chars and round-trips", async () => {
+  const { store, storage } = makeStore();
+  let record = store.createRecord({ id: "ai-cn", topic: "창작자 의견", memo: "", npcs: NPCS });
+
+  record.creatorNote = { text: "창".repeat(4500), at: "2026-12-17T01:00:00.000Z", by: "npc" };
+  record = storeApi.normalizeRecord(record);
+  assert.equal(record.creatorNote.text.length, 4000);
+  assert.equal(record.creatorNote.at, "2026-12-17T01:00:00.000Z");
+  assert.equal(record.creatorNote.by, "creator");
+
+  record.creatorNote = { text: "   ", at: "junk" };
+  record = storeApi.normalizeRecord(record);
+  assert.equal(record.creatorNote, null); // 빈 메모는 저장하지 않는다
+
+  record.creatorNote = { text: "마지막 의견입니다", at: "2026-12-17T01:00:00.000Z", by: "creator" };
+  await store.save(record);
+  const saved = store.get("ai-cn");
+  assert.deepEqual(saved.creatorNote, { text: "마지막 의견입니다", at: "2026-12-17T01:00:00.000Z", by: "creator" });
+  const kept = JSON.parse(storage.getItem(storeApi.KEY)).records["ai-cn"];
+  assert.deepEqual(kept.creatorNote, saved.creatorNote);
+});
+
+test("synthesis stays Proposal and non-official, caps lists, and round-trips to storage", async () => {
+  const { store, storage } = makeStore();
+  let record = store.createRecord({ id: "ai-sy", topic: "종합", memo: "", npcs: NPCS });
+
+  record.synthesis = Object.assign(synthesisFixture("syn-sy-1"), {
+    kind: "ai-opinion", // 무단 변조 시도
+    schemaVersion: 9,
+    status: "Canon",
+    official: true,
+    basedOn: {
+      opinionNpcIds: ["ruwata", "meira", "tarun", "raweran", "ghost5"],
+      missingNpcIds: ["ghost1", "ghost2", "ghost3", "ghost4", "ghost5"],
+      failedNpcIds: [],
+      loreIds: ["lore-1"],
+      creatorNoteId: "note-1",
+      creatorNoteAt: "2026-12-17T01:05:00.000Z",
+      completeness: "partial"
+    },
+    support: [
+      { type: "npc", npcId: "ruwata", stance: "찬성", point: "근거" },
+      { type: "lore", loreId: "lore-1", t: "와타하 창", s: "Canon", point: "근거" },
+      { type: "npc", npcId: "ghost", stance: "찬성", point: "가짜 근거" },
+      { type: "unknown", npcId: "x", point: "y" }
+    ]
+  });
+  record = storeApi.normalizeRecord(record);
+  const syn = record.synthesis;
+  assert.equal(syn.kind, "ai-synthesis");
+  assert.equal(syn.schemaVersion, 1);
+  assert.equal(syn.status, "Proposal");
+  assert.equal(syn.official, false);
+  assert.deepEqual(syn.basedOn.opinionNpcIds, ["ruwata", "meira", "tarun", "raweran"]);
+  assert.deepEqual(syn.basedOn.missingNpcIds, ["ghost1", "ghost2", "ghost3", "ghost4"]);
+  assert.equal(syn.basedOn.completeness, "partial");
+  assert.equal(syn.support.length, 3);
+  assert.deepEqual(syn.support[1], {
+    type: "lore", npcId: "", loreId: "lore-1", t: "와타하 창", s: "Canon", stance: "", point: "근거"
+  });
+
+  await store.save(record);
+  const kept = JSON.parse(storage.getItem(storeApi.KEY)).records["ai-sy"];
+  assert.equal(kept.synthesis.status, "Proposal");
+  assert.equal(kept.synthesis.official, false);
+  assert.deepEqual(storeApi.normalizeRecord(kept).synthesis, syn);
+});
+
+test("synthesisHistory keeps at most 3 newest entries and drops duplicate ids", () => {
+  const record = storeApi.createRecord({ id: "ai-hi", topic: "이력", memo: "", npcs: NPCS });
+  record.synthesisHistory = [
+    synthesisFixture("syn-h1"),
+    synthesisFixture("syn-h2"),
+    synthesisFixture("syn-h3"),
+    synthesisFixture("syn-h4"),
+    synthesisFixture("syn-h1") // 최신순 유지: 첫 항목이 우선한다
+  ];
+  const normalized = storeApi.normalizeRecord(record);
+  assert.deepEqual(normalized.synthesisHistory.map((item) => item.id), ["syn-h1", "syn-h2", "syn-h3"]);
+});
+
+test("synthesisError keeps the last failure in object and string form", () => {
+  const record = storeApi.createRecord({ id: "ai-se", topic: "실패 기록", memo: "", npcs: NPCS });
+
+  record.synthesisError = {
+    message: "AI 응답 파싱 실패",
+    code: "parse_error",
+    at: "2026-12-17T01:20:00.000Z",
+    internal: "무시됨"
+  };
+  let normalized = storeApi.normalizeRecord(record);
+  assert.deepEqual(normalized.synthesisError, {
+    message: "AI 응답 파싱 실패", code: "parse_error", at: "2026-12-17T01:20:00.000Z"
+  });
+
+  record.synthesisError = "AI 서버 오류 (502)";
+  normalized = storeApi.normalizeRecord(record);
+  assert.deepEqual(normalized.synthesisError, { message: "AI 서버 오류 (502)", code: "", at: "" });
+
+  record.synthesisError = "   ";
+  normalized = storeApi.normalizeRecord(record);
+  assert.equal(normalized.synthesisError, null);
+});
+
+test("decisions allow only the four kinds, force by=creator and key by synthesisId", async () => {
+  const { store, storage } = makeStore();
+  const record = storeApi.createRecord({ id: "ai-de", topic: "결정", memo: "", npcs: NPCS });
+  record.decisions = {
+    "syn-d1": {
+      synthesisId: "syn-d1",
+      decision: "adopt",
+      reason: "논리가 가장 탄탄함",
+      decidedAt: "2026-12-17T02:00:00.000Z",
+      by: "ai" // 무단 위조 시도 -> creator로 고정
+    },
+    junk: { decision: "canon", reason: "무단 승격 시도" },
+    "syn-d2": {
+      synthesisId: "syn-d2",
+      decision: "revise",
+      revisedText: "수정된 최종 문장",
+      reason: "범위 일부 수정"
+    }
+  };
+  const normalized = storeApi.normalizeRecord(record);
+  assert.deepEqual(Object.keys(normalized.decisions), ["syn-d1", "syn-d2"]);
+  assert.deepEqual(normalized.decisions["syn-d1"], {
+    synthesisId: "syn-d1",
+    decision: "adopt",
+    revisedText: "",
+    reason: "논리가 가장 탄탄함",
+    decidedAt: "2026-12-17T02:00:00.000Z",
+    by: "creator",
+    archivedEntryId: ""
+  });
+  assert.equal(normalized.decisions["syn-d2"].decision, "revise");
+  assert.equal(normalized.decisions["syn-d2"].by, "creator");
+
+  await store.save(normalized);
+  assert.equal(store.get("ai-de").decisions["syn-d2"].revisedText, "수정된 최종 문장");
+  const kept = JSON.parse(storage.getItem(storeApi.KEY)).records["ai-de"];
+  assert.ok(!kept.decisions.junk);
+});
+
+test("full flow: opinions stay untouched while creatorNote, synthesis and decisions save and reload", async () => {
+  const { store, cloud } = makeStore();
+  let record = store.createRecord({ id: "ai-full", topic: "전체 흐름", memo: "메모", npcs: NPCS });
+  record = store.applyRunnerState(record, {
+    topic: "전체 흐름",
+    memo: "메모",
+    npcs: NPCS,
+    statuses: { ruwata: "done", meira: "done", tarun: "done", raweran: "error" },
+    opinions: {
+      ruwata: opinion("ruwata", "찬성", "루와타 의견 원문"),
+      meira: opinion("meira", "조건부", "메이라 의견 원문"),
+      tarun: opinion("tarun", "반대", "타룬 의견 원문")
+    },
+    errors: { raweran: { message: "AI 서버 오류 (502)", code: "request_failed", status: 502 } },
+    running: false
+  });
+  const opinionsBefore = JSON.parse(JSON.stringify(record.opinions));
+
+  record.creatorNote = { text: "반대 의견도 고려해 마지막으로 정함", at: "2026-12-17T03:00:00.000Z", by: "creator" };
+  record.synthesis = synthesisFixture("syn-full");
+  record.synthesisHistory = [synthesisFixture("syn-full-old")];
+  record.synthesisError = { message: "이전 실패", code: "parse_error", at: "2026-12-17T02:00:00.000Z" };
+  record.decisions["syn-full"] = { synthesisId: "syn-full", decision: "hold", reason: "보류 이유" };
+
+  await store.save(record);
+
+  const saved = store.get("ai-full");
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.opinions)), opinionsBefore); // 무손상
+  assert.equal(Object.keys(saved.opinions).length, 3);
+  assert.equal(saved.errors.raweran.status, 502);
+  assert.equal(saved.generation.state, "partial");
+  assert.equal(saved.status, "Proposal");
+  assert.equal(saved.official, false);
+  assert.equal(saved.creatorNote.text, "반대 의견도 고려해 마지막으로 정함");
+  assert.equal(saved.synthesis.status, "Proposal");
+  assert.equal(saved.synthesisHistory.length, 1);
+  assert.equal(saved.synthesisError.message, "이전 실패");
+  assert.equal(saved.decisions["syn-full"].decision, "hold");
+
+  // 클라우드(JSONB)에도 동일하게 저장된다
+  assert.equal(cloud.saves.length, 1);
+  assert.equal(cloud.saves[0].synthesis.id, "syn-full");
+  assert.equal(cloud.saves[0].creatorNote.by, "creator");
+  assert.equal(cloud.saves[0].status, "Proposal");
+});

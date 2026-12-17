@@ -5,6 +5,9 @@
     로그인한 경우 기존 Supabase 연결(meeting-ai-client)을 재사용해
     public.meeting_ai_records 표에 동기화한다.
   - 의견이 하나 생성될 때마다 같은 회의 기록을 갱신한다.
+  - 창작자 최종 의견(creatorNote)·종합(synthesis)·결정(decisions)은
+    optional 추가 필드로만 저장하며, synthesis는 항상 Proposal/false다.
+    (opinions에 종합이 섞이는 경로는 구조적으로 없다)
   - 회의 결과는 항상 Proposal이며 official:false로만 저장한다.
     기록관 Canon/공식 설정 데이터는 읽지도 쓰지도 않는다.
   - Supabase 저장에 실패해도 로컬 사본은 유지하며, 다시 시도할 수 있다.
@@ -20,6 +23,11 @@
   var MAX_CLOUD_RECORDS = 30;
   var MAX_LORE_ITEMS = 20;
   var LORE_STATUSES = ["Canon", "Proposal", "Unknown", "Conflict"];
+  // 세션 A 1단계: 창작자 의견/종합/결정 필드 상한 (meeting-plan.txt §2, §7)
+  var MAX_CREATOR_NOTE_CHARS = 4000;
+  var MAX_SYNTHESIS_HISTORY = 3;
+  var MAX_SUPPORT_ITEMS = 12;
+  var DECISION_KINDS = ["adopt", "revise", "hold", "reject"];
 
   function safeText(value) {
     return value == null ? "" : String(value);
@@ -176,6 +184,176 @@
     return foundCount > 0 ? "found" : "none";
   }
 
+  /*
+    ---------- 세션 A 1단계: 창작자 의견 / 종합 / 결정 필드 정규화 ----------
+    - 전부 optional 필드다. raw에 키가 있을 때만 정규화해 반영하고,
+      키가 없으면 레코드에 필드를 새로 만들지 않는다(통과 방식).
+      덕분에 구 레코드는 로드->저장->재로드로도 JSON 형태가 그대로 유지된다.
+    - synthesis는 항상 kind/schemaVersion/status/official을 고정한다.
+      (자동 Canon 승격 금지: status="Proposal", official=false)
+    - 종합은 단 하나의 유력 제안이며 NPC 개인 발언이 아니다.
+      opinions에는 절대 기록하지 않는다(별도 필드로 구조적으로 분리).
+  */
+
+  function normalizeCreatorNote(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var text = safeText(raw.text).slice(0, MAX_CREATOR_NOTE_CHARS);
+    if (!text.trim()) return null; // 창작자가 건너뛴 경우, 빈 메모는 저장하지 않는다.
+    return {
+      text: text,
+      at: toIso(raw.at) || "",
+      by: "creator"                // 하드코딩: 최종 의견의 작성자는 창작자뿐
+    };
+  }
+
+  function normalizeSupportItem(item) {
+    if (!item || typeof item !== "object") return null;
+    var type = safeText(item.type);
+    if (type !== "npc" && type !== "lore") return null;
+    var id = type === "lore"
+      ? safeText(item.loreId).trim().slice(0, 80)
+      : safeText(item.npcId).trim().slice(0, 60);
+    if (!id) return null;
+    return {
+      type: type,
+      npcId: type === "npc" ? id : "",
+      loreId: type === "lore" ? id : "",
+      t: safeText(item.t).slice(0, 200),
+      s: safeText(item.s).slice(0, 20),
+      stance: safeText(item.stance).slice(0, 20),
+      point: safeText(item.point).slice(0, 400)
+    };
+  }
+
+  function normalizeDissentItem(item) {
+    if (!item || typeof item !== "object") return null;
+    var npcId = safeText(item.npcId).trim().slice(0, 60);
+    if (!npcId) return null;
+    return {
+      npcId: npcId,
+      point: safeText(item.point).slice(0, 600)
+    };
+  }
+
+  function normalizeSynthesis(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var id = safeText(raw.id).trim().slice(0, 80);
+    if (!id) return null; // id 없는 종합은 저장하지 않는다(decisions의 키로 쓰임).
+
+    var basedOn = raw.basedOn && typeof raw.basedOn === "object" ? raw.basedOn : {};
+    var proposal = raw.proposal && typeof raw.proposal === "object" ? raw.proposal : {};
+    var reflection = raw.creatorReflection && typeof raw.creatorReflection === "object"
+      ? raw.creatorReflection : {};
+
+    var support = [];
+    (Array.isArray(raw.support) ? raw.support : []).forEach(function (item) {
+      var safe = normalizeSupportItem(item);
+      if (!safe || support.length >= MAX_SUPPORT_ITEMS) return;
+      support.push(safe);
+    });
+
+    var dissent = [];
+    (Array.isArray(raw.dissent) ? raw.dissent : []).forEach(function (item) {
+      var safe = normalizeDissentItem(item);
+      if (!safe || dissent.length >= MAX_SUPPORT_ITEMS) return;
+      dissent.push(safe);
+    });
+
+    return {
+      id: id,
+      kind: "ai-synthesis",        // 하드코딩: NPC 의견(kind=ai-opinion)과 구분
+      schemaVersion: 1,            // 하드코딩: 마이그레이션 없이 추가 필드만
+      status: "Proposal",          // 하드코딩: 자동 Canon 승격 금지
+      official: false,             // 하드코딩
+      engineVersion: safeText(raw.engineVersion).slice(0, 60) || "ai-synthesis-v1",
+      model: safeText(raw.model).slice(0, 120),
+      generatedAt: toIso(raw.generatedAt) || "",
+      repaired: !!raw.repaired,
+      latencyMs: typeof raw.latencyMs === "number" && isFinite(raw.latencyMs) && raw.latencyMs >= 0
+        ? Math.floor(raw.latencyMs)
+        : 0,
+      basedOn: {
+        opinionNpcIds: toTextArray(basedOn.opinionNpcIds, 4, 60),
+        missingNpcIds: toTextArray(basedOn.missingNpcIds, 4, 60),
+        failedNpcIds: toTextArray(basedOn.failedNpcIds, 4, 60),
+        loreIds: toTextArray(basedOn.loreIds, 12, 80),
+        creatorNoteId: safeText(basedOn.creatorNoteId).slice(0, 80),
+        creatorNoteAt: toIso(basedOn.creatorNoteAt) || "",
+        completeness: safeText(basedOn.completeness) === "complete" ? "complete" : "partial"
+      },
+      proposal: {
+        title: safeText(proposal.title).slice(0, 200),
+        summary: safeText(proposal.summary).slice(0, 4000),
+        rationale: safeText(proposal.rationale).slice(0, 2000),
+        scope: safeText(proposal.scope).slice(0, 1000)
+      },
+      support: support,
+      creatorReflection: {
+        addressed: toTextArray(reflection.addressed, 8, 400),
+        conflicts: toTextArray(reflection.conflicts, 8, 400),
+        note: safeText(reflection.note).slice(0, 2000)
+      },
+      openQuestions: toTextArray(raw.openQuestions, 12, 600),
+      uncertainties: toTextArray(raw.uncertainties, 12, 600),
+      dissent: dissent
+    };
+  }
+
+  /** 최신순(배열 앞이 최신) 유지. 중복 id는 첫(최신) 항목만 남긴다. 최대 3건. */
+  function normalizeSynthesisHistory(list) {
+    var seen = {};
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (item) {
+      var safe = normalizeSynthesis(item);
+      if (!safe || seen[safe.id] || out.length >= MAX_SYNTHESIS_HISTORY) return;
+      seen[safe.id] = true;
+      out.push(safe);
+    });
+    return out;
+  }
+
+  function normalizeSynthesisError(raw) {
+    if (typeof raw === "string") {
+      var text = raw.slice(0, 300);
+      return text.trim() ? { message: text, code: "", at: "" } : null;
+    }
+    if (!raw || typeof raw !== "object") return null;
+    var message = safeText(raw.message || raw.error);
+    if (!message.trim()) return null;
+    return {
+      message: message.slice(0, 300),
+      code: safeText(raw.code).slice(0, 60),
+      at: toIso(raw.at) || ""
+    };
+  }
+
+  function normalizeDecision(raw, fallbackId) {
+    if (!raw || typeof raw !== "object") return null;
+    var decision = safeText(raw.decision);
+    if (DECISION_KINDS.indexOf(decision) === -1) return null; // 채택/수정/보류/기각 외 무효
+    var synthesisId = safeText(raw.synthesisId).trim().slice(0, 80) || fallbackId;
+    return {
+      synthesisId: synthesisId,
+      decision: decision,
+      revisedText: safeText(raw.revisedText).slice(0, 4000),
+      reason: safeText(raw.reason).slice(0, 2000), // 이유 필수는 UI/decideSynthesis가 강제
+      decidedAt: toIso(raw.decidedAt) || "",
+      by: "creator",               // 하드코딩: 결정은 창작자만
+      archivedEntryId: safeText(raw.archivedEntryId).slice(0, 80)
+    };
+  }
+
+  function normalizeDecisions(raw) {
+    var out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach(function (key) {
+      var safe = normalizeDecision(raw[key], safeText(key).trim().slice(0, 80));
+      if (!safe) return;
+      out[safe.synthesisId] = safe; // synthesisId 기준으로 통합해 중복 키 제거
+    });
+    return out;
+  }
+
   function computeLoreUsage(lore, opinions) {
     var valid = {};
     (Array.isArray(lore) ? lore : []).forEach(function (item) {
@@ -302,6 +480,15 @@
     record.loreUsage = normalizeLoreUsage(raw.loreUsage, loreIds);
     record.searchResult = normalizeSearchResult(raw.searchResult, record.lore.length);
 
+    // 세션 A 1단계 추가 필드(creatorNote / synthesis / decisions).
+    // 통과 방식: raw에 있는 키만 정규화해 반영하고, 없으면 필드를 만들지 않는다.
+    // 구 레코드(5필드 모두 없음)는 로드->저장->재로드로도 JSON이 그대로 유지된다.
+    if (raw.creatorNote !== undefined) record.creatorNote = normalizeCreatorNote(raw.creatorNote);
+    if (raw.synthesis !== undefined) record.synthesis = normalizeSynthesis(raw.synthesis);
+    if (raw.synthesisHistory !== undefined) record.synthesisHistory = normalizeSynthesisHistory(raw.synthesisHistory);
+    if (raw.synthesisError !== undefined) record.synthesisError = normalizeSynthesisError(raw.synthesisError);
+    if (raw.decisions !== undefined) record.decisions = normalizeDecisions(raw.decisions);
+
     return record;
   }
 
@@ -340,7 +527,13 @@
       importedFromDom: false,
       lore: normalizeLoreList(opts.lore, MAX_LORE_ITEMS),
       loreUsage: {},
-      searchResult: normalizeSearchResult(opts.searchResult, Array.isArray(opts.lore) ? opts.lore.length : 0)
+      searchResult: normalizeSearchResult(opts.searchResult, Array.isArray(opts.lore) ? opts.lore.length : 0),
+      // 세션 A 1단계: 신규 회의는 5필드 컨테이너를 항상 갖는다(전부 optional 시작).
+      creatorNote: null,
+      synthesis: null,
+      synthesisHistory: [],
+      synthesisError: null,
+      decisions: {}
     };
     npcs.forEach(function (npc) {
       record.statuses[npc.id] = "pending";
