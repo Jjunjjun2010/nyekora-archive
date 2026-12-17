@@ -131,7 +131,21 @@
 
     if (!response.ok) {
       var message = data && data.error ? data.error : "AI 서버 오류 (" + response.status + ")";
-      throw makeError(message, "request_failed", response.status, data && data.type ? data.type : "");
+      var err = makeError(message, "request_failed", response.status, data && data.type ? data.type : "");
+      // 사용자에게 다음 조치를 안내할 수 있는 안전한 메타데이터만 전달한다.
+      // (모델 원문 응답·프롬프트·키는 절대 포함하지 않는다)
+      if (data && typeof data === "object") {
+        err.reason = typeof data.reason === "string" ? data.reason : "";
+        err.finishReason = typeof data.finish_reason === "string" ? data.finish_reason : "";
+        err.repairAttempted = data.repair_attempted === true;
+        err.retryable = data.type === "parse_error" ||
+          data.type === "timeout" ||
+          data.type === "rate_limit" ||
+          data.type === "upstream_error" ||
+          response.status >= 500;
+        if (typeof data.retry_after === "number") err.retryAfter = data.retry_after;
+      }
+      throw err;
     }
 
     if (!data || data.ok === false) {

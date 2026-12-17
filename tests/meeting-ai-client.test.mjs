@@ -238,3 +238,54 @@ test("synthesis forces the synthesis action and returns Proposal metadata", asyn
   assert.equal(result.synthesis.proposal.title, "유력 제안");
   restoreGlobals();
 });
+
+test("parse errors expose safe retry metadata without leaking the raw reply", async () => {
+  setConfig();
+  mockSupabase({ access_token: "t" });
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 502,
+    async json() {
+      return {
+        error: "AI 종합 응답이 잘렸거나 형식이 맞지 않습니다. 다시 시도해 주세요.",
+        type: "parse_error",
+        status: 502,
+        reason: "json_parse",
+        finish_reason: "length",
+        repair_attempted: true,
+        raw_reply: "모델 원문 전체 (클라이언트로 오면 안 됨)"
+      };
+    }
+  });
+
+  const ai = loadFresh();
+  await assert.rejects(() => ai.synthesis({ topic: "주제" }), (err) => {
+    assert.equal(err.type, "parse_error");
+    assert.equal(err.reason, "json_parse");
+    assert.equal(err.finishReason, "length");
+    assert.equal(err.repairAttempted, true);
+    assert.equal(err.retryable, true);
+    assert.doesNotMatch(JSON.stringify({ m: err.message }), /원문/);
+    return true;
+  });
+  restoreGlobals();
+});
+
+test("bad requests are marked as not retryable", async () => {
+  setConfig();
+  mockSupabase({ access_token: "t" });
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 400,
+    async json() {
+      return { error: "종합할 의견이 없습니다.", type: "bad_request", status: 400 };
+    }
+  });
+
+  const ai = loadFresh();
+  await assert.rejects(() => ai.synthesis({ topic: "주제" }), (err) => {
+    assert.equal(err.retryable, false);
+    return true;
+  });
+  restoreGlobals();
+});

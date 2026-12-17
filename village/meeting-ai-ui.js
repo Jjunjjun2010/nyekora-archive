@@ -47,24 +47,36 @@
 
   function friendlyError(error) {
     var code = error && error.code ? String(error.code) : "";
+    var type = error && error.type ? String(error.type) : "";
     var status = error && error.status ? Number(error.status) : 0;
+    var retryAfter = error && typeof error.retryAfter === "number" ? error.retryAfter : 0;
     if (code === "not_authenticated" || status === 401) {
       return "AI 회의를 사용하려면 로그인이 필요합니다. 기록관에서 로그인한 뒤 다시 시도해 주세요.";
     }
     if (code === "not_configured") {
-      return "클라우드 AI 설정을 찾지 못했습니다. cloud-config.js를 확인해 주세요.";
+      return "클라우드 AI 설정을 찾지 못했습니다. cloud-config.js를 확인해 주세요. (재시도 불가)";
     }
-    if (code === "timeout") {
-      return "AI 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.";
+    if (code === "missing_key" || type === "missing_key") {
+      return "서버에 AI 키가 설정되지 않았습니다. 관리자에게 문의해 주세요. (재시도 불가)";
     }
-    if (code === "network") {
-      return "AI 서버에 연결하지 못했습니다. 네트워크 상태를 확인해 주세요.";
+    if (code === "bad_response" || type === "parse_error") {
+      if (error && error.finishReason === "length") {
+        return "AI 응답이 길어 JSON이 잘렸습니다. 다시 시도하거나 메모·의견 분량을 줄여 주세요. (재시도 가능)";
+      }
+      return "AI 응답을 해석하지 못했습니다. 잠시 후 다시 시도해 주세요. 반복되면 메모·의견 분량을 줄여 보세요. (재시도 가능)";
     }
-    if (status === 429) {
-      return "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
+    if (code === "timeout" || type === "timeout") {
+      return "AI 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요. (재시도 가능)";
     }
-    if (code === "bad_response" || (error && error.type === "parse_error")) {
-      return "AI 응답을 해석하지 못했습니다. 다시 시도해 주세요.";
+    if (code === "network" || type === "upstream_error") {
+      return "AI 서버에 연결하지 못했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요. (재시도 가능)";
+    }
+    if (status === 429 || type === "rate_limit") {
+      return "요청이 너무 많습니다." + (retryAfter ? " 약 " + retryAfter + "초 후" : " 잠시 후") +
+        " 다시 시도해 주세요.";
+    }
+    if (code === "bad_request") {
+      return "요청 내용을 처리할 수 없습니다. 메모와 의견을 확인한 뒤 다시 시도해 주세요. (재시도 가능)";
     }
     if (error && error.message) return String(error.message);
     return "의견을 생성하지 못했습니다.";
@@ -1511,8 +1523,16 @@
       }).then(function () {
         renderCurrentView();
       }).catch(function (error) {
-        state.saveError = friendlyError(error);
-        renderCurrentView();
+        // 실패 원인과 재시도 가능 여부를 남기고, 다음 열람 때도 보이게 저장한다.
+        var message = friendlyError(error);
+        state.saveError = message;
+        var next = JSON.parse(JSON.stringify(record));
+        next.synthesisError = {
+          message: message,
+          code: safeText(error && error.code),
+          at: new Date().toISOString()
+        };
+        persistReviewRecord(next, "synthesis-error").then(renderCurrentView);
       });
     });
     actions.appendChild(synthBtn);
@@ -1622,6 +1642,12 @@
         wrap.appendChild(el("p", "ai-decision-history", "이전 결정: " + safeText(past.decision) +
           " · " + safeText(past.reason)));
       });
+    }
+
+    if (record.synthesisError && record.synthesisError.message) {
+      wrap.appendChild(el("p", "meeting-note ai-synthesis-error", "최근 종합 실패: " +
+        safeText(record.synthesisError.message) +
+        (record.synthesisError.at ? " (" + formatTime(record.synthesisError.at) + ")" : "")));
     }
 
     if (ro) {

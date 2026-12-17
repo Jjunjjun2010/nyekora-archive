@@ -126,6 +126,9 @@ export async function chatCompletion(
 
   // GLM 계열 모델은 구조화된 과제에서 content가 비고 reasoning 필드만 남는 경우가 있다.
   // content가 비었을 때만 reasoning 텍스트를 fallback으로 사용한다.
+  // 주의: 이 fallback은 자유 대화(chat)용이다. JSON 구조 응답을 요구하는 호출부
+  // (meeting-ai opinion/synthesis)는 usedFallback=true일 때 이 reply를 답으로 쓰지 말고
+  // 빈 응답으로 취급해 복구 요청을 보내야 한다. 내부 추론을 사용자 응답으로 노출하지 않는다.
   const reasoningCandidates: string[] = [];
   if (typeof message.reasoning_content === "string") {
     reasoningCandidates.push(message.reasoning_content);

@@ -62,6 +62,21 @@ test("friendlyError explains auth, config, network and rate limits", () => {
   assert.equal(ui.friendlyError({ message: "AI 의견 형식이 올바르지 않습니다." }), "AI 의견 형식이 올바르지 않습니다.");
 });
 
+test("friendlyError explains truncated synthesis JSON and retryability", () => {
+  const truncated = ui.friendlyError({
+    code: "request_failed", type: "parse_error", finishReason: "length", status: 502
+  });
+  assert.match(truncated, /길어/);
+  assert.match(truncated, /재시도 가능/);
+
+  const malformed = ui.friendlyError({ code: "request_failed", type: "parse_error", status: 502 });
+  assert.match(malformed, /해석/);
+  assert.match(malformed, /재시도 가능/);
+
+  assert.match(ui.friendlyError({ type: "missing_key", status: 500 }), /재시도 불가/);
+  assert.match(ui.friendlyError({ status: 429, type: "rate_limit", retryAfter: 12 }), /12초/);
+});
+
 test("createRunner validates required inputs", () => {
   const engine = makeEngine();
   assert.throws(() => ui.createRunner({ engine, topic: "", memo: "메모", npcs: NPCS }), /주제/);

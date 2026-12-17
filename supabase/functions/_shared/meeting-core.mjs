@@ -527,6 +527,9 @@ export function buildSynthesisMessages({ topic, memo, creatorNote, opinions, lor
     "6) 반대/조건부 의견이 있으면 dissent에 남긴다. 삭제하지 않는다.",
     "7) Canon을 새로 확정하지 않는다. 출력은 제안(Proposal)이다.",
     "8) 지정된 JSON 객체 하나만 출력한다. 설명/코드펜스 금지.",
+    "9) 출력은 간결하게 작성한다: summary/rationale/scope는 각각 1~2문장,",
+    "   각 배열은 핵심 항목 최대 3개, 각 point는 한 문장으로 제한한다.",
+    "   빈 배열을 허용하며, JSON을 끝까지 완성하고 불필요한 설명은 쓰지 않는다.",
     "",
     "JSON 형식:",
     "{",
@@ -568,6 +571,45 @@ export function buildSynthesisMessages({ topic, memo, creatorNote, opinions, lor
     { role: "system", content: system },
     { role: "user", content: lines.join("\n") }
   ];
+}
+
+/**
+ * 종합 응답이 잘렸거나(content 없음, finish_reason=length) reasoning만 온 경우
+ * 공개 응답으로 쓰지 않고 복구 요청이 필요한지 판단한다.
+ */
+export function needsSynthesisRepair(reply, finishReason, usedFallback) {
+  const text = safeText(reply).trim();
+  if (!text) return true;
+  if (safeText(finishReason) === "length") return true;
+  if (usedFallback) return true; // 내부 추론은 공개 응답으로 사용하지 않는다
+  return false;
+}
+
+/**
+ * 종합 파싱 실패(잘림/형식 불일치) 시 한 번만 수행하는 복구 요청 메시지.
+ * 출력 길이를 줄이고 JSON을 끝까지 완성하도록 지시한다.
+ */
+export function buildSynthesisRepairMessages(messages, rawReply, options = {}) {
+  const raw = clip(rawReply, 4000);
+  const empty = !raw;
+  const lines = [
+    empty
+      ? "직전 응답이 비었거나 토큰 한도에서 잘렸다."
+      : "위 응답은 요구한 JSON 형식이 아니거나 중간에 잘렸다.",
+    "이번에는 설명·코드펜스 없이 아래 형식의 유효한 JSON 객체 하나만 끝까지 완성해 출력하세요.",
+    "- proposal.title, proposal.summary는 필수이며 각각 짧게 쓴다.",
+    "- summary/rationale/scope는 각 1~2문장, support는 최대 3개.",
+    "- openQuestions/uncertainties/dissent는 각 최대 2개, 각 항목 한 문장.",
+    "- 근거가 부족한 배열은 빈 배열로 둔다.",
+    "",
+    '{"proposal":{"title":"","summary":"","rationale":"","scope":""},' +
+      '"support":[],"creatorReflection":{"addressed":[],"conflicts":[],"note":""},' +
+      '"openQuestions":[],"uncertainties":[],"dissent":[]}'
+  ];
+  const out = messages.slice();
+  if (!empty) out.push({ role: "assistant", content: raw });
+  out.push({ role: "user", content: lines.join("\n") });
+  return out;
 }
 
 /**

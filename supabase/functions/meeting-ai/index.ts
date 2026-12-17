@@ -28,8 +28,10 @@ import {
   buildOpinionMessages,
   buildRepairMessages,
   buildSynthesisMessages,
+  buildSynthesisRepairMessages,
   MAX_CREATOR_NOTE_CHARS,
   MAX_SYNTHESIS_OPINIONS,
+  needsSynthesisRepair,
   normalizeLore,
   normalizeNpc,
   normalizePrevious,
@@ -59,7 +61,9 @@ const MAX_MEMO_CHARS = 12000;
 const MAX_LORE_ITEMS = 12;
 const MAX_PREVIOUS_ITEMS = 3;
 const SYNTHESIS_TIMEOUT_MS = 60_000;
-const MAX_SYNTHESIS_TOKENS = 2000;
+const SYNTHESIS_REPAIR_TIMEOUT_MS = 45_000;
+const MAX_SYNTHESIS_TOKENS = 4096;
+const MAX_SYNTHESIS_REPAIR_TOKENS = 2600;
 
 type ErrorType =
   | "unauthorized"
@@ -364,7 +368,8 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
     return mapOllamaError(err, "opinion");
   }
 
-  let parsed = parseOpinion(result.reply, {
+  // 내부 추론(reasoning)만 온 응답은 공개 응답으로 사용하지 않는다. (복구 요청 유도)
+  let parsed = parseOpinion(result.usedFallback ? "" : result.reply, {
     npcId: npc.id,
     memo,
     allowedSourceIds,
@@ -389,7 +394,7 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
 
     for (let attempt = 0; attempt < attempts.length; attempt += 1) {
       const option = attempts[attempt];
-      const repairMessages = buildRepairMessages(messages, result.reply, {
+      const repairMessages = buildRepairMessages(messages, result.usedFallback ? "" : result.reply, {
         compact: option.compact,
       }) as OllamaMessage[];
       try {
@@ -401,7 +406,7 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
         });
         repaired = true;
         result = retry;
-        parsed = parseOpinion(retry.reply, {
+        parsed = parseOpinion(retry.usedFallback ? "" : retry.reply, {
           npcId: npc.id,
           memo,
           allowedSourceIds,
@@ -451,7 +456,8 @@ async function handleOpinion(payload: Record<string, unknown>): Promise<Response
 
 /**
  * 유력 제안 종합.
- * - AI 호출은 정확히 1회. 파싱 실패 시 재요청하지 않고 502를 반환한다.
+ * - 정상 경로는 AI 호출 1회. 파싱 실패/잘림(finish_reason=length)이면 복구 요청을 1회만 추가한다.
+ * - content가 비고 reasoning만 온 응답은 공개 응답으로 쓰지 않고 복구를 시도한다.
  * - 부분 회의(의견 1~3건)도 허용한다. 0건은 거부한다.
  * - 허용되지 않은 npcId/loreId 인용은 parseSynthesis에서 제거한다.
  * - 결과는 Proposal이며 official:false. Canon 승격/창작자 결정을 서버가 하지 않는다.
@@ -524,23 +530,61 @@ async function handleSynthesis(payload: Record<string, unknown>): Promise<Respon
     return mapOllamaError(err, "synthesis");
   }
 
-  const parsed = parseSynthesis(result.reply, { allowedNpcIds, allowedLoreIds });
+  // 내부 추론(reasoning)만 온 응답은 공개 응답이 아니므로 파서에 넘기지 않는다.
+  const firstReply = result.usedFallback ? "" : result.reply;
+  let parsed = parseSynthesis(firstReply, { allowedNpcIds, allowedLoreIds });
+  let repaired = false;
+
   if (!parsed.ok) {
     console.error("meeting-ai synthesis parse failed", {
+      attempt: 0,
+      repair_attempted: false,
       reason: parsed.reason || "",
-      reply_length: result.reply.length,
+      reply_length: firstReply.length,
       finish_reason: result.finishReason,
+      used_fallback: result.usedFallback,
+      needs_repair: needsSynthesisRepair(result.reply, result.finishReason, result.usedFallback),
       model: result.model,
     });
+
+    // 잘림/형식 불일치 시 복구 요청 1회 (짧은 출력 + 낮은 temperature)
+    try {
+      const retry = await chatCompletion({
+        messages: buildSynthesisRepairMessages(messages, firstReply, { compact: true }) as OllamaMessage[],
+        temperature: 0.2,
+        maxTokens: MAX_SYNTHESIS_REPAIR_TOKENS,
+        timeoutMs: SYNTHESIS_REPAIR_TIMEOUT_MS,
+      });
+      repaired = true;
+      result = retry;
+      const retryReply = retry.usedFallback ? "" : retry.reply;
+      parsed = parseSynthesis(retryReply, { allowedNpcIds, allowedLoreIds });
+      if (!parsed.ok) {
+        console.error("meeting-ai synthesis parse failed", {
+          attempt: 1,
+          repair_attempted: true,
+          reason: parsed.reason || "",
+          reply_length: retryReply.length,
+          finish_reason: retry.finishReason,
+          used_fallback: retry.usedFallback,
+          model: retry.model,
+        });
+      }
+    } catch (err) {
+      return mapOllamaError(err, "synthesis-repair");
+    }
+  }
+
+  if (!parsed.ok) {
     return errorResponse(
       502,
-      "AI 종합 결과 형식이 올바르지 않습니다. 다시 시도해 주세요.",
+      "AI 종합 응답이 잘렸거나 형식이 맞지 않습니다. 다시 시도해 주세요.",
       "parse_error",
       undefined,
       {
         reason: parsed.reason || "",
         finish_reason: result.finishReason,
-        repair_attempted: false,
+        repair_attempted: repaired,
       },
     );
   }
@@ -552,7 +596,7 @@ async function handleSynthesis(payload: Record<string, unknown>): Promise<Respon
     official: false,
     model: result.model,
     synthesis: parsed.synthesis,
-    repaired: false,
+    repaired,
     used_fallback: result.usedFallback,
     latency_ms: Date.now() - started,
   });

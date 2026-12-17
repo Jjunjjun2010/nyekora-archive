@@ -5,7 +5,9 @@ import {
   buildOpinionMessages,
   buildRepairMessages,
   buildSynthesisMessages,
+  buildSynthesisRepairMessages,
   MAX_CREATOR_NOTE_CHARS,
+  needsSynthesisRepair,
   normalizeLore,
   normalizeNpc,
   normalizeStance,
@@ -421,9 +423,35 @@ test("parseSynthesis drops disallowed lore and NPC citations", () => {
 
 test("parseSynthesis rejects broken JSON and an empty proposal", () => {
   assert.deepEqual(parseSynthesis("not json"), { ok: false, reason: "json_parse" });
+  assert.deepEqual(parseSynthesis(""), { ok: false, reason: "json_parse" });
   assert.deepEqual(
     parseSynthesis(JSON.stringify({ proposal: { title: "", summary: "요약" } })),
     { ok: false, reason: "empty_proposal" }
   );
   assert.equal(MAX_CREATOR_NOTE_CHARS, 4000);
+});
+
+test("needsSynthesisRepair detects empty content, truncation and reasoning-only replies", () => {
+  assert.equal(needsSynthesisRepair("", "stop", false), true);
+  assert.equal(needsSynthesisRepair("   ", "stop", false), true);
+  assert.equal(needsSynthesisRepair('{"proposal":{}}', "length", false), true);
+  assert.equal(needsSynthesisRepair("internal reasoning text", "stop", true), true);
+  assert.equal(needsSynthesisRepair('{"proposal":{"title":"t","summary":"s"}}', "stop", false), false);
+});
+
+test("buildSynthesisRepairMessages asks for a compact, complete JSON object", () => {
+  const base = buildSynthesisMessages({
+    topic: "주제", memo: "메모", creatorNote: "", opinions: [], lore: []
+  });
+  const empty = buildSynthesisRepairMessages(base, "");
+  assert.equal(empty.length, base.length + 1); // 원본 + 복구 지시(assistant 메시지 없음)
+  const emptyText = empty[empty.length - 1].content;
+  assert.match(emptyText, /json_parse|JSON|비었거나/);
+  assert.match(emptyText, /"proposal"/);
+  assert.match(emptyText, /빈 배열/);
+
+  const broken = buildSynthesisRepairMessages(base, "{\"proposal\":{\"title\":\"잘린 응답");
+  assert.equal(broken.length, base.length + 2);
+  assert.equal(broken[broken.length - 2].role, "assistant");
+  assert.match(broken[broken.length - 2].content, /잘린 응답/);
 });
