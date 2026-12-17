@@ -598,7 +598,13 @@
     panel.classList.remove("hidden");
     doc.body.classList.add("meeting-open");
     initStore();
-    refreshAuth().then(maybeCloudSync);
+    refreshAuth().then(function () {
+      // The active view renders immediately below, before this async session
+      // check finishes. Re-render after auth resolves so controls don't retain
+      // disabled states computed while auth was still "checking".
+      if (!panel.classList.contains("hidden")) renderCurrentView();
+      maybeCloudSync();
+    });
 
     if (state.view === "session" && state.runner) renderSession();
     else if (state.view === "saved" && state.savedRecord) renderSaved();
