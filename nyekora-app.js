@@ -30,7 +30,7 @@ function search(){
 const q=Q.toLowerCase();
 const r=q?E.filter(e=>[e.t,e.claim,e.ex||"",e.id,e.tags.join(" "),CATS[e.c],e.s,SL[e.s]].join(" ").toLowerCase().includes(q)):[];
 return `<main><div class="crumb"><a href="#">처음</a> / 검색</div><h2>검색 결과</h2>${sbox(Q)}<p class="note">“${esc(Q)}” ${q?`검색 결과 ${r.length}개`:"검색어를 입력해 주세요."}. 현재 기록된 ${E.length}개 항목 안에서만 찾습니다.</p>${r.map(item).join("")}</main>`}
-const KEY="nyekora-archive:v1:db",KB="nyekora-archive:v1:autobackups",SEEDVER="2026-11-09-r1";
+const KEY="nyekora-archive:v1:db",KB="nyekora-archive:v1:autobackups",SEEDVER="2026-12-18-r1",SVKEY=KEY+":seedver",SYNCMETA="nyekora-archive:v1:sync";
 SRC["creator-decision-app"]="작성자 결정 (기록관 편집 기능)";
 
 // notify 라우트 관련 상수
@@ -47,6 +47,35 @@ function load(){try{localStorage.setItem("nyk:t","1");localStorage.removeItem("n
 function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));storeOk=true}catch(x){storeOk=false}if(window.cloudAfterSave)cloudAfterSave()}
 function abk(why){try{let a=JSON.parse(localStorage.getItem(KB)||"[]");a.unshift({t:now(),why,db:clone(DB)});localStorage.setItem(KB,JSON.stringify(a.slice(0,3)))}catch(x){}}
 function abl(){try{return JSON.parse(localStorage.getItem(KB)||"[]")}catch(x){return[]}}
+function pushAutoBackup(why,db){try{let a=JSON.parse(localStorage.getItem(KB)||"[]");a.unshift({t:now(),why,db:clone(db)});localStorage.setItem(KB,JSON.stringify(a.slice(0,3)))}catch(x){}}
+// 시드 갈아끼우기(2026-12-18 수정본): 새 시드(SEEDVER)를 적용하기 전 기록관의 현재 전체 상태를
+// 자동 백업 목록에 넣고, 저장 데이터(DB)를 새 시드 기준으로 정리한다. 이후 클라우드 pull이 dirty
+// 상태를 보고 새 내용을 밀어 올린다. 동기화 기록(SYNCMETA)이 있는 브라우저(=소유자 환경)만 실행하며
+// 방문자·첫 방문 브라우저는 건드리지 않는다. (SYNCMETA 키 이름은 nyekora-cloud.js 의 META 와 같다.)
+function runSeedSwap(){
+  let prev=null;try{prev=localStorage.getItem(SVKEY)}catch(x){}
+  if(prev===SEEDVER)return Promise.resolve(false);
+  let meta=null;try{meta=JSON.parse(localStorage.getItem(SYNCMETA)||"null")}catch(x){}
+  if(!(meta&&meta.uid))return Promise.resolve(false);
+  return new Promise(res=>{const s=document.createElement("script");s.src="data/backup-pre-swap-2026-12-18.js";
+    s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s);setTimeout(()=>res(false),4000)})
+  .then(ok=>{
+    const P=ok?window.NYEKORA_PRE_SWAP_BACKUP:null;
+    const b=(P&&P.db)?clone(P.db):{v:1,ent:{},del:{},log:[]};
+    Object.keys(DB.ent).forEach(id=>{b.ent[id]=clone(DB.ent[id])});
+    Object.keys(DB.del).forEach(id=>{b.del[id]=DB.del[id]});
+    if((DB.log||[]).length>(b.log||[]).length)b.log=clone(DB.log);
+    pushAutoBackup("12-18 수정본 갈아끼우기 전 기록관 현재내용 (시드 "+(prev||"이전")+" → "+SEEDVER+")",b);
+    const keep={};const sup={};((P&&P.supersededEnt)||[]).forEach(i=>{sup[i]=1});
+    Object.keys(DB.ent).forEach(id=>{const n=SEED.find(s=>s.id===id);
+      if(!n||JSON.stringify(DB.ent[id])!==JSON.stringify(n)){if(!sup[id])keep[id]=clone(DB.ent[id])}});
+    DB={v:1,ent:keep,del:clone(b.del||{}),log:[]};save();
+    try{meta.dirty=true;localStorage.setItem(SYNCMETA,JSON.stringify(meta))}catch(x){}
+    try{localStorage.setItem(SVKEY,SEEDVER)}catch(x){}
+    FL="시드를 "+SEEDVER+" 로 갈아끼웠습니다. 갈아끼우기 전 전체 상태는 자동 백업에 저장했습니다.";
+    rebuild();route();return true;
+  });
+}
 function rebuild(){const ids=new Set(),o=[];SEED.forEach(s=>{ids.add(s.id);if(!DB.del[s.id])o.push(DB.ent[s.id]||s)});Object.keys(DB.ent).forEach(i=>{if(!ids.has(i)&&!DB.del[i])o.push(DB.ent[i])});E=o}
 const cur=id=>DB.ent[id]||SEED.find(s=>s.id===id);
 function commit(type,id,b,a,why,fl){if(isRO()){FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return}if(!abDone){abk("편집 시작 전");abDone=true}if(a)DB.ent[id]=clone(a);DB.log.push({n:DB.log.length+1,t:now(),type,id,b:b?clone(b):null,a:a?clone(a):null,why:why||""});save();rebuild();FL=fl||""}
@@ -406,4 +435,4 @@ window.priorityRefresh=function(){route()};
 $("#foot").innerHTML=`<p><b>자료 출처 안내.</b> 현재 기록은 대화 일부와 정리 문서에서 가져왔습니다. 원본 대화 전체와 이미지 원본은 아직 확인되지 않았고, 2차 자료만 근거인 내용은 Canon으로 표시하지 않습니다. 기록 원문은 원본 언어 그대로 보여 줍니다.</p><p>이 시제품에는 예시용으로 지어낸 설정이 없습니다. 항목 제목과 분야 배정은 찾아보기 편하도록 붙인 이름표이며 설정이 아닙니다.</p><p>편집한 내용은 이 브라우저에 저장되고, ☁ 클라우드에 로그인하면 내 계정에도 저장됩니다. 사이트 파일 속 원본 데이터는 바뀌지 않습니다. 관리 화면에서 백업을 복사해 두세요.</p>`;
 addEventListener("hashchange",()=>{F="";MODE=null;FM=null;MG={};route();scrollTo(0,0)});
 load();rebuild();route();
-if(window.cloudInit)cloudInit();
+if(window.runSeedSwap)runSeedSwap().then(function(){if(window.cloudInit)cloudInit()});else if(window.cloudInit)cloudInit();

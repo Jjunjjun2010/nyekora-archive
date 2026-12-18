@@ -221,3 +221,14 @@ footer .in{max-width:1000px;margin:auto;padding:24px 16px 32px;color:var(--mu);f
 .nyekora-notify .history-table{width:100%;border-collapse:collapse;margin:16px 0}
 .nyekora-notify .history-table th,.nyekora-notify .history-table td{border:1px solid var(--ln);padding:8px 12px;font-size:13px;color:var(--mu)}
 .nyekora-notify .history-table th{background:var(--sf);color:var(--ink)}
+/* 우선순위 '정리 기준' 목록 (priority-reference.js) */
+.pr .pr-ref{background:var(--sf);border:1px solid var(--ln);border-left:4px solid var(--gold);border-radius:8px;padding:14px 18px;margin:0 0 16px}
+.pr .pr-ref h3{margin:0 0 6px;font-size:16px;color:var(--ink)}
+.pr .pr-ref-note{margin:0 0 10px}
+.pr .pr-ref-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.pr .pr-ref-sec{background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:10px 12px}
+.pr .pr-ref-sec h4{margin:0 0 6px;font-size:13px;color:var(--ink)}
+.pr .pr-ref-sec ul{margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:var(--mu)}
+.pr .pr-ref-sec a{color:var(--teal);text-decoration:none;font-weight:600}
+.pr .pr-ref-detail{display:block;padding-left:2px}
+.pr .pr-ref-src{margin:10px 0 0}

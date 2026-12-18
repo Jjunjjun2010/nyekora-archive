@@ -472,6 +472,40 @@
       "</div>";
   }
 
+  // 우선순위 '정리 기준' 목록 (2026-12-18 정리 JSON). 데이터를 읽어 화면에 표시만 한다.
+  function refSection(entries) {
+    var ref = (typeof global.NYEKORA_PRIORITY_REF === "object" && global.NYEKORA_PRIORITY_REF) ? global.NYEKORA_PRIORITY_REF : null;
+    if (!ref) return "";
+    var byId = {};
+    (entries || []).forEach(function (e) { byId[e.id] = e; });
+    function itemLink(id) {
+      var e = byId[id];
+      if (!e) return '<span class="lc">' + esc(id) + " (항목 없음)</span>";
+      return '<a href="#' + esc(e.id) + '">' + esc(e.t || e.id) + "</a> " + badge(e.s);
+    }
+    function ul(list, render) {
+      return (list && list.length)
+        ? "<ul>" + list.map(render).join("") + "</ul>"
+        : '<p class="pr-empty">해당 항목 없음</p>';
+    }
+    return '<section class="pr-ref">' +
+      "<h3>이번 정리 기준 (" + esc(ref.date || "") + ")</h3>" +
+      (ref.note ? '<p class="lc pr-ref-note">' + esc(ref.note) + "</p>" : "") +
+      '<div class="pr-ref-cols">' +
+        '<section class="pr-ref-sec"><h4>확정·정리 완료</h4>' + ul(ref.completed_or_confirmed, function (x) {
+          return "<li>" + itemLink(x.id) + '<span class="pr-ref-detail">' + esc(x.result || "") + "</span></li>";
+        }) + "</section>" +
+        '<section class="pr-ref-sec"><h4>유지 중 우선 제안 (의도적으로 Proposal 보존)</h4>' + ul(ref.retained_priority_proposals, function (x) {
+          return "<li>" + itemLink(x.id) + '<span class="pr-ref-detail">' + esc(x.reason || "") + "</span></li>";
+        }) + "</section>" +
+        '<section class="pr-ref-sec"><h4>남은 미결 검토</h4>' + ul(ref.other_open_language_proposals, function (x) {
+          return "<li>" + itemLink(x.id) + '<span class="pr-ref-detail">' + esc(x.open_detail || x.status || "") + "</span></li>";
+        }) + "</section>" +
+      "</div>" +
+      '<p class="lc pr-ref-src">데이터: 우선순위 정리 JSON (' + esc(ref.date || "") + "). 이 목록은 참고용이며, 승인·거부는 각 항목 화면에서 직접 합니다.</p>" +
+    "</section>";
+  }
+
   function renderView(entries, options) {
     var result = analyze(entries, options);
     return '<main class="pr">' +
@@ -480,6 +514,7 @@
       '<p class="note">현재 기록관에 불러온 <b>' + esc(result.sourceLabel) + "</b>에서 " +
         "<b>Proposal(제안) " + result.proposalCount + "개</b>를 분석했습니다. " +
         "점수와 이유는 아래 규칙으로 계산한 <b>참고용 추천</b>이며, 항목의 상태를 자동으로 바꾸지 않습니다.</p>" +
+      refSection(entries) +
       '<div class="bar"><button class="btn2" type="button" onclick="window.priorityRefresh&&window.priorityRefresh()">현재 데이터로 다시 분석</button></div>' +
       '<details class="pr-import">' +
         "<summary>다른 데이터 파일로 미리 분석하기 (선택)</summary>" +
@@ -548,6 +583,7 @@
     analyze: analyze,
     renderView: renderView,
     renderResults: renderResults,
+    refSection: refSection,
     analyzeFile: analyzeFile,
     closeFile: closeFile,
     normalizeEntries: normalizeEntries,

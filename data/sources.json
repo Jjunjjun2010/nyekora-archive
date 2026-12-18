@@ -1,131 +1,140 @@
 [
-  {
-    "id": "chat-nyekora-simulator-2026-11-07",
-    "kind": "conversation",
-    "title": "니에코라 문명 시뮬레이터",
-    "locator": "public-reference",
-    "access": "readable_recent_turns",
-    "notes": "Directly read through the connected conversation reader. Confirms web app, reorganized lore, complete culture database first; recent excerpts also discuss cost and NPC simulation. Earlier long responses may be truncated."
-  },
-  {
-    "id": "chat-worldbuilding-agent-branch",
-    "kind": "conversation",
-    "title": "브랜치 · 세계관 정리 에이전트",
-    "locator": "public-reference",
-    "access": "partial_recent_turns",
-    "notes": "Recent turns mainly concern LoRA publishing and images; not a complete lore export."
-  },
-  {
-    "id": "chat-worldbuilding-agent",
-    "kind": "conversation",
-    "title": "세계관 정리 에이전트",
-    "locator": "public-reference",
-    "access": "partial_recent_turns",
-    "notes": "Readable recent statements distinguish Sutari (metal bars) and Surala (wood bars); older context is not fully inventoried.",
-    "label": "세계관 정리 에이전트 (대화)"
-  },
-  {
-    "id": "chat-village-architecture-branch",
-    "kind": "conversation",
-    "title": "브랜치 · 니에코라 마을 건축",
-    "locator": "public-reference",
-    "access": "partial_recent_turns",
-    "notes": "Readable excerpts establish a creator correction: Harat's intended plan is square-based, axial, and symmetrical; circularization in generated imagery was an assistant embellishment. Referenced shared-link materials and attached images were not fully accessible.",
-    "label": "브랜치 · 니에코라 마을 건축 (대화)"
-  },
-  {
-    "id": "chat-village-architecture",
-    "kind": "conversation",
-    "title": "니에코라 마을 건축",
-    "locator": "public-reference",
-    "access": "partial_recent_turns",
-    "notes": "One retrieved public-reference to use longer/more fabric-heavy men's bottoms as rank increases, in a discussion that requested restatement before image generation. Treat as Proposal pending an explicit adoption decision.",
-    "label": "니에코라 마을 건축 (대화)"
-  },
-  {
-    "id": "lore-planning-notes-2026-10-17",
-    "kind": "curated_document",
-    "title": "Nyekora 자료 정리 및 공개 준비 계획",
-    "locator": "public-reference",
-    "access": "local_readable",
-    "notes": "Prior research memo with source inventory, summarized canon/proposal/unknown distinctions, and explicit gaps. It is a secondary source and notes its own limitations."
-  },
-  {
-    "id": "nyekora-encyclopedia-v2",
-    "kind": "curated_document",
-    "title": "Nyekora Encyclopedia V2 | working reference edition",
-    "locator": "public-reference",
-    "access": "local_readable_text_extracted",
-    "notes": "13-page working reference for modern Nyekora language and some mythic vocabulary. The document labels selected rules confirmed and clearly marks proposals, unresolved points, and older forms; underlying conversational evidence should still be linked before canon is finalized.",
-    "label": "Nyekora Encyclopedia V2 (문서)"
-  },
-  {
-    "id": "chat-spelling-revision",
-    "kind": "conversation",
-    "title": "브랜치 · 철자개정",
-    "locator": "public-reference",
-    "access": "identified_not_read_in_this_pass",
-    "notes": "Prior memo references a battle/test music sketch using a Pelog-like scale and instruments; the original dialogue and status need review."
-  },
-  {
-    "id": "chat-story-draft",
-    "kind": "conversation",
-    "title": "스토리 짜기",
-    "locator": "public-reference",
-    "access": "identified_not_read_in_this_pass",
-    "notes": "Prior memo summarizes creator-written plot/context ideas; inspect original messages before importing assertions."
-  },
-  {
-    "id": "chat-story-review",
-    "kind": "conversation",
-    "title": "스토리 검토",
-    "locator": "public-reference",
-    "access": "identified_not_read_in_this_pass",
-    "notes": "Prior memo summarizes creator-written ideas and unresolved narrative details; inspect original messages before importing assertions."
-  },
-  {
-    "id": "creator-decisions-2026-11-07",
-    "kind": "creator_statement",
-    "title": "작성자 직접 결정 (2026-11-07, 이 대화)",
-    "locator": "public-reference/2026-11-07",
-    "access": "direct",
-    "notes": "작성자가 충돌 해소와 설정 결정을 직접 말한 기록. 1차 출처.",
-    "label": "작성자 직접 결정 (2026-11-07)"
-  },
-  {
-    "id": "source-docx-culture",
-    "kind": "curated_document",
-    "title": "자료.docx (언어·음악·역사·의복·사회 정리)",
-    "locator": "uploads/자료.docx",
-    "access": "local_readable",
-    "notes": "2차 자료. 출처 표기가 public-reference~4 번호뿐이라 sources 항목과 아직 연결되지 않음(미해결).",
-    "label": "자료.docx (문서)"
-  },
-  {
-    "id": "source-docx-architecture",
-    "kind": "curated_document",
-    "title": "건축.docx (니에코라 건축문화 총정리)",
-    "locator": "uploads/건축.docx",
-    "access": "local_readable",
-    "notes": "2차 자료(AI 작성 요약). 문장별 분류 표시 없음. '5-2 니에코라 고유의 조각 문양' 절은 문서에 본문이 없으며, 문양 구성(나가·연꽃·구름·바람)과 설계 기준(앙코르 계열의 사각 기단·계단식 상승감을 출발점으로 하되 특정 현실 건축 양식을 그대로 복제하지 않음)은 작성자 확인으로 보완해 기록했습니다. 이미지는 외부 실제 유적 사진 링크라 니에코라 자료가 아님.",
-    "label": "건축.docx (문서)"
-  },
-  {
-    "id": "creator-decision-app",
-    "kind": "app_generated",
-    "title": "작성자 결정 (기록관 편집 기능)",
-    "label": "작성자 결정 (기록관 편집 기능)",
-    "locator": "app://archive-editor",
-    "access": "direct",
-    "notes": "기록관의 승인/거부/상태 변경 기능이 자동으로 붙이는 작성자 결정 기록. 사유와 날짜는 항목의 출처 위치 칸에 적힌다."
-  },
-  {
-    "id": "archive-entry",
-    "kind": "app_generated",
-    "title": "기록관 항목 상호 참조",
-    "label": "기록관 항목 (기록관 내부 출처)",
-    "locator": "app://archive-entry",
-    "access": "direct",
-    "notes": "기록관 안의 다른 항목을 근거로 표기할 때 쓰는 내부 출처. 두 번째 칸에 참조한 항목 id를 적는다."
-  }
+ {
+  "access": "readable_recent_turns",
+  "id": "chat-nyekora-simulator-2026-11-07",
+  "kind": "conversation",
+  "locator": "public-reference",
+  "notes": "Directly read through the connected conversation reader. Confirms web app, reorganized lore, complete culture database first; recent excerpts also discuss cost and NPC simulation. Earlier long responses may be truncated.",
+  "title": "니에코라 문명 시뮬레이터"
+ },
+ {
+  "access": "partial_recent_turns",
+  "id": "chat-worldbuilding-agent-branch",
+  "kind": "conversation",
+  "locator": "public-reference",
+  "notes": "Recent turns mainly concern LoRA publishing and images; not a complete lore export.",
+  "title": "브랜치 · 세계관 정리 에이전트"
+ },
+ {
+  "access": "partial_recent_turns",
+  "id": "chat-worldbuilding-agent",
+  "kind": "conversation",
+  "label": "세계관 정리 에이전트 (대화)",
+  "locator": "public-reference",
+  "notes": "Readable recent statements distinguish Sutari (metal bars) and Surala (wood bars); older context is not fully inventoried.",
+  "title": "세계관 정리 에이전트"
+ },
+ {
+  "access": "partial_recent_turns",
+  "id": "chat-village-architecture-branch",
+  "kind": "conversation",
+  "label": "브랜치 · 니에코라 마을 건축 (대화)",
+  "locator": "public-reference",
+  "notes": "Readable excerpts establish a creator correction: Harat's intended plan is square-based, axial, and symmetrical; circularization in generated imagery was an assistant embellishment. Referenced shared-link materials and attached images were not fully accessible.",
+  "title": "브랜치 · 니에코라 마을 건축"
+ },
+ {
+  "access": "partial_recent_turns",
+  "id": "chat-village-architecture",
+  "kind": "conversation",
+  "label": "니에코라 마을 건축 (대화)",
+  "locator": "public-reference",
+  "notes": "One retrieved public-reference to use longer/more fabric-heavy men's bottoms as rank increases, in a discussion that requested restatement before image generation. Treat as Proposal pending an explicit adoption decision.",
+  "title": "니에코라 마을 건축"
+ },
+ {
+  "access": "local_readable",
+  "id": "lore-planning-notes-2026-10-17",
+  "kind": "curated_document",
+  "locator": "public-reference",
+  "notes": "Prior research memo with source inventory, summarized canon/proposal/unknown distinctions, and explicit gaps. It is a secondary source and notes its own limitations.",
+  "title": "Nyekora 자료 정리 및 공개 준비 계획"
+ },
+ {
+  "access": "local_readable_text_extracted",
+  "id": "nyekora-encyclopedia-v2",
+  "kind": "curated_document",
+  "label": "Nyekora Encyclopedia V2 (문서)",
+  "locator": "public-reference",
+  "notes": "13-page working reference for modern Nyekora language and some mythic vocabulary. The document labels selected rules confirmed and clearly marks proposals, unresolved points, and older forms; underlying conversational evidence should still be linked before canon is finalized.",
+  "title": "Nyekora Encyclopedia V2 | working reference edition"
+ },
+ {
+  "access": "identified_not_read_in_this_pass",
+  "id": "chat-spelling-revision",
+  "kind": "conversation",
+  "locator": "public-reference",
+  "notes": "Prior memo references a battle/test music sketch using a Pelog-like scale and instruments; the original dialogue and status need review.",
+  "title": "브랜치 · 철자개정"
+ },
+ {
+  "access": "identified_not_read_in_this_pass",
+  "id": "chat-story-draft",
+  "kind": "conversation",
+  "locator": "public-reference",
+  "notes": "Prior memo summarizes creator-written plot/context ideas; inspect original messages before importing assertions.",
+  "title": "스토리 짜기"
+ },
+ {
+  "access": "identified_not_read_in_this_pass",
+  "id": "chat-story-review",
+  "kind": "conversation",
+  "locator": "public-reference",
+  "notes": "Prior memo summarizes creator-written ideas and unresolved narrative details; inspect original messages before importing assertions.",
+  "title": "스토리 검토"
+ },
+ {
+  "access": "direct",
+  "id": "creator-decisions-2026-11-07",
+  "kind": "creator_statement",
+  "label": "작성자 직접 결정 (2026-11-07)",
+  "locator": "public-reference/2026-11-07",
+  "notes": "작성자가 충돌 해소와 설정 결정을 직접 말한 기록. 1차 출처.",
+  "title": "작성자 직접 결정 (2026-11-07, 이 대화)"
+ },
+ {
+  "access": "local_readable",
+  "id": "source-docx-culture",
+  "kind": "curated_document",
+  "label": "자료.docx (문서)",
+  "locator": "uploads/자료.docx",
+  "notes": "2차 자료. 출처 표기가 public-reference~4 번호뿐이라 sources 항목과 아직 연결되지 않음(미해결).",
+  "title": "자료.docx (언어·음악·역사·의복·사회 정리)"
+ },
+ {
+  "access": "local_readable",
+  "id": "source-docx-architecture",
+  "kind": "curated_document",
+  "label": "건축.docx (문서)",
+  "locator": "uploads/건축.docx",
+  "notes": "2차 자료(AI 작성 요약). 문장별 분류 표시 없음. '5-2 니에코라 고유의 조각 문양' 절은 문서에 본문이 없으며, 문양 구성(나가·연꽃·구름·바람)과 설계 기준(앙코르 계열의 사각 기단·계단식 상승감을 출발점으로 하되 특정 현실 건축 양식을 그대로 복제하지 않음)은 작성자 확인으로 보완해 기록했습니다. 이미지는 외부 실제 유적 사진 링크라 니에코라 자료가 아님.",
+  "title": "건축.docx (니에코라 건축문화 총정리)"
+ },
+ {
+  "access": "direct",
+  "id": "creator-decision-app",
+  "kind": "app_generated",
+  "label": "작성자 결정 (기록관 편집 기능)",
+  "locator": "app://archive-editor",
+  "notes": "기록관의 승인/거부/상태 변경 기능이 자동으로 붙이는 작성자 결정 기록. 사유와 날짜는 항목의 출처 위치 칸에 적힌다.",
+  "title": "작성자 결정 (기록관 편집 기능)"
+ },
+ {
+  "access": "direct",
+  "id": "archive-entry",
+  "kind": "app_generated",
+  "label": "기록관 항목 (기록관 내부 출처)",
+  "locator": "app://archive-entry",
+  "notes": "기록관 안의 다른 항목을 근거로 표기할 때 쓰는 내부 출처. 두 번째 칸에 참조한 항목 id를 적는다.",
+  "title": "기록관 항목 상호 참조"
+ },
+ {
+  "access": "direct",
+  "id": "user-request",
+  "kind": "creator_statement",
+  "label": "사용자 직접 제공 근거 (2026-12-18)",
+  "locator": "user-provided (2026-12-18 검토 세션)",
+  "notes": "기록관 밖에서 사용자가 직접 제공했거나 지시한 근거·결정·예문. 1차 근거로 취급한다.",
+  "title": "사용자 직접 제공 근거 (2026-12-18)"
+ }
 ]
