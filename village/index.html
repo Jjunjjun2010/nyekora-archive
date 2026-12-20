@@ -27,8 +27,8 @@
   </div>
 
   <div class="time-controls">
-    <button id="time-toggle" type="button">시간 일시정지</button>
-    <button id="behavior-toggle" type="button">자동 행동: 켜짐</button>
+    <button id="time-toggle" type="button">시간 재개</button>
+    <button id="behavior-toggle" type="button">자동 행동: 꺼짐</button>
     <button id="meeting-toggle" type="button">NPC 회의</button>
   </div>
 </div>
@@ -77,12 +77,14 @@
   class="npc"
   type="button"
   aria-label="Ruwata, 전통 악기 제작자"
+  data-npc-id="ruwata"
   data-name="Ruwata"
   data-job="전통 악기 제작자"
   data-name-meaning="ruwa(물) + wata(나무)"
   data-personality="신중하고 호기심이 많음"
   data-knowledge="수랄라, 수타리"
   data-memory="아직 저장된 기억 없음"
+  data-status="악기 제작 중"
 >
   <span class="npc-name">Ruwata</span>
 
@@ -97,6 +99,83 @@
   </span>
 
   <!-- CSS 도형으로 만든 작은 탑다운 캐릭터 -->
+  <span class="npc-sprite" aria-hidden="true">
+    <span class="npc-hair"></span>
+    <span class="npc-head"></span>
+    <span class="npc-body"></span>
+    <span class="npc-arm npc-arm-left"></span>
+    <span class="npc-arm npc-arm-right"></span>
+  </span>
+</button>
+
+<!--
+  추가 NPC: Meira, Tarun, Raweran
+  역할과 설정은 meeting-npcs.js의 회의용 임시 인물 정보를 그대로 사용한다.
+  위치는 시제품 배치를 위한 임시 좌표이며 공식 설정이 아니다.
+-->
+<button
+  id="meira"
+  class="npc npc-meira"
+  type="button"
+  aria-label="Meira, 직물 장인"
+  data-npc-id="meira"
+  data-name="Meira"
+  data-job="직물 장인"
+  data-name-meaning="임시 어원 메모만 있음 (공식 확정 아님)"
+  data-personality="꼼꼼하고 실용적이며, 자기 의견을 분명히 말함"
+  data-knowledge="직물 제작, 염색, 문양, 의복 문화"
+  data-memory="아직 저장된 기억 없음"
+  data-status="직물 작업 중"
+>
+  <span class="npc-name">Meira</span>
+  <span class="npc-sprite" aria-hidden="true">
+    <span class="npc-hair"></span>
+    <span class="npc-head"></span>
+    <span class="npc-body"></span>
+    <span class="npc-arm npc-arm-left"></span>
+    <span class="npc-arm npc-arm-right"></span>
+  </span>
+</button>
+
+<button
+  id="tarun"
+  class="npc npc-tarun"
+  type="button"
+  aria-label="Tarun, 강가 주민"
+  data-npc-id="tarun"
+  data-name="Tarun"
+  data-job="강가 주민"
+  data-name-meaning="tara(강) + -un (창작 어원 설정)"
+  data-personality="활발하고 직설적이며, 새로운 변화를 먼저 해 보려 함"
+  data-knowledge="강과 물가 생활, 계절 물때, 젊은 세대의 생활"
+  data-memory="아직 저장된 기억 없음"
+  data-status="마을을 살피는 중"
+>
+  <span class="npc-name">Tarun</span>
+  <span class="npc-sprite" aria-hidden="true">
+    <span class="npc-hair"></span>
+    <span class="npc-head"></span>
+    <span class="npc-body"></span>
+    <span class="npc-arm npc-arm-left"></span>
+    <span class="npc-arm npc-arm-right"></span>
+  </span>
+</button>
+
+<button
+  id="raweran"
+  class="npc npc-raweran"
+  type="button"
+  aria-label="Raweran, 마을 장로"
+  data-npc-id="raweran"
+  data-name="Raweran"
+  data-job="마을 장로"
+  data-name-meaning="임시 어원 메모만 있음 (공식 확정 아님)"
+  data-personality="신중하고 이야기를 좋아하며, 필요하면 변화도 검토함"
+  data-knowledge="옛 관습, 전통, 역사, 구전 지식"
+  data-memory="아직 저장된 기억 없음"
+  data-status="이야기를 나누는 중"
+>
+  <span class="npc-name">Raweran</span>
   <span class="npc-sprite" aria-hidden="true">
     <span class="npc-hair"></span>
     <span class="npc-head"></span>
@@ -164,7 +243,7 @@
     <header class="ruwata-chat-header">
       <div>
         <h2 id="ruwata-chat-title">Ruwata</h2>
-        <p>전통 악기 제작자</p>
+        <p id="ruwata-chat-job">전통 악기 제작자</p>
       </div>
 
       <button
@@ -252,8 +331,8 @@
   <script src="npc-lore.js"></script>
   <script src="chat-store.js"></script>
   <script src="chat-sync.js"></script>
-  <script src="village.js"></script>
   <script src="meeting-npcs.js"></script>
+  <script src="village.js"></script>
   <script src="meeting-engine.js"></script>
   <script src="meeting-store.js"></script>
   <script src="meeting-ai-client.js"></script>

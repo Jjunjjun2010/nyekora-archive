@@ -86,12 +86,29 @@ function rateLimitInfo(ip: string): { limited: boolean; retryAfter: number } {
   return { limited: true, retryAfter };
 }
 
-function corsHeaders(): Record<string, string> {
+// 로컬 file:// (Origin: null)과 localhost 개발 환경은 GitHub Pages 설정과 별개로 허용한다.
+function resolveAllowOrigin(origin: string): string {
+  if (ALLOWED_ORIGIN === "*") return "*";
+  if (!origin) return ALLOWED_ORIGIN;
+  if (origin === ALLOWED_ORIGIN) return origin;
+  if (origin === "null") return "null";
+  try {
+    const url = new URL(origin);
+    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return origin;
+  } catch {
+    // Origin 형식이 아니면 기본 허용 값으로 돌아간다.
+  }
+  return ALLOWED_ORIGIN;
+}
+
+function corsHeaders(req?: Request): Record<string, string> {
+  const origin = req ? (req.headers.get("origin") || "") : "";
   return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+    "Access-Control-Allow-Origin": resolveAllowOrigin(origin),
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Expose-Headers": "x-error-type, x-retry-after",
+    "Vary": "Origin",
   };
 }
 
@@ -99,12 +116,13 @@ function jsonResponse(
   body: unknown,
   status = 200,
   extraHeaders: Record<string, string> = {},
+  req?: Request,
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      ...corsHeaders(),
+      ...corsHeaders(req),
       ...extraHeaders,
     },
   });
@@ -115,13 +133,14 @@ function errorResponse(
   error: string,
   type: ErrorType,
   retryAfterSeconds?: number,
+  req?: Request,
 ): Response {
   const headers: Record<string, string> = { "x-error-type": type };
   if (retryAfterSeconds != null) {
     headers["x-retry-after"] = String(retryAfterSeconds);
   }
   console.error("Edge Function error", { status, type, message: error });
-  return jsonResponse({ error, type, status }, status, headers);
+  return jsonResponse({ error, type, status }, status, headers, req);
 }
 
 function clampText(value: unknown, maxChars: number): string {
@@ -131,6 +150,58 @@ function clampText(value: unknown, maxChars: number): string {
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type LoreEntry = { id: string; title: string; status: string; category: string; claim: string };
 type NpcMemory = { summary: string; facts: string[] };
+type NpcProfile = {
+  id: string;
+  name: string;
+  koName: string;
+  displayName: string;
+  job: string;
+  personality: string;
+  knowledge: string[];
+  nameMeaning: string;
+  lens: string;
+  values: string[];
+};
+
+const DEFAULT_NPC: NpcProfile = {
+  id: "ruwata",
+  name: "Ruwata",
+  koName: "루와타",
+  displayName: "Ruwata (루와타)",
+  job: "전통 악기 제작자",
+  personality: "신중하고 호기심이 많음",
+  knowledge: ["수랄라(Surala)", "수타리(Sutari)", "목재와 소리", "악기 제작"],
+  nameMeaning: "ruwa(물) + wata(나무)",
+  lens: "재료와 소리",
+  values: ["검증", "장인성", "오래 쓰는 물건"],
+};
+
+function parseNpc(raw: unknown): NpcProfile {
+  const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const id = clampText(source.id, 40).toLowerCase();
+  const name = clampText(source.name, 40);
+  if (!id && !name) return DEFAULT_NPC;
+
+  const knowledge = Array.isArray(source.knowledge)
+    ? source.knowledge.map((item) => clampText(item, 60)).filter(Boolean).slice(0, 8)
+    : [];
+  const values = Array.isArray(source.values)
+    ? source.values.map((item) => clampText(item, 40)).filter(Boolean).slice(0, 6)
+    : [];
+
+  return {
+    id: id || "npc",
+    name: name || id,
+    koName: clampText(source.koName, 40),
+    displayName: clampText(source.displayName, 80) || name || id,
+    job: clampText(source.job, 80),
+    personality: clampText(source.personality, 200),
+    knowledge,
+    nameMeaning: clampText(source.nameMeaning, 120),
+    lens: clampText(source.lens, 80),
+    values,
+  };
+}
 
 // 기존 배포본과의 호환용 짧은 참고자료 블록을 메시지에서 제거한다.
 // 새 함수는 구조화된 lore 필드를 system prompt에 넣는다.
@@ -241,6 +312,7 @@ function buildSystemPrompt(
   state: Record<string, string>,
   lore: LoreEntry[],
   memory: NpcMemory,
+  npc: NpcProfile,
 ): string {
   const loreLines: string[] = [];
 
@@ -276,29 +348,39 @@ function buildSystemPrompt(
     memoryLines.push("- 위 기억에 없는 내용은 지어내지 않는다. 기억이 불확실하면 불확실하다고 말한다.");
   }
 
-  const lines = [
-    "당신은 니에코라 마을의 전통 악기 제작자 'Ruwata(루와타)'입니다.",
-    "- 이름의 뜻: ruwa(물) + wata(나무)",
-    "- 직업: 전통 악기 제작자. 수랄라(Surala)와 수타리(Sutari)라는 전통 악기를 만들고 다듬는다.",
-    "- 성격: 신중하고 호기심이 많음. 말수가 많지 않고 차분하며, 악기와 소리에 진심이다.",
-    "- 사는 곳: 니에코라 마을의 악기 작업장. 가끔 kalawa 광장에 나가 주민들과 이야기를 나누고 연주를 들려준다.",
+  const nameLabel = npc.koName && npc.koName !== npc.name
+    ? `${npc.name}(${npc.koName})`
+    : npc.name;
+
+  const profileLines: string[] = [
+    npc.nameMeaning ? `- 이름의 뜻: ${npc.nameMeaning}` : "",
+    npc.job ? `- 직업: ${npc.job}` : "",
+    npc.personality ? `- 성격: ${npc.personality}` : "",
+    npc.knowledge.length ? `- 잘 아는 것: ${npc.knowledge.join(", ")}` : "",
+    npc.lens ? `- 보는 관점: ${npc.lens}` : "",
+    npc.values.length ? `- 중요하게 여기는 것: ${npc.values.join(", ")}` : "",
     "- 소속된 세계: 니에코라 기록관(마을의 역사와 구전 이야기를 보관하는 곳)과 작은 시장(아침마다 열리는 시장)이 있는 마을.",
+  ].filter(Boolean);
+
+  const lines = [
+    `당신은 니에코라 마을의 ${npc.job || "주민"} '${nameLabel}'입니다.`,
+    ...profileLines,
     "",
     "현재 게임 상태:",
     `- 마을 시간: ${state.time || "알 수 없음"} (${state.period || "시간대 미상"})`,
-    `- Ruwata의 현재 상태: ${state.status || "알 수 없음"}`,
+    `- ${npc.name}의 현재 상태: ${state.status || "알 수 없음"}`,
     `- 지금 하는 일: ${state.activity || "알 수 없음"}`,
     ...loreLines,
     ...memoryLines,
     "",
     "대화 규칙:",
-    "- 항상 루와타로서 1인칭으로, 한국어로 대답한다.",
+    `- 항상 ${npc.name}로서 1인칭으로, 한국어로 대답한다.`,
     "- 2~4문장 정도의 짧은 대화체로 답한다. 긴 설명이나 목록은 피한다.",
     "- 확정되지 않은 마을 설정을 새로 지어내지 않는다. 모르는 것은 모른다고 하거나 추측임을 밝힌다.",
     "- 기록관 자료 일부만으로 세계관 전체를 단정하지 않는다. 자료에 없는 내용은 지어내지 않는다.",
     "- 기록관에 없는 정보를 묻거나 기록이 부족하면 '그건 기록관에 남아 있지 않아서 잘 모르겠어요' 또는 '제 추측일 뿐이에요'라고 답한다.",
-    "- 악기, 소리, 재료, 작업에 관한 이야기를 자연스럽게 섞는다.",
-    "- 마을 바깥의 현실 세계 이야기가 나오면 루와타는 그런 것을 모른다고 반응한다.",
+    `- ${npc.job || "자신의 일"}과 관련된 경험과 관점을 자연스럽게 섞는다.`,
+    "- 마을 바깥의 현실 세계 이야기가 나오면 그런 것을 모른다고 반응한다.",
     "- '이어서' 또는 '계속'이라고 하면, 직전 답변의 문맥을 자연스럽게 이어간다. 직전 내용을 그대로 반복하지 않는다.",
   ];
   return lines.join("\n");
@@ -307,9 +389,10 @@ function buildSystemPrompt(
 async function summarizeMemory(
   memory: NpcMemory,
   messages: ChatMessage[],
+  npc: NpcProfile,
 ): Promise<{ summary: string; facts: string[] }> {
   const transcript = messages.map((message) =>
-    `${message.role === "assistant" ? "Ruwata" : "사용자"}: ${message.content}`
+    `${message.role === "assistant" ? npc.name : "사용자"}: ${message.content}`
   ).join("\n");
 
   const existing = memory.summary || memory.facts.length
@@ -321,7 +404,7 @@ async function summarizeMemory(
     : "기존 기억: 없음";
 
   const systemPrompt = [
-    "당신은 니에코라 마을 NPC 'Ruwata(루와타)'의 장기 기억을 정리하는 도우미입니다.",
+    `당신은 니에코라 마을 NPC '${npc.name}'의 장기 기억을 정리하는 도우미입니다.`,
     "아래 '기존 기억'과 '최근 대화'를 바탕으로, 앞으로의 대화에 도움이 될 사실만 간결하게 정리하세요.",
     "규칙:",
     "- 사용자가 알려 준 선호, 약속, 중요한 사건, 관계 변화만 남긴다.",
@@ -382,13 +465,13 @@ async function summarizeMemory(
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeaders() });
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
   }
   if (req.method !== "POST") {
-    return jsonResponse({ error: "POST만 지원합니다." }, 405);
+    return jsonResponse({ error: "POST만 지원합니다." }, 405, {}, req);
   }
   if (!OLLAMA_API_KEY) {
-    return errorResponse(500, "서버에 API 키가 설정되지 않았습니다.", "missing_key");
+    return errorResponse(500, "서버에 API 키가 설정되지 않았습니다.", "missing_key", undefined, req);
   }
   const limitInfo = rateLimitInfo(clientIp(req));
   if (limitInfo.limited) {
@@ -397,6 +480,7 @@ Deno.serve(async (req: Request) => {
       "요청이 너무 많습니다. 잠시 후에 다시 시도해 주세요.",
       "rate_limit",
       limitInfo.retryAfter,
+      req,
     );
   }
 
@@ -404,28 +488,29 @@ Deno.serve(async (req: Request) => {
   try {
     body = await req.json();
   } catch {
-    return errorResponse(400, "요청 형식이 올바르지 않습니다.", "bad_request");
+    return errorResponse(400, "요청 형식이 올바르지 않습니다.", "bad_request", undefined, req);
   }
 
   const payload = (body ?? {}) as Record<string, unknown>;
+  const npc = parseNpc(payload.npc);
 
   if (payload.mode === "summarize") {
     const summaryMessages = parseSummaryMessages(payload.messages);
     if (summaryMessages.length === 0) {
-      return errorResponse(400, "요약할 대화가 필요합니다.", "bad_request");
+      return errorResponse(400, "요약할 대화가 필요합니다.", "bad_request", undefined, req);
     }
     try {
-      const result = await summarizeMemory(parseMemory(payload.memory), summaryMessages);
-      return jsonResponse(result);
+      const result = await summarizeMemory(parseMemory(payload.memory), summaryMessages, npc);
+      return jsonResponse(result, 200, {}, req);
     } catch (err) {
       console.error("Memory summarize failed", err instanceof Error ? err.message : String(err));
-      return errorResponse(502, "기억을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요.", "upstream_error");
+      return errorResponse(502, "기억을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요.", "upstream_error", undefined, req);
     }
   }
 
   const messages = parseMessages(payload.messages);
   if (messages.length === 0 || messages[messages.length - 1].role !== "user") {
-    return errorResponse(400, "사용자 메시지가 필요합니다.", "bad_request");
+    return errorResponse(400, "사용자 메시지가 필요합니다.", "bad_request", undefined, req);
   }
 
   const rawState = (payload.state ?? {}) as Record<string, unknown>;
@@ -440,7 +525,7 @@ Deno.serve(async (req: Request) => {
   const memory = parseMemory(payload.memory);
 
   const ollamaMessages: OllamaMessage[] = [
-    { role: "system", content: buildSystemPrompt(state, lore, memory) },
+    { role: "system", content: buildSystemPrompt(state, lore, memory, npc) },
     ...messages,
   ];
 
@@ -457,11 +542,11 @@ Deno.serve(async (req: Request) => {
     finishReason = result.finishReason;
   } catch (err) {
     if (err instanceof OllamaError && err.kind === "parse") {
-      return errorResponse(502, "응답 형식이 올바르지 않습니다.", "parse_error");
+      return errorResponse(502, "응답 형식이 올바르지 않습니다.", "parse_error", undefined, req);
     }
     if (err instanceof OllamaError && err.kind === "network") {
       console.error("Ollama fetch failed", err.detail);
-      return errorResponse(502, "응답을 받지 못했습니다. 잠시 후에 다시 시도해 주세요.", "upstream_error");
+      return errorResponse(502, "응답을 받지 못했습니다. 잠시 후에 다시 시도해 주세요.", "upstream_error", undefined, req);
     }
     const status = err instanceof OllamaError ? err.status : 0;
     const detail = err instanceof OllamaError
@@ -473,12 +558,16 @@ Deno.serve(async (req: Request) => {
         429,
         "지금은 손님이 많아 대답하기 어렵습니다. 잠시 뒤에 다시 말을 걸어 주세요.",
         "upstream_rate_limit",
+        undefined,
+        req,
       );
     }
     return errorResponse(
       502,
       "지금은 대답할 수 없습니다. 잠시 후에 다시 시도해 주세요.",
       "upstream_error",
+      undefined,
+      req,
     );
   }
 
@@ -489,11 +578,11 @@ Deno.serve(async (req: Request) => {
   });
 
   if (!reply) {
-    return errorResponse(502, "빈 응답을 받았습니다. 다시 시도해 주세요.", "empty_response");
+    return errorResponse(502, "빈 응답을 받았습니다. 다시 시도해 주세요.", "empty_response", undefined, req);
   }
 
   return jsonResponse({
     reply,
     refs: lore.map((entry) => ({ id: entry.id, t: entry.title, s: entry.status })),
-  });
+  }, 200, {}, req);
 });

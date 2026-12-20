@@ -9,6 +9,7 @@
 
   // NPC 관련 요소
   var ruwata = document.getElementById("ruwata");
+  var npcButtons = document.querySelectorAll(".npc");
   var npcDetails = document.getElementById("npc-details");
   var npcActions = document.getElementById("npc-actions");
   var npcMeaning = document.getElementById("npc-meaning");
@@ -127,13 +128,15 @@ var npcSchedules = {
   var tickMs = 1000;
 
   var timeInterval = null;
-  var isTimePaused = false;
+  // 마을에 접속할 때마다 시간은 일시정지 상태로 시작한다.
+  var isTimePaused = true;
 
   /*
     자동 행동이 켜져 있으면 시간대에 따라 Ruwata가 자동 이동한다.
     꺼져 있으면 수동 이동 버튼만 작동한다.
+    기본값은 꺼짐이며, 사용자가 직접 켤 수 있다.
   */
-  var isAutoBehaviorOn = true;
+  var isAutoBehaviorOn = false;
 
   // 같은 시간대에 반복 이동하지 않도록 마지막 적용 일정 id를 기억한다.
   var lastAppliedScheduleId = null;
@@ -214,39 +217,48 @@ var npcSchedules = {
     infoPanel.classList.remove("hidden");
   }
 
-  function showRuwataInfo() {
-    infoTitle.textContent = ruwata.dataset.name || "Ruwata";
-    infoDesc.textContent = getRuwataInfoDescription();
+  function showNpcInfo(npcButton) {
+    var status = npcButton.dataset.npcId === "ruwata"
+      ? ruwataState.status
+      : (npcButton.dataset.status || "");
 
-    npcMeaning.textContent = ruwata.dataset.nameMeaning || "";
-    npcJob.textContent = ruwata.dataset.job || "";
-    npcPersonality.textContent = ruwata.dataset.personality || "";
-    npcKnowledge.textContent = ruwata.dataset.knowledge || "";
-    npcMemory.textContent = ruwata.dataset.memory || "";
+    infoTitle.textContent = npcButton.dataset.name || "";
+    infoDesc.textContent = getNpcInfoDescription(npcButton, status);
+
+    npcMeaning.textContent = npcButton.dataset.nameMeaning || "";
+    npcJob.textContent = npcButton.dataset.job || "";
+    npcPersonality.textContent = npcButton.dataset.personality || "";
+    npcKnowledge.textContent = npcButton.dataset.knowledge || "";
+    npcMemory.textContent = npcButton.dataset.memory || "";
 
     if (npcCurrentStatus) {
-      npcCurrentStatus.textContent = ruwataState.status;
+      npcCurrentStatus.textContent = status;
     }
 
     npcDetails.classList.remove("hidden");
-    npcActions.classList.remove("hidden");
+    // 이동 버튼은 기존 Ruwata 수동 이동 기능에만 해당한다.
+    if (npcButton.dataset.npcId === "ruwata") {
+      npcActions.classList.remove("hidden");
+    } else {
+      npcActions.classList.add("hidden");
+    }
     infoPanel.classList.remove("hidden");
   }
 
-  function getRuwataInfoDescription() {
-    var modeText = isAutoBehaviorOn ? "자동 일과 진행 중" : "수동 이동 모드";
+  function getNpcInfoDescription(npcButton, status) {
+    var job = npcButton.dataset.job || "";
+    if (npcButton.dataset.npcId !== "ruwata") {
+      return job + " · 현재 상태: " + (status || "");
+    }
 
-    return (
-      (ruwata.dataset.job || "전통 악기 제작자") +
-      " · " +
-      modeText +
-      " · 현재 상태: " +
-      ruwataState.status
-    );
+    var modeText = isAutoBehaviorOn ? "자동 일과 진행 중" : "수동 이동 모드";
+    return job + " · " + modeText + " · 현재 상태: " + (status || "");
   }
 
-  ruwata.addEventListener("click", function () {
-    showRuwataInfo();
+  npcButtons.forEach(function (npcButton) {
+    npcButton.addEventListener("click", function () {
+      showNpcInfo(npcButton);
+    });
   });
 
   /*
@@ -311,8 +323,10 @@ var npcSchedules = {
     }
 
     // Ruwata 정보 패널이 열려 있다면 설명도 현재 상태에 맞게 갱신한다.
-    if (!infoPanel.classList.contains("hidden") && !npcDetails.classList.contains("hidden")) {
-      infoDesc.textContent = getRuwataInfoDescription();
+    if (ruwata && !infoPanel.classList.contains("hidden") && !npcDetails.classList.contains("hidden")) {
+      if (infoTitle.textContent === (ruwata.dataset.name || "Ruwata")) {
+        infoDesc.textContent = getNpcInfoDescription(ruwata, statusText);
+      }
     }
   }
 
@@ -344,7 +358,10 @@ var npcSchedules = {
 
   function startClock() {
     updateTimeDisplay();
-    applyScheduleIfNeeded();
+    // 자동 행동이 꺼져 있으면 접속 직후 일정에 따라 이동시키지 않는다.
+    if (isAutoBehaviorOn) {
+      applyScheduleIfNeeded();
+    }
 
     timeInterval = window.setInterval(function () {
       if (isTimePaused) {
@@ -490,93 +507,204 @@ var npcSchedules = {
 })();
 
 /* =========================================================
-   Ruwata 대화 시스템
-   CHAT_API_URL이 설정되어 있으면 Supabase Edge Function을 통해
-   Ollama Cloud AI 응답을 받고, 비어 있으면 테스트용 고정 응답으로 동작한다.
-   실제 AI 키는 Edge Function 시크릿에만 보관되며 이 파일에는 없다.
+   마을 NPC 대화 시스템
+
+   - Ruwata, Meira, Tarun, Raweran과 각각 대화할 수 있다.
+   - NPC의 역할/성격/지식은 meeting-npcs.js의 기존 임시 인물 정보를 그대로 쓴다.
+   - 대화는 NPC별 localStorage 키에 저장한다.
+   - Ruwata만 기존 클라우드 동기화/장기 기억 기능을 사용한다.
+   - CHAT_API_URL이 비어 있으면 테스트 응답으로 동작한다.
    ========================================================= */
 (function () {
   "use strict";
 
-  var npcData = {
-    ruwata: {
-      id: "ruwata",
-      name: "Ruwata",
-      displayName: "Ruwata (루와타)",
-      job: "전통 악기 제작자",
-      personality: "신중하고 호기심이 많음",
-      knowledge: ["수랄라(Surala)", "수타리(Sutari)"],
-      longTermMemory: [],
-      conversation: []
-    }
-  };
+  var CHAT_API_URL = "https://yzytuvsjsbmyxsybixru.supabase.co/functions/v1/chat";
+  var STORAGE_PREFIX = "nyekora-village:chat:v1:";
+  var DEFAULT_NPC_ID = "ruwata";
 
-  var ruwataData = npcData.ruwata;
-
-  // 대화 영구 저장(localStorage)과 기록관 자료 검색 모듈.
-  // 스크립트를 불러오지 못해도 아래 코드는 기존처럼 메모리 대화로 동작한다.
-  var CHAT_STORAGE_KEY = "nyekora-village:chat:v1:ruwata";
-  var NPC_ID = "ruwata";
   var chatStore = window.NyekoraChatStore || null;
   var loreLookup = window.NyekoraLore || null;
   var chatSync = window.NyekoraChatSync || null;
+
+  var chat = document.getElementById("ruwata-chat");
+  var chatClose = document.getElementById("ruwata-chat-close");
+  var chatMessages = document.getElementById("ruwata-chat-messages");
+  var chatForm = document.getElementById("ruwata-chat-form");
+  var chatInput = document.getElementById("ruwata-chat-input");
+  var chatTitle = document.getElementById("ruwata-chat-title");
+  var chatJob = document.getElementById("ruwata-chat-job");
+  var chatNote = document.getElementById("ruwata-chat-note") ||
+    document.querySelector(".ruwata-chat-note");
+  var chatInputLabel = document.querySelector('label[for="ruwata-chat-input"]');
+  var speechBubble = document.getElementById("ruwata-speech-bubble");
+  var npcMemoryEl = document.getElementById("npc-memory");
+
+  var CHAT_NOTE_DEFAULT = "대화는 이 브라우저에 저장됩니다. AI(Ollama Cloud)가 생성한 응답은 사실과 다를 수 있습니다.";
+
+  if (!chat || !chatClose || !chatMessages || !chatForm || !chatInput) {
+    console.warn("NPC 대화 UI 요소를 찾을 수 없습니다.");
+    return;
+  }
+
   var isSending = false;
   var isSummarizing = false;
-  var npcMemoryEl = document.getElementById("npc-memory");
+
+  var GREETINGS = {
+    ruwata: "안녕하세요. 저는 Ruwata입니다. 오늘도 악기를 다듬고 있어요.",
+    meira: "안녕하세요. 저는 Meira입니다. 오늘은 직물을 짜고 있어요.",
+    tarun: "안녕! 나는 Tarun이야. 강가에서 지내며 마을을 살피고 있어.",
+    raweran: "반갑네. 나는 Raweran일세. 마을의 옛이야기를 기억하고 있지."
+  };
+
+  function safeText(value) {
+    return value == null ? "" : String(value);
+  }
+
+  function normalizeProfile(raw) {
+    var source = raw || {};
+    var id = safeText(source.id || source.name).toLowerCase();
+    return {
+      id: id,
+      name: safeText(source.name || source.koName || id),
+      koName: safeText(source.koName || source.name || id),
+      displayName: safeText(source.displayName || source.name || id),
+      job: safeText(source.job),
+      personality: safeText(source.personality),
+      knowledge: Array.isArray(source.knowledge) ? source.knowledge.map(safeText).filter(Boolean) : [],
+      nameMeaning: safeText(source.nameMeaning),
+      lens: safeText(source.lens),
+      values: Array.isArray(source.values) ? source.values.map(safeText).filter(Boolean) : []
+    };
+  }
+
+  function fallbackProfiles() {
+    return [
+      {
+        id: "ruwata",
+        name: "Ruwata",
+        koName: "루와타",
+        displayName: "Ruwata (루와타)",
+        job: "전통 악기 제작자",
+        personality: "신중하고 호기심이 많음",
+        knowledge: ["수랄라(Surala)", "수타리(Sutari)", "목재와 소리", "악기 제작"],
+        nameMeaning: "ruwa(물) + wata(나무)",
+        lens: "재료와 소리",
+        values: ["검증", "장인성", "오래 쓰는 물건"]
+      },
+      {
+        id: "meira",
+        name: "Meira",
+        koName: "메이라",
+        displayName: "Meira (메이라)",
+        job: "직물 장인",
+        personality: "꼼꼼하고 실용적이며, 자기 의견을 분명히 말함",
+        knowledge: ["직물 제작", "염색", "문양", "의복 문화"],
+        nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
+        lens: "실과 옷감",
+        values: ["쓰임", "아름다움", "장인의 손"]
+      },
+      {
+        id: "tarun",
+        name: "Tarun",
+        koName: "타룬",
+        displayName: "Tarun (타룬)",
+        job: "강가 주민",
+        personality: "활발하고 직설적이며, 새로운 변화를 먼저 해 보려 함",
+        knowledge: ["강과 물가 생활", "계절 물때", "젊은 세대의 생활"],
+        nameMeaning: "tara(강) + -un (창작 어원 설정)",
+        lens: "강과 현장 경험",
+        values: ["현장 경험", "빠른 시도", "세대의 변화"]
+      },
+      {
+        id: "raweran",
+        name: "Raweran",
+        koName: "라웨란",
+        displayName: "Raweran (라웨란)",
+        job: "마을 장로",
+        personality: "신중하고 이야기를 좋아하며, 필요하면 변화도 검토함",
+        knowledge: ["옛 관습", "전통", "역사", "구전 지식"],
+        nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
+        lens: "구전과 관습",
+        values: ["기억", "설명 가능함", "세대 간 합의"]
+      }
+    ];
+  }
+
+  function loadProfiles() {
+    var api = window.NyekoraMeetingNpcs;
+    if (api && typeof api.list === "function") {
+      try {
+        var listed = api.list();
+        if (Array.isArray(listed) && listed.length) {
+          return listed.map(normalizeProfile).filter(function (profile) {
+            return !!profile.id;
+          });
+        }
+      } catch (error) {
+        console.warn("NPC 인물 정보를 읽지 못해 기본값을 사용합니다.", error);
+      }
+    }
+    return fallbackProfiles().map(normalizeProfile);
+  }
+
+  var profiles = loadProfiles();
+  var profileMap = {};
+  profiles.forEach(function (profile) {
+    profileMap[profile.id] = profile;
+  });
+
+  if (!profileMap[DEFAULT_NPC_ID] && profiles.length) {
+    profileMap[DEFAULT_NPC_ID] = profiles[0];
+  }
+
+  var activeNpcId = DEFAULT_NPC_ID;
+  var conversations = {};
+
+  function profileFor(id) {
+    return profileMap[id] || profileMap[DEFAULT_NPC_ID] || normalizeProfile({ id: id, name: id });
+  }
+
+  function activeProfile() {
+    return profileFor(activeNpcId);
+  }
+
+  function storageKey(id) {
+    return STORAGE_PREFIX + id;
+  }
+
+  function conversationFor(id) {
+    if (!Array.isArray(conversations[id])) conversations[id] = [];
+    return conversations[id];
+  }
+
+  function activeConversation() {
+    return conversationFor(activeNpcId);
+  }
+
+  function npcButtonFor(id) {
+    return document.getElementById(id);
+  }
+
+  // 저장된 대화를 NPC별로 복원한다.
+  profiles.forEach(function (profile) {
+    if (chatStore) {
+      var restored = chatStore.load(storageKey(profile.id));
+      conversations[profile.id] = restored.messages;
+      if (!restored.ok && chatNote) {
+        chatNote.textContent = "저장된 대화를 읽지 못했습니다. 원문은 브라우저의 :corrupt 백업에 보존했습니다.";
+      }
+    } else {
+      conversations[profile.id] = [];
+    }
+  });
+
+  // Ruwata 장기 기억 상태 (기존 기능 유지)
   var ruwataMemory = {
     summary: "",
     facts: [],
     lastSummarizedAt: "",
     summarizedCount: 0
   };
-
-  /*
-    대화 백엔드(Supabase Edge Function 경유 Ollama Cloud).
-    빈 문자열로 두면 예전처럼 테스트용 고정 응답으로 동작한다.
-  */
-  var CHAT_API_URL = "https://yzytuvsjsbmyxsybixru.supabase.co/functions/v1/chat";
-  var ruwataElement = document.getElementById("ruwata");
-  var speechBubble = document.getElementById("ruwata-speech-bubble");
-  var chat = document.getElementById("ruwata-chat");
-  var chatClose = document.getElementById("ruwata-chat-close");
-  var chatMessages = document.getElementById("ruwata-chat-messages");
-  var chatForm = document.getElementById("ruwata-chat-form");
-  var chatInput = document.getElementById("ruwata-chat-input");
-  var chatNote = document.querySelector(".ruwata-chat-note");
-  var CHAT_NOTE_DEFAULT = "대화는 이 브라우저에 저장됩니다. AI(Ollama Cloud)가 생성한 응답은 사실과 다를 수 있습니다.";
-
-  if (!ruwataElement || !speechBubble || !chat || !chatClose || !chatMessages || !chatForm || !chatInput) {
-    console.warn("Ruwata 대화 UI 요소를 찾을 수 없습니다.");
-    return;
-  }
-
-  // 페이지를 새로 열어도 이전 대화를 복원한다.
-  if (chatStore) {
-    var restored = chatStore.load(CHAT_STORAGE_KEY);
-    if (restored.messages.length) {
-      ruwataData.conversation = restored.messages;
-    }
-    if (!restored.ok && chatNote) {
-      chatNote.textContent = "저장된 대화를 읽지 못했습니다. 원문은 브라우저의 :corrupt 백업에 보존했습니다.";
-    }
-  }
-
-  ruwataElement.addEventListener("click", openChat);
-  chatClose.addEventListener("click", closeChat);
-  chatForm.addEventListener("submit", function (event) {
-    event.preventDefault();
-    sendMessage();
-  });
-
-  // 같은 브라우저의 다른 탭에서 대화가 바뀌면 현재 화면도 맞춘다.
-  if (chatStore) {
-    window.addEventListener("storage", function (event) {
-      if (event.key !== CHAT_STORAGE_KEY) return;
-      var reloaded = chatStore.load(CHAT_STORAGE_KEY);
-      ruwataData.conversation = reloaded.messages;
-      renderConversation();
-    });
-  }
 
   function memoryLabel() {
     var facts = Array.isArray(ruwataMemory.facts) ? ruwataMemory.facts : [];
@@ -591,12 +719,27 @@ var npcSchedules = {
 
   function updateMemoryDisplay() {
     var label = memoryLabel();
-    ruwataElement.dataset.memory = label;
-    if (npcMemoryEl) npcMemoryEl.textContent = label;
+    var button = npcButtonFor(DEFAULT_NPC_ID);
+    if (button) button.dataset.memory = label;
+    if (npcMemoryEl && activeNpcId === DEFAULT_NPC_ID) npcMemoryEl.textContent = label;
+  }
+
+  function setChatHeader(profile) {
+    if (chatTitle) chatTitle.textContent = profile.displayName || profile.name;
+    if (chatJob) chatJob.textContent = profile.job || "";
+    if (chatInput) chatInput.placeholder = (profile.name || "NPC") + "에게 말을 걸어 보세요";
+    if (chatInputLabel) chatInputLabel.textContent = (profile.name || "NPC") + "에게 보낼 메시지";
   }
 
   function updateChatNote(state) {
     if (!chatNote) return;
+
+    if (activeNpcId !== DEFAULT_NPC_ID) {
+      chatNote.className = "ruwata-chat-note";
+      chatNote.textContent = "이 대화는 이 브라우저에만 저장됩니다. AI(Ollama Cloud)가 생성한 응답은 사실과 다를 수 있습니다.";
+      return;
+    }
+
     var status = state && state.status ? state.status : "off";
     var base;
 
@@ -626,14 +769,14 @@ var npcSchedules = {
     }
 
     chatSync.init({
-      npcId: NPC_ID,
-      storageKey: CHAT_STORAGE_KEY,
+      npcId: DEFAULT_NPC_ID,
+      storageKey: storageKey(DEFAULT_NPC_ID),
       getMessages: function () {
-        return ruwataData.conversation.slice();
+        return conversationFor(DEFAULT_NPC_ID).slice();
       },
       onMessages: function (messages) {
-        ruwataData.conversation = messages.slice();
-        renderConversation();
+        conversations[DEFAULT_NPC_ID] = messages.slice();
+        if (activeNpcId === DEFAULT_NPC_ID) renderConversation();
       },
       onMemory: function (memory) {
         ruwataMemory = memory;
@@ -646,11 +789,11 @@ var npcSchedules = {
   function maybeSummarizeMemory() {
     if (!CHAT_API_URL || isSummarizing || !chatSync || !chatSync.setMemory) return;
 
-    var total = ruwataData.conversation.length;
+    var total = conversationFor(DEFAULT_NPC_ID).length;
     var already = ruwataMemory.summarizedCount || 0;
     if (total - already < 12) return;
 
-    var recent = ruwataData.conversation.slice(-60).map(function (message) {
+    var recent = conversationFor(DEFAULT_NPC_ID).slice(-60).map(function (message) {
       var role = message.role === "assistant" || message.speaker === "npc" ? "assistant" : "user";
       return {
         role: role,
@@ -671,6 +814,7 @@ var npcSchedules = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: "summarize",
+        npc: { id: DEFAULT_NPC_ID },
         memory: { summary: ruwataMemory.summary || "", facts: ruwataMemory.facts || [] },
         messages: recent
       }),
@@ -699,42 +843,100 @@ var npcSchedules = {
 
   startChatSync();
 
-  function openChat() {
-    chat.classList.remove("hidden");
-    ruwataElement.classList.add("chat-open");
-    speechBubble.setAttribute("aria-hidden", "false");
+  // 각 NPC 버튼을 누르면 해당 NPC와의 대화를 연다.
+  document.querySelectorAll(".npc").forEach(function (button) {
+    var id = button.dataset.npcId;
+    if (!id || !profileMap[id]) return;
+    button.addEventListener("click", function () {
+      openChat(id);
+    });
+  });
 
-    if (ruwataData.conversation.length === 0) {
+  chatClose.addEventListener("click", closeChat);
+  chatForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    sendMessage();
+  });
+
+  // 같은 브라우저의 다른 탭에서 대화가 바뀌면 현재 화면도 맞춘다.
+  if (chatStore) {
+    window.addEventListener("storage", function (event) {
+      if (!event.key || event.key.indexOf(STORAGE_PREFIX) !== 0) return;
+      var id = event.key.slice(STORAGE_PREFIX.length);
+      if (!profileMap[id]) return;
+      var reloaded = chatStore.load(event.key);
+      conversations[id] = reloaded.messages;
+      if (id === activeNpcId) renderConversation();
+    });
+  }
+
+  function openChat(id) {
+    activeNpcId = profileMap[id] ? id : DEFAULT_NPC_ID;
+    var profile = activeProfile();
+
+    setChatHeader(profile);
+    updateChatNote(chatSync && chatSync.status ? chatSync.status() : { status: "off" });
+
+    chat.classList.remove("hidden");
+    document.querySelectorAll(".npc").forEach(function (button) {
+      button.classList.remove("chat-open");
+    });
+    var button = npcButtonFor(activeNpcId);
+    if (button) button.classList.add("chat-open");
+    if (speechBubble) speechBubble.setAttribute("aria-hidden", "false");
+
+    renderConversation();
+    if (activeConversation().length === 0) {
       addGreetingMessage();
-    } else {
-      renderConversation();
     }
+
     window.setTimeout(function () { chatInput.focus(); }, 0);
   }
 
   function closeChat() {
     chat.classList.add("hidden");
-    ruwataElement.classList.remove("chat-open");
-    speechBubble.setAttribute("aria-hidden", "true");
+    document.querySelectorAll(".npc").forEach(function (button) {
+      button.classList.remove("chat-open");
+    });
+    if (speechBubble) speechBubble.setAttribute("aria-hidden", "true");
   }
 
   function renderConversation() {
     chatMessages.innerHTML = "";
-    ruwataData.conversation.forEach(function (message) {
+    activeConversation().forEach(function (message) {
       renderMessage(message);
     });
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }
 
-  function getVillageStateSnapshot() {
+  function getVillageStateSnapshot(profile) {
+    var snapshot = null;
     try {
       if (window.ruwataVillageState && window.ruwataVillageState.getSnapshot) {
-        return window.ruwataVillageState.getSnapshot();
+        snapshot = window.ruwataVillageState.getSnapshot();
       }
     } catch (err) {
       console.warn("마을 상태를 읽지 못했습니다.", err);
     }
-    return null;
+
+    var status = "";
+    if (profile.id === DEFAULT_NPC_ID && snapshot) {
+      status = snapshot.status || "";
+    } else {
+      var button = npcButtonFor(profile.id);
+      status = button && button.dataset.status ? button.dataset.status : "";
+    }
+
+    var activity = profile.id === DEFAULT_NPC_ID && snapshot
+      ? (snapshot.activity || "")
+      : status;
+
+    return {
+      time: snapshot ? snapshot.time : "",
+      period: snapshot ? snapshot.period : "",
+      status: status,
+      activity: activity
+    };
   }
 
   // 질문과 관련된 기록관 항목만 고른다. (Rejected·reference-not-lore 제외)
@@ -785,9 +987,9 @@ var npcSchedules = {
     return false;
   }
 
-  // Supabase Edge Function을 통해 Ollama Cloud에 대화를 요청한다.
-  function requestRuwataReply(loreResult) {
-    var history = ruwataData.conversation.slice(-16).map(function (message) {
+  function requestNpcReply(loreResult) {
+    var profile = activeProfile();
+    var history = activeConversation().slice(-16).map(function (message) {
       return {
         role: message.role === "assistant" || message.speaker === "npc" ? "assistant" : "user",
         content: String(message.text || message.content || "").slice(0, 1000)
@@ -812,11 +1014,27 @@ var npcSchedules = {
       }
     }
 
-    var body = { messages: history, state: getVillageStateSnapshot() };
+    var body = {
+      messages: history,
+      state: getVillageStateSnapshot(profile),
+      npc: {
+        id: profile.id,
+        name: profile.name,
+        koName: profile.koName,
+        displayName: profile.displayName,
+        job: profile.job,
+        personality: profile.personality,
+        knowledge: profile.knowledge,
+        nameMeaning: profile.nameMeaning,
+        lens: profile.lens,
+        values: profile.values
+      }
+    };
     if (loreResult && loreResult.payload && loreResult.payload.length) {
       body.lore = loreResult.payload;
     }
-    if (ruwataMemory.summary || (ruwataMemory.facts && ruwataMemory.facts.length)) {
+    if (profile.id === DEFAULT_NPC_ID &&
+      (ruwataMemory.summary || (ruwataMemory.facts && ruwataMemory.facts.length))) {
       body.memory = {
         summary: ruwataMemory.summary || "",
         facts: (ruwataMemory.facts || []).slice(0, 8)
@@ -874,17 +1092,17 @@ var npcSchedules = {
     // CHAT_API_URL이 비어 있으면 예전처럼 테스트 응답으로 동작한다.
     if (!CHAT_API_URL) {
       window.setTimeout(function () {
-        var testResponse = createTestResponse(text, loreResult); // TEST RESPONSE ONLY
+        var testResponse = createTestResponse(text, loreResult);
         addNpcMessage(testResponse, loreResult.refs);
         finishSending();
       }, 650);
       return;
     }
 
-    requestRuwataReply(loreResult).then(function (reply) {
+    requestNpcReply(loreResult).then(function (reply) {
       addNpcMessage(reply, loreResult.refs);
     }).catch(function (err) {
-      console.error("Ruwata AI 응답 실패:", err);
+      console.error("NPC AI 응답 실패:", err);
       handleReplyError(err);
     }).finally(function () {
       finishSending();
@@ -960,12 +1178,13 @@ var npcSchedules = {
   }
 
   function addGreetingMessage() {
+    var profile = activeProfile();
     var greeting = {
-      id: "ruwata-greeting-v1",
+      id: "greeting-" + profile.id,
       speaker: "npc",
       role: "assistant",
-      name: ruwataData.displayName,
-      text: "안녕하세요. 저는 Ruwata입니다. 오늘도 악기를 다듬고 있어요.",
+      name: profile.displayName,
+      text: GREETINGS[profile.id] || ("안녕하세요. 저는 " + profile.displayName + "입니다. " + profile.job + "입니다."),
       createdAt: new Date().toISOString(),
       refs: []
     };
@@ -978,11 +1197,14 @@ var npcSchedules = {
 
   function addNpcMessage(text, refs) {
     appendToConversation(makeChatMessage("npc", text, refs || []));
-    window.setTimeout(maybeSummarizeMemory, 1500);
+    if (activeNpcId === DEFAULT_NPC_ID) {
+      window.setTimeout(maybeSummarizeMemory, 1500);
+    }
   }
 
   function makeChatMessage(speaker, text, refs) {
-    var name = speaker === "npc" ? ruwataData.displayName : "사용자";
+    var profile = activeProfile();
+    var name = speaker === "npc" ? profile.displayName : "사용자";
     if (chatStore && chatStore.makeMessage) {
       return chatStore.makeMessage(speaker, text, refs, name);
     }
@@ -998,33 +1220,37 @@ var npcSchedules = {
   }
 
   function appendToConversation(message) {
-    ruwataData.conversation.push(message);
+    var npcId = activeNpcId;
+    var list = conversationFor(npcId);
+    list.push(message);
 
     if (!chatStore) {
       renderMessage(message);
       chatMessages.scrollTop = chatMessages.scrollHeight;
-      if (chatSync && chatSync.schedule) chatSync.schedule();
+      if (npcId === DEFAULT_NPC_ID && chatSync && chatSync.schedule) chatSync.schedule();
       return;
     }
 
-    var result = chatStore.append(CHAT_STORAGE_KEY, NPC_ID, message);
+    var result = chatStore.append(storageKey(npcId), npcId, message);
 
     if (result.ok) {
       // 저장소에 이미 있던 메시지와 메모리 메시지를 합쳐 중복을 막는다.
-      var merged = chatStore.dedupe(ruwataData.conversation.concat(result.messages));
-      ruwataData.conversation = merged;
+      var merged = chatStore.dedupe(list.concat(result.messages));
+      conversations[npcId] = merged;
 
       // 저장소가 비워졌거나 일부만 남아 있으면 메모리의 기록도 다시 저장한다.
       if (merged.length > result.messages.length) {
-        chatStore.save(CHAT_STORAGE_KEY, NPC_ID, merged);
+        chatStore.save(storageKey(npcId), npcId, merged);
       }
 
-      if (chatSync && chatSync.schedule) chatSync.schedule();
+      if (npcId === DEFAULT_NPC_ID && chatSync && chatSync.schedule) chatSync.schedule();
 
-      if (result.added) {
-        renderMessage(result.added);
-      } else {
-        renderConversation();
+      if (activeNpcId === npcId) {
+        if (result.added) {
+          renderMessage(result.added);
+        } else {
+          renderConversation();
+        }
       }
     } else {
       // 저장에 실패해도 이번 실행 중 대화는 메모리에 남긴다.
@@ -1035,7 +1261,9 @@ var npcSchedules = {
       renderMessage(message);
     }
 
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    if (activeNpcId === npcId) {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
   }
 
   function renderMessage(message) {
@@ -1118,7 +1346,7 @@ var npcSchedules = {
   }
 
 
-  function setSpeechBubble(text) { speechBubble.textContent = text; }
+  function setSpeechBubble(text) { if (speechBubble) speechBubble.textContent = text; }
 
   function setChatDisabled(disabled) {
     chatInput.disabled = disabled;
@@ -1141,7 +1369,8 @@ var npcSchedules = {
 
     var normalized = userText.toLowerCase();
     if (normalized.includes("이름") || normalized.includes("누구")) {
-      return "저는 Ruwata입니다. ruwa는 물, wata는 나무를 뜻해요.";
+      var profile = activeProfile();
+      return "저는 " + profile.displayName + "입니다. " + profile.nameMeaning + ".";
     }
     if (normalized.includes("악기") || normalized.includes("수랄라") || normalized.includes("수타리")) {
       return "저는 수랄라와 수타리의 소리를 살피며 전통 악기를 만들고 있어요.";
@@ -1174,15 +1403,30 @@ var npcSchedules = {
       ruwataMemory = next;
       updateMemoryDisplay();
     }
-
-    ruwataData.longTermMemory.push({ content: fact, createdAt: new Date().toISOString() });
   }
 
+  var ruwataNpcState = {
+    id: "ruwata",
+    name: "Ruwata",
+    displayName: "Ruwata (루와타)",
+    job: "전통 악기 제작자",
+    personality: "신중하고 호기심이 많음",
+    knowledge: ["수랄라(Surala)", "수타리(Sutari)"],
+    longTermMemory: []
+  };
+
+  // 다른 모듈이 npc.conversation을 읽을 때도 항상 최신 대화를 보도록 한다.
+  Object.defineProperty(ruwataNpcState, "conversation", {
+    get: function () {
+      return conversationFor(DEFAULT_NPC_ID);
+    }
+  });
+
   window.ruwataConversationState = {
-    npc: ruwataData,
+    npc: ruwataNpcState,
     addLongTermMemory: addLongTermMemory,
     getMessages: function () {
-      return ruwataData.conversation.slice();
+      return conversationFor(DEFAULT_NPC_ID).slice();
     },
     getMemory: function () {
       return {
@@ -1198,9 +1442,9 @@ var npcSchedules = {
     },
     reload: function () {
       if (!chatStore) return;
-      var result = chatStore.load(CHAT_STORAGE_KEY);
-      ruwataData.conversation = result.messages;
-      renderConversation();
+      var result = chatStore.load(storageKey(DEFAULT_NPC_ID));
+      conversations[DEFAULT_NPC_ID] = result.messages;
+      if (activeNpcId === DEFAULT_NPC_ID) renderConversation();
     }
   };
 })();
