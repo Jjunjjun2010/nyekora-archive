@@ -89,8 +89,8 @@ function hist(id){const L=DB.log.filter(l=>l.id===id).reverse();return `<details
 function revert(n){const l=DB.log.find(x=>x.n===n);if(!l||!l.b)return;const b=cur(l.id);commit("revert",l.id,b,l.b,"이력 #"+n+" 수정 전 상태로 되돌림","되돌렸습니다.");route()}
 function openAct(a,id){if(isRO())return;MODE={a,id};route()}
 function panel(e){const A=ACT[MODE.a],er=MODE.err?`<p class="note err">${esc(MODE.err)}</p>`:"";
-if(MODE.a==="del")return `<form class="box" onsubmit="return doDel(event,'${e.id}')"><h3>삭제 확인</h3>${er}<p>‘${esc(e.t)}’를 삭제하시겠습니까? 삭제해도 기록은 지워지지 않고 관리 화면의 ‘삭제된 항목’에서 복구할 수 있습니다.</p><label>삭제 사유 (선택)<textarea id="r-why" rows="2" class="big" style="min-height:50px"></textarea></label><div class="bar"><button class="btn2 dg" type="submit">삭제 확인</button><button class="btn2" type="button" onclick="MODE=null;route()">취소</button></div></form>`;
-return `<form class="box" onsubmit="return doAct(event,'${e.id}')"><h3>${A.lab}</h3>${er}${MODE.a==="resolve"?'<label>해소 후 상태 <select id="r-to"><option value="Canon">Canon (확정)</option><option value="Proposal">Proposal (제안으로 정리)</option></select></label>':""}<label>${MODE.a==="resolve"?"해소 결과와 사유":"결정 사유 (선택)"}<textarea id="r-why" rows="3" class="big" style="min-height:70px"></textarea></label><div class="bar"><button class="btn" type="submit">${A.lab} 기록</button><button class="btn2" type="button" onclick="MODE=null;route()">취소</button></div></form>`}
+if(MODE.a==="del")return `<form class="box" onsubmit="return doDel(event,'${e.id}')"><h3>삭제 확인</h3>${er}<p>‘${esc(e.t)}’를 삭제하시겠습니까? 삭제해도 기록은 지워지지 않고 관리 화면의 ‘삭제된 항목’에서 복구할 수 있습니다.</p><label>삭제 사유 (선택)<textarea id="r-why" rows="2" class="big" style="min-height:50px" oninput="MODE.why=this.value">${esc(MODE.why||"")}</textarea></label><div class="bar"><button class="btn2 dg" type="submit">삭제 확인</button><button class="btn2" type="button" onclick="MODE=null;route()">취소</button></div></form>`;
+return `<form class="box" onsubmit="return doAct(event,'${e.id}')"><h3>${A.lab}</h3>${er}${MODE.a==="resolve"?`<label>해소 후 상태 <select id="r-to" onchange="MODE.to=this.value"><option value="Canon"${MODE.to!=="Proposal"?" selected":""}>Canon (확정)</option><option value="Proposal"${MODE.to==="Proposal"?" selected":""}>Proposal (제안으로 정리)</option></select></label>`:""}<label>${MODE.a==="resolve"?"해소 결과와 사유":"결정 사유 (선택)"}<textarea id="r-why" rows="3" class="big" style="min-height:70px" oninput="MODE.why=this.value">${esc(MODE.why||"")}</textarea></label><div class="bar"><button class="btn" type="submit">${A.lab} 기록</button><button class="btn2" type="button" onclick="MODE=null;route()">취소</button></div></form>`}
 function doAct(ev,id){ev.preventDefault();if(isRO()){FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return false}const why=$("#r-why").value.trim()||"사용자가 검토 후 공식 설정으로 승인함.";const e=cur(id),b=clone(e),n=clone(e),a=MODE.a;
 if(a==="revise"){n.rq=why;n.dec=ymd()+" 수정 요청: "+why}else{const to=a==="resolve"?$("#r-to").value:ACT[a].to;if(a==="resolve"&&n.conf)n.res=why;decide(n,to,ACT[a].lab,why);delete n.rq}
 commit(a,id,b,n,why,ACT[a].lab+"을(를) 기록했습니다.");MODE=null;route();return false}
@@ -109,13 +109,19 @@ ${e.conf?`<div class="box"><h3>${e.res?"해소된 충돌 이력":"충돌 내용 
 <div class="box"><h3>출처와 근거</h3><ul>${e.src.map(s=>`<li>${esc(SRC[s[0]]||s[0].replace("custom:",""))}<br><span class="lc">${esc(s[1])}</span></li>`).join("")}</ul>${e.hint?`<p class="lc">원 대화 근거: 미확인. ${esc(e.hint)}</p>`:""}</div>
 <div class="tags">${e.tags.map(t=>`<span>${esc(t)}</span>`).join("")}</div>${hist(e.id)}</main>`}
 function srow(s,i){const c=s[0].startsWith("custom:"),u=s[0]&&!c&&!SRC[s[0]];return `<div class="srow"><select aria-label="출처" onchange="fsync();route()"><option value="">출처 선택</option>${Object.keys(SRC).map(k=>`<option value="${k}"${s[0]===k?" selected":""}>${esc(SRC[k])}</option>`).join("")}${u?`<option value="${esc(s[0])}" selected>${esc(s[0])}</option>`:""}<option value="custom"${c?" selected":""}>직접 입력</option></select><input class="sl" aria-label="출처 위치" placeholder="위치(문서 쪽수, 메시지 등)" value="${esc(s[1])}"><button type="button" class="btn2" onclick="rmSrc(${i})">삭제</button>${c?`<input class="cs" aria-label="출처 이름" placeholder="출처 이름" value="${esc(s[0].slice(7))}">`:""}</div>`}
-function fsync(){if(!FM)return;const d=FM.d,g=i=>{const x=document.getElementById(i);return x?x.value:""};d.t=g("f-t").trim();d.claim=g("f-claim");d.ex=g("f-ex");d.c=g("f-c");d.s=g("f-s");d.v=+g("f-v");d.tags=g("f-tags").split(/[,，]/).map(x=>x.trim()).filter(Boolean);FM.why=g("f-why");d.src=[...document.querySelectorAll(".srow")].map(r=>{let v=r.querySelector("select").value;if(v==="custom")v="custom:"+(r.querySelector(".cs")?r.querySelector(".cs").value.trim():"");return[v,r.querySelector(".sl").value]})}
+function fsync(){if(!FM)return;const d=FM.d,g=i=>{const x=document.getElementById(i);return x?x.value:""};d.t=g("f-t").trim();d.claim=g("f-claim");d.ex=g("f-ex");d.c=g("f-c");d.s=g("f-s");d.v=+g("f-v");d.tags=g("f-tags").split(/[,，]/).map(x=>x.trim()).filter(Boolean);FM.why=g("f-why");d.src=[...document.querySelectorAll(".srow")].map(r=>{let v=r.querySelector("select").value;if(v==="custom")v="custom:"+(r.querySelector(".cs")?r.querySelector(".cs").value.trim():"");return[v,r.querySelector(".sl").value]});draftSave()}
+// 편집 초안 보관: 입력값을 즉시 FM.d로 옮겨 세션 스토리지에 남긴다. 화면이 어떤 이유로 다시 그려지거나
+// 새로 고침돼도(같은 탭) 입력이 "수정 전"으로 되돌아가지 않는다. 취소나 저장 성공 시 지운다.
+const DRAFTKEY="nyekora-archive:v1:draft";
+function draftSave(){if(!FM)return;try{sessionStorage.setItem(DRAFTKEY,JSON.stringify({key:FM.o?FM.o.id:"new",d:FM.d,why:FM.why}))}catch(x){}}
+function draftClear(){try{sessionStorage.removeItem(DRAFTKEY)}catch(x){}}
+function draftLoad(key){try{const raw=sessionStorage.getItem(DRAFTKEY);if(!raw)return null;const s=JSON.parse(raw);return s&&s.key===key&&s.d?s:null}catch(x){return null}}
 function addSrc(){fsync();FM.d.src.push(["",""]);route()}
 function rmSrc(i){fsync();FM.d.src.splice(i,1);route()}
-function formView(e){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 읽기 전용</div><h2>읽기 전용</h2><p class="note">공식 기록관은 개발자만 수정할 수 있습니다. 방문자는 열람만 가능합니다.</p></main>`;if(!FM){const d=e?clone(e):{id:"n-"+Date.now().toString(36),t:"",c:"language",s:"Proposal",v:2,lg:"ko",tags:[],claim:"",src:[],ex:""};FM={o:e?clone(e):null,d,why:"",err:""}}
+function formView(e){if(isRO())return `<main><div class="crumb"><a href="#">처음</a> / 읽기 전용</div><h2>읽기 전용</h2><p class="note">공식 기록관은 개발자만 수정할 수 있습니다. 방문자는 열람만 가능합니다.</p></main>`;if(!FM){const d0=e?clone(e):{id:"n-"+Date.now().toString(36),t:"",c:"language",s:"Proposal",v:2,lg:"ko",tags:[],claim:"",src:[],ex:""};let d=d0,why="",restored=null;if(e&&(restored=draftLoad(e.id))){d=restored.d;why=restored.why||""}FM={o:e?clone(e):null,d,why,err:"",restored:!!restored}}
 const d=FM.d,o=(x,v)=>`<option value="${x}"${v===x?" selected":""}>`;
-return `<main><div class="crumb"><a href="#">처음</a> / ${e?`<a href="#${e.id}">${esc(e.t)}</a> / 편집`:"새 설정"}</div><h2>${e?"설정 편집":"새 설정 추가"}</h2>${FM.err?`<p class="note err">${esc(FM.err)}</p>`:""}
-<form class="fm" onsubmit="return fsave(event)"><label>제목<input id="f-t" value="${esc(d.t)}"></label>
+return `<main><div class="crumb"><a href="#">처음</a> / ${e?`<a href="#${e.id}">${esc(e.t)}</a> / 편집`:"새 설정"}</div><h2>${e?"설정 편집":"새 설정 추가"}</h2>${FM.err?`<p class="note err">${esc(FM.err)}</p>`:""}${FM.restored?'<p class="note">이 탭에서 저장하지 않고 나갔던 입력 내용을 복원했습니다. 버리려면 아래 ‘취소’를 눌러 주세요.</p>':""}
+<form class="fm" onsubmit="return fsave(event)" oninput="fsync()" onchange="fsync()"><label>제목<input id="f-t" value="${esc(d.t)}"></label>
 <label>설명 (기록 원문)<textarea id="f-claim" rows="8">${esc(d.claim)}</textarea></label><label>예시 (선택)<textarea id="f-ex" rows="2">${esc(d.ex||"")}</textarea></label>
 <div class="row2"><label>분야<select id="f-c">${Object.keys(CATS).map(k=>o(k,d.c)+CATS[k]+"</option>").join("")}</select></label>
 <label>설정 상태<select id="f-s">${ST.map(s=>o(s,d.s)+s+" · "+SL[s]+"</option>").join("")}</select></label>
@@ -123,14 +129,14 @@ return `<main><div class="crumb"><a href="#">처음</a> / ${e?`<a href="#${e.id}
 <label>태그 (쉼표로 구분)<input id="f-tags" value="${esc(d.tags.join(", "))}"></label>
 <fieldset><legend>출처와 근거</legend>${d.src.map(srow).join("")}<button type="button" class="btn2" onclick="addSrc()">＋ 출처 추가</button></fieldset>
 <label>변경 사유 (상태를 바꾸거나 Canon으로 새로 추가할 때 필수)<textarea id="f-why" rows="2">${esc(FM.why)}</textarea></label>
-<div class="bar"><button class="btn" type="submit">저장</button><a class="btn2" href="#${e?e.id:""}">취소</a></div></form></main>`}
+<div class="bar"><button class="btn" type="submit">저장</button><a class="btn2" href="#${e?e.id:""}" onclick="draftClear()">취소</a></div></form></main>`}
 function fsave(ev){ev.preventDefault();if(isRO()){FM=null;FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return false}fsync();const d=FM.d,o=FM.o,why=FM.why.trim(),sc=(o&&o.s!==d.s)||(!o&&d.s==="Canon");let er="";
 d.src=d.src.filter(s=>s[0]||s[1]);
 if(!d.t)er="제목을 입력하세요.";else if(!d.claim.trim())er="설명을 입력하세요.";else if(d.src.some(s=>!s[0]||s[0]==="custom:"))er="출처를 선택하거나 이름을 입력하세요.";else if(sc&&!why)er="상태를 정할 때는 변경 사유를 적어 주세요.";
 if(er){FM.err=er;route();return false}
 const b=o?clone(o):null,n=clone(d);delete n.rq;if(sc)decide(n,d.s,o?"상태 변경":"새 설정 확정",why);
-if(b&&JSON.stringify(b)===JSON.stringify(n)){FL="변경된 내용이 없습니다.";FM=null;go(n.id);return false}
-commit(!o?"create":sc?"status":"edit",n.id,b,n,why,"저장했습니다.");FM=null;go(n.id);return false}
+if(b&&JSON.stringify(b)===JSON.stringify(n)){FL="변경된 내용이 없습니다.";draftClear();FM=null;go(n.id);return false}
+commit(!o?"create":sc?"status":"edit",n.id,b,n,why,"저장했습니다.");draftClear();FM=null;go(n.id);return false}
 const bk=()=>JSON.stringify({app:"nyekora-archive",ver:1,seedVer:SEEDVER,exportedAt:now(),db:DB},null,1);
 function copyTA(){const t=$("#bk");if(!t)return;t.select();try{navigator.clipboard.writeText(t.value).then(()=>{FL="복사했습니다.";}).catch(()=>{})}catch(x){}try{document.execCommand("copy")}catch(x){}}
 function showBk(v){MG.view=v;route()}
@@ -434,5 +440,7 @@ async function notifyRefreshLogs(){
 window.priorityRefresh=function(){route()};
 $("#foot").innerHTML=`<p><b>자료 출처 안내.</b> 현재 기록은 대화 일부와 정리 문서에서 가져왔습니다. 원본 대화 전체와 이미지 원본은 아직 확인되지 않았고, 2차 자료만 근거인 내용은 Canon으로 표시하지 않습니다. 기록 원문은 원본 언어 그대로 보여 줍니다.</p><p>이 시제품에는 예시용으로 지어낸 설정이 없습니다. 항목 제목과 분야 배정은 찾아보기 편하도록 붙인 이름표이며 설정이 아닙니다.</p><p>편집한 내용은 이 브라우저에 저장되고, ☁ 클라우드에 로그인하면 내 계정에도 저장됩니다. 사이트 파일 속 원본 데이터는 바뀌지 않습니다. 관리 화면에서 백업을 복사해 두세요.</p>`;
 addEventListener("hashchange",()=>{F="";MODE=null;FM=null;MG={};route();scrollTo(0,0)});
+// 편집 중(초안 FM/MODE이 열려 있을 때) 창을 실제로 닫거나 새로 고침하면 확인 창을 띄운다.
+addEventListener("beforeunload",ev=>{if((FM||MODE)&&!isRO()){ev.preventDefault();ev.returnValue=""}});
 load();rebuild();route();
 if(window.runSeedSwap)runSeedSwap().then(function(){if(window.cloudInit)cloudInit()});else if(window.cloudInit)cloudInit();

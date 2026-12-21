@@ -31,6 +31,10 @@
   var hasLocal = function (d) { return Object.keys(d.ent).length + Object.keys(d.del).length + d.log.length > 0; };
   var valid = function (d) { return d && d.v === 1 && d.ent && typeof d.ent === "object" && d.del && typeof d.del === "object" && Array.isArray(d.log); };
   var unwrap = function (x) { return x && x.db ? x.db : x; };
+  // 편집 초안(설정 편집 폼 FM / 결정 패널 MODE)이 열려 있는지. 열려 있으면 화면을 다시 그리거나
+  // 클라우드 내용으로 덮어쓰지 않는다. Supabase 인증 클라이언트는 탭이 다시 보일 때마다
+  // visibilitychange 리스너에서 SIGNED_IN/TOKEN_REFRESHED 을 다시 발생시키므로 이 가드가 필요하다.
+  function draftOpen() { try { return !!(typeof FM !== "undefined" && (FM || MODE)); } catch (e) { return false; } }
   function abkData(why, data) {
     try {
       var a = JSON.parse(localStorage.getItem(KB_) || "[]");
@@ -107,6 +111,7 @@
   // 방문자용: 소유자의 공식 기록관을 읽기 전용으로 불러온다.
   async function loadPublic() {
     if (!CL.sb) return;
+    if (draftOpen()) return;
     if (!CL.ownerUid) {
       setS("readonly", "공식 기록관을 찾는 중입니다. supabase/setup_public_read.sql 실행 여부를 확인해 주세요.");
       return;
@@ -165,6 +170,7 @@
   }
 
   async function pull() {
+    if (draftOpen()) return;
     if (!CL.owner) return loadPublic();
     CL.lastPull = Date.now(); setS("syncing", "불러오는 중…");
     var r = await CL.sb.from("nyekora_archive").select("data,version,updated_at").eq("owner_id", CL.uid).maybeSingle();
@@ -240,13 +246,20 @@
     CL.on = true;
     await resolveOwner();
 
+    // 같은 사용자의 중복 인증 이벤트(토큰 갱신, 탭 복귀 시 _recoverAndRefresh가 다시 쏘는 SIGNED_IN)는
+    // 무시한다. 무시하지 않으면 다른 창을 클릭했다 돌아올 때마다 route()/pull() 이 돌아 편집 중 입력이
+    // "수정 전" 내용으로 되돌아간다.
     function applySession(session) {
       var user = session && session.user ? session.user : null;
       var owner = !!(user && isOwnerEmail(user.email));
+      var uid = user ? user.id : null;
+      if (uid === CL.lastUid && owner === CL.lastOwner) return;
+      CL.lastUid = uid; CL.lastOwner = owner;
       CL.owner = owner;
       CL.readOnly = !owner;
-      CL.uid = user ? user.id : null;
+      CL.uid = uid;
       CL.email = user ? (user.email || "") : "";
+      if (draftOpen()) return; // 편집 초안이 열려 있으면 화면을 다시 그리지 않는다
       if (owner) { setS("syncing", "내 기록관을 확인하는 중…"); q(pull); }
       else q(loadPublic);
       try { route(); } catch (e) {}
@@ -256,6 +269,7 @@
       if (ev === "SIGNED_OUT") {
         CL.owner = false; CL.readOnly = true; CL.uid = null; CL.email = "";
         CL.conflict = null; CL.ver = 0;
+        CL.lastUid = null; CL.lastOwner = null;
         q(loadPublic);
         try { route(); } catch (e) {}
         return;
@@ -350,6 +364,7 @@
     try { await CL.sb.auth.signOut(); } catch (e) {}
     CL.uid = null; CL.email = ""; CL.conflict = null; CL.ver = 0;
     CL.owner = false; CL.readOnly = true;
+    CL.lastUid = null; CL.lastOwner = null;
     route();
     q(loadPublic);
   };
