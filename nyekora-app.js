@@ -158,14 +158,15 @@ ${MG.imp?`<div class="box"><p>이 백업으로 복구하면 지금의 편집 내
 <h3>HTML 원본으로 되돌리기</h3>${MG.reset?`<div class="box"><p>모든 편집 내용과 이력을 지우고 HTML에 내장된 원본 데이터로 돌아갑니다. 지금 상태는 자동 백업에 먼저 저장됩니다.</p><div class="bar"><button class="btn2 dg" onclick="doReset()">초기화 확인</button><button class="btn2" onclick="MG.reset=false;route()">취소</button></div></div>`:'<div class="bar"><button class="btn2 dg" onclick="MG.reset=true;route()">원본으로 되돌리기…</button></div>'}</main>`}
 function route(){
 const h=location.hash.slice(1);let html;
-$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#notify" ${h==="notify"?'aria-current="page"':""}>🔔 알림</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
+$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
 const e=E.find(x=>x.id===h),ee=h.startsWith("edit-")?E.find(x=>x.id===h.slice(5)):null;
-const known=!!e||!!ee||["new","manage","cloud","search","all","priority","notify","meetings"].includes(h)||!!CATS[h]||h==="";
+const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora","notify","meetings"].includes(h)||!!CATS[h]||h==="";
 if(h==="new")html=formView(null);
 else if(ee)html=formView(ee);
 else if(h==="manage")html=manage();
 else if(h==="priority")html=window.NyekoraPriority?NyekoraPriority.renderView(E,{sourceLabel:"현재 기록관 데이터"}):'<main><p class="note err">우선순위 분석기를 불러오지 못했습니다. index.html의 priority-analyzer.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="cloud")html=window.cloudView?cloudView():home();
+else if(h==="sulora")html=window.NyekoraSulora?NyekoraSulora.renderView():'<main><div class="crumb"><a href="#">처음</a> / 술로라 변환기</div><h2>술로라 변환기</h2><p class="note err">변환기를 불러오지 못했습니다. index.html의 sulora-mapping.js · sulora-glyphs.js · sulora-converter.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="notify")html=notifyView(E);
 else if(h==="meetings")html=window.NyekoraMeetingArchive?NyekoraMeetingArchive.renderView():'<main><div class="crumb"><a href="#">처음</a> / NPC 회의록</div><h2>NPC 회의록</h2><p class="note">회의록 화면을 불러오지 못했습니다. index.html의 meeting-archive.js 스크립트를 확인해 주세요.</p><p class="note"><a href="village/index.html#meeting">마을에서 회의 열기</a></p></main>';
 else if(e)html=detail(e);
@@ -176,6 +177,7 @@ else html=home();
 const w=storeOk?"":'<div class="flash warn" role="alert">이 환경에서는 브라우저 저장이 되지 않습니다. 수정 내용은 새로고침하면 사라지니 관리 화면에서 백업을 복사해 두세요.</div>';
 const ro=isRO()?'<div class="flash warn" role="status">🔒 읽기 전용 — 공식 기록관은 개발자만 수정할 수 있습니다. 방문자는 실시간 열람만 가능합니다.</div>':'';
 $("#app").innerHTML=ro+w+(FL?`<div class="flash" role="status">${esc(FL)}</div>`:"")+html;FL="";
+if(h==="sulora"&&window.NyekoraSulora&&NyekoraSulora.wireView)NyekoraSulora.wireView();
 if(!known)location.hash="";
 document.title=(h==="priority"?"검토 우선순위 추천 · ":"")+(e?e.t+" · ":"")+"니에코라 기록관 · Nyekora Archive";
 }

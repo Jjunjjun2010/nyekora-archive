@@ -1,0 +1,45 @@
+/* sulora-converter.css — 술로라 변환기 탭 스타일 (기록관 기존 톤 유지) */
+
+#sulora-conv .sul-sub { font-size: 15px; font-weight: 500; color: #8a8272; margin-left: 8px; }
+#sulora-conv code { background: #f3eee2; border: 1px solid #e2dbca; border-radius: 5px; padding: 1px 6px; font-family: inherit; }
+
+#sulora-conv .sul-quickbar { margin: 10px 0 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#sulora-conv .sul-quickbar .sul-ins { font-size: 18px; min-width: 44px; line-height: 1.5; font-family: Georgia, "Times New Roman", serif; }
+
+#sulora-conv .sul-grid { display: grid; grid-template-columns: minmax(300px, 42%) 1fr; gap: 18px; align-items: start; }
+@media (max-width: 900px) { #sulora-conv .sul-grid { grid-template-columns: 1fr; } }
+
+#sulora-conv .sul-pane { background: #fffdf7; border: 1px solid #e2dbca; border-radius: 12px; padding: 12px 14px; min-width: 0; }
+#sulora-conv .sul-pane-title { font-size: 13px; color: #8a8272; margin-bottom: 8px; font-weight: 600; }
+
+#sulora-conv #sul-in {
+  width: 100%; min-height: 300px; resize: vertical; box-sizing: border-box;
+  background: #fffdf7; border: 1px solid #e2dbca; border-radius: 8px; padding: 12px;
+  font-family: "Noto Sans KR", Arial, sans-serif; font-size: 16px; line-height: 1.7; color: #2e2a22;
+}
+#sulora-conv #sul-in:focus { outline: 2px solid #d6b25e33; border-color: #d6b25e; }
+
+#sulora-conv .sul-out {
+  min-height: 300px; max-height: 70vh; overflow: auto; box-sizing: border-box;
+  background: #faf7ef; border: 1px solid #e2dbca; border-radius: 8px; padding: 10px;
+}
+#sulora-conv .sul-out svg.sul-convert-svg { width: 100%; height: auto; display: block; }
+#sulora-conv #sul-stat { margin-top: 8px; color: #b08a55; font-size: 12.5px; }
+#sulora-conv .sul-warn { margin-top: 4px; color: #c77e58; font-size: 12.5px; line-height: 1.6; }
+
+#sulora-conv .sul-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-top: 8px; }
+#sulora-conv .sul-legend-item {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+  background: #fffdf7; border: 1px solid #e2dbca; border-radius: 8px; padding: 6px 8px 4px;
+}
+#sulora-conv .sul-legend-item i { font-style: normal; font-size: 12px; color: #6b6152; letter-spacing: 0.05em; }
+
+#sulora-conv .sul-notes .sul-note-item {
+  background: #fdf6e9; border: 1px solid #ecd9b0; border-radius: 8px;
+  padding: 10px 12px; margin: 8px 0; font-size: 13px; line-height: 1.65;
+}
+#sulora-conv .sul-notes .sul-note-item b { color: #a4740f; display: block; margin-bottom: 3px; }
+#sulora-conv .sul-notes .sul-note-item div { color: #6b5f47; }
+#sulora-conv .sul-notes .sul-note-item.sul-ok { background: #eefeec; border-color: #b9d9b4; }
+#sulora-conv .sul-notes .sul-note-item.sul-ok b { color: #2f7d33; }
+#sulora-conv .sul-notes .sul-note-item.sul-ok div { color: #43623f; }
