@@ -11,11 +11,19 @@ const isRO=()=>!!(window.CL&&CL.readOnly&&!CL.owner);
 const badge=s=>`<span class="badge ${s}">${s} · ${SL[s]}</span>`;
 const cnt=s=>E.filter(e=>e.s===s).length;
 const nres=()=>E.filter(e=>e.conf&&e.res).length;
-function sbox(v){return `<form class="sb" role="search" onsubmit="return doSearch(event)"><input id="q" type="search" value="${esc(v)}" placeholder="설정 이름이나 내용을 검색" aria-label="검색"><button type="submit">검색</button></form>`}
+function sbox(v){return `<form class="sb" role="search"><input id="q" type="search" value="${esc(v)}" placeholder="설정 이름이나 내용을 검색" aria-label="검색"><button type="button" onclick="window.archiveSearchClick(this)">검색</button></form>`}
 function item(e){return `<a class="item" href="#${e.id}"><h3>${esc(e.t)} ${badge(e.s)}${e.localOnly?' <span class="badge Unknown">이 브라우저 전용</span>':""}${e.rq?' <span class="badge Proposal">수정 요청됨</span>':""}</h3><p>${esc(e.claim)}</p></a>`}
 function chips(a){return `<div class="chips" role="group" aria-label="상태별 보기"><button class="chip" aria-pressed="${F===""}" onclick="setF('')">전체</button>${ST.map(s=>`<button class="chip" aria-pressed="${F===s}" onclick="setF('${s}')">${s} (${a.filter(e=>e.s===s).length})</button>`).join("")}</div>`}
 function setF(s){F=s;route()}
-function doSearch(ev){ev.preventDefault();Q=$("#q").value.trim();if(location.hash==="#search")route();else location.hash="search";return false}
+function runArchiveSearch(input){
+Q=input.value.trim();
+try{sessionStorage.setItem("nyekora:search-query",Q)}catch(e){}
+if(location.hash==="#search")route();else location.hash="search";
+}
+window.archiveSearchClick=button=>runArchiveSearch(button.form.querySelector('input[type="search"]'));
+function doSearch(ev){ev.preventDefault();runArchiveSearch(ev.target.querySelector('input[type="search"]'));return false}
+try{Q=sessionStorage.getItem("nyekora:search-query")||""}catch(e){}
+document.addEventListener("submit",ev=>{if(ev.target.matches("form.sb[role='search']"))doSearch(ev)});
 function home(){
 return `<section class="hero"><svg class="step" width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><rect x="2" y="30" width="60" height="7" fill="#d6b25e"/><rect x="12" y="20" width="40" height="7" fill="#d6b25e"/><rect x="22" y="10" width="20" height="7" fill="#d6b25e"/><rect x="29" y="2" width="6" height="5" fill="#3cc1b3"/></svg>
 <h1>니에코라 기록관</h1><p>동남아시아풍 판타지 문명 니에코라의 설정을, 확정 여부와 출처와 함께 기록합니다.</p>${sbox("")}</section>
@@ -28,7 +36,7 @@ const a=F?arr.filter(e=>e.s===F):arr;
 return `<main><div class="crumb"><a href="#">처음</a> / ${esc(title)}</div><h2>${esc(title)}</h2>${sbox("")}${extra||""}${arr.length?chips(arr):""}${a.length?a.map(item).join(""):(arr.length?'<p class="note">조건에 맞는 항목이 없습니다.</p>':'<p class="note">자료 준비 중입니다. 아직 이 분야에 옮겨진 항목이 없습니다.</p>')}</main>`}
 function search(){
 const q=Q.toLowerCase();
-const r=q?E.filter(e=>[e.t,e.claim,e.ex||"",e.id,e.tags.join(" "),CATS[e.c],e.s,SL[e.s]].join(" ").toLowerCase().includes(q)):[];
+const r=q?E.filter(e=>[e.t,e.claim,e.ex||"",e.id,Array.isArray(e.tags)?e.tags.join(" "):"",CATS[e.c],e.s,SL[e.s]].join(" ").toLowerCase().includes(q)):[];
 return `<main><div class="crumb"><a href="#">처음</a> / 검색</div><h2>검색 결과</h2>${sbox(Q)}<p class="note">“${esc(Q)}” ${q?`검색 결과 ${r.length}개`:"검색어를 입력해 주세요."}. 현재 기록된 ${E.length}개 항목 안에서만 찾습니다.</p>${r.map(item).join("")}</main>`}
 const KEY="nyekora-archive:v1:db",KB="nyekora-archive:v1:autobackups",SEEDVER="2026-12-18-r1",SVKEY=KEY+":seedver",SYNCMETA="nyekora-archive:v1:sync";
 SRC["creator-decision-app"]="작성자 결정 (기록관 편집 기능)";
