@@ -37,6 +37,13 @@ window.SULORA_MAPPING = (function () {
     { id: "u", roman: "u", ipa: "/u/", vowel: true, mark: "v-u" },
   ];
 
+  /* 파찰음 (고유어에 없는 소리, 2026-12-22 확정) */
+  const AFFRICATES = [
+    // ty ≡ c, dy ≡ j — t/d에 받침 기호 + y 자음. Radya = r + d(받침) + y(부호x)
+    { id: "c", roman: "c", ipa: "/t\u0283/", digraph: "ty" },
+    { id: "j", roman: "j", ipa: "/d\u0292/", digraph: "dy" },
+  ];
+
   /* 장모음 표기 (기록관 관례: Bâsa â / Sûlora û / î·û = /iː·uː/) — CONVENTION */
   const LONG_CIRCUMFLEX = {
     "\u00E2": { base: "a", label: "aː" }, // â
@@ -68,7 +75,13 @@ window.SULORA_MAPPING = (function () {
       id: "coda-rule-confirmed",
       title: "받침 표기 규칙 — 확정",
       detail:
-        "음절 끝 자음은 자체 글자로 쓰고 그 위에 받침 부호를 얹습니다. 예) harat = h(부호 없음) + r(부호 없음) + t(위에 받침 부호), tulak = t(위에 물결) + l(부호 없음) + k(위에 받침 부호). 받침과 모음 부호는 동시에 쓰지 않습니다.",
+        "음절 끝 자음은 자체 글자로 쓰고 그 위에 받침 부호를 얹습니다. 어중에서도 모음을 가지지 않은 자음은 같습니다. 예) harat = h(부호 없음) + r(부호 없음) + t(위에 받침 부호), tulak = t(위에 물결) + l(부호 없음) + k(위에 받침 부호), Aksor = a(독립모음) + k(위에 받침) + s(o 부호) + r(위에 받침). 받침과 모음 부호는 동시에 쓰지 않습니다.",
+    },
+    {
+      id: "affricate-confirmed",
+      title: "파찰음 ty·dy ≡ c·j — 확정",
+      detail:
+        "고유어에 없는 파찰음은 ty(≡c), dy(≡j)로 적습니다. t/d를 받침 기호를 얹은 자체 글자로 쓰고 y를 다음 자음으로 둡니다. 예) Radya = r(부호 없음) + d(받침) + y(부호 없음). 로마자로 c, j를 입력해도 같은 결과가 나옵니다.",
     },
   ];
 
@@ -88,9 +101,9 @@ window.SULORA_MAPPING = (function () {
     },
     {
       id: "onsetless-consonant",
-      title: "무모음 어중 자음(n.ga의 n 등) — 잠정",
+      title: "단어 첫 무모음 자음(n.ga의 n 등) — 잠정",
       detail:
-        "모음을 가지지 않은 어중 자음(이스케이프 n.ga의 n처럼 다음 자음이 모음을 가지는 경우)은 부호 없는 자체 글자로 둡니다. 이 경우의 표기는 별도 확정 기록이 없어 잠정 처리합니다.",
+        "단어가 모음 없이 자음으로 시작하는 경우(이스케이프 n.ga의 n처럼 뒤에 또 자음이 오는 경우)는 부호 없는 자체 글자로 둡니다. 어중·어말 무모음 자음과 달리 이 위치의 표기는 별도 확정 기록이 없어 잠정 처리합니다.",
     },
     {
       id: "spacing-modes",
@@ -106,5 +119,5 @@ window.SULORA_MAPPING = (function () {
     },
   ];
 
-  return { LETTERS, LONG_CIRCUMFLEX, LONG_COLON, MULTI, ESCAPE_DOT, CONFIRMED, UNCONFIRMED };
+  return { LETTERS, AFFRICATES, LONG_CIRCUMFLEX, LONG_COLON, MULTI, ESCAPE_DOT, CONFIRMED, UNCONFIRMED };
 })();

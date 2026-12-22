@@ -7,8 +7,12 @@
  *  1) 공백·줄바꿈·문장부호는 그대로 보존.
  *  2) 조합 가능 토큰은 긴 표기 우선 (ny, ng).
  *  3) 마침표 이스케이프(n.g, n.y)는 조합을 강제로 분리.
- *  4) 음절 끝 자음 = 자체 글자 + 그 위 받침 부호 (2026-12-21 확정).
- *  5) 로마자 외 문자는 변환하지 않고 그대로 표시 (지원 외).
+ *  4) 무모음 자음 = 자체 글자 + 그 위 받침 부호 (2026-12-21/22 확정).
+ *     예) harat = h + r + t(받침), Aksor = a(독립모음) + k(받침) + s(o 부호) + r(받침)
+ *     단, 단어 첫 무모음 자음(이스케이프 n.ga의 n)은 부호 없는 글자 (잠정).
+ *  5) 파찰음 고유어 외 표기: ty/dy ≡ c/j (2026-12-22 확정)
+ *     d/t를 받침 기호와 함께 쓰고 y를 다음 자음으로 둔다. 예) Radya = r + d(받침) + y(부호x)
+ *  6) 로마자 외 문자는 변환하지 않고 그대로 표시 (지원 외).
  */
 window.NyekoraSulora = (function () {
   "use strict";
@@ -58,6 +62,12 @@ window.NyekoraSulora = (function () {
       let hit = null;
       for (const m of M.MULTI) if (s.startsWith(m.src, i)) { hit = m; break; } // 긴 표기 우선
       if (hit) { units.push({ kind: "c", id: hit.id, roman: hit.src }); i += hit.src.length; continue; }
+      const two = s.slice(i, i + 2);
+      if (two === "ty" || two === "dy") { // 파찰음 표기: t/d 받침 + y 자음 (≡ c/j, 2026-12-22 확정)
+        units.push({ kind: "cd", id: two[0], roman: two });
+        units.push({ kind: "c", id: "y", roman: two });
+        i += 2; continue;
+      }
       const ch = s[i];
       if (ch === M.LONG_COLON) { // ː → 직전 모음을 장모음으로
         const last = units[units.length - 1];
@@ -67,6 +77,11 @@ window.NyekoraSulora = (function () {
       }
       const L = M.LONG_CIRCUMFLEX[ch];
       if (L) { units.push({ kind: "v", id: L.base, long: true, roman: ch }); i += 1; continue; }
+      if (ch === "c" || ch === "j") { // c ≡ ty, j ≡ dy (2026-12-22 확정)
+        units.push({ kind: "cd", id: ch === "c" ? "t" : "d", roman: ch });
+        units.push({ kind: "c", id: "y", roman: ch });
+        i += 1; continue;
+      }
       const letter = M.LETTERS.find((l) => l.roman === ch);
       if (!letter) {
         stat.unknown.push({ word: word.src, ch });
@@ -123,13 +138,17 @@ window.NyekoraSulora = (function () {
       const nr = nextReal(i);
       if (nr && nr.kind === "v") {
         cells.push({ base: u.id, id: u.id, mark: null, long: false, vowelPending: true });
-      } else if (nr && nr.kind === "c") {
-        // 뒤에 또 자음(모음을 가진) → 무모음 어중 자음: 부호 없는 자체 글자 (잠정)
-        cells.push({ base: u.id, id: u.id, mark: null, long: false });
-      } else {
-        // 음절 끝 → 자체 글자 + 받침 부호  (2026-12-21 확정)
+      } else if (u.kind === "cd") {
+        // 파찰음 ty/dy의 첫 성분: 항상 받침 부호를 얹은 자체 글자 (2026-12-22 확정)
         cells.push({ base: u.id, id: u.id, mark: null, long: false, coda: true });
         stat.codaUsed = true;
+      } else if (u.kind === "c" && cells.length && !cells[cells.length - 1].unknown) {
+        // 앞에 완성된 음절이 있으면 어중 무모음 자음 = 받침  (Aksor: a + k위받침 + so + r위받침)
+        cells.push({ base: u.id, id: u.id, mark: null, long: false, coda: true });
+        stat.codaUsed = true;
+      } else {
+        // 단어 첫 무모음 자음 → 부호 없는 자체 글자 (잠정, n.ga의 n)
+        cells.push({ base: u.id, id: u.id, mark: null, long: false });
       }
     }
     return cells;
@@ -205,6 +224,14 @@ window.NyekoraSulora = (function () {
       '<div class="sul-note-item sul-ok"><b>✓ ' + escTxt(u.title) + "</b><div>" + escTxt(u.detail) + "</div></div>").join("");
     const unconfirmed = M.UNCONFIRMED.map((u) =>
       '<div class="sul-note-item"><b>⚠ ' + escTxt(u.title) + "</b><div>" + escTxt(u.detail) + "</div></div>").join("");
+    const affricateLegend = (M.AFFRICATES || []).map((a) => {
+      const g0 = G.baseInner(a.digraph === "ty" ? "t" : "d") + G.markPath("coda", "coda");
+      const g1 = G.baseInner("y");
+      return '<span class="sul-legend-item" title="' + escAttr((a.ipa || "") + " ≡ " + a.digraph) + '">' +
+        '<svg viewBox="-14 -76 320 318" width="56" height="56"><g transform="scale(0.5) skewX(' + G.STYLE.skew + ')">' +
+        g0 + '<g transform="translate(160 0)">' + g1 + "</g></g>" +
+        '</svg><i>' + escTxt(a.roman) + " (" + escTxt(a.digraph) + ")</i></span>";
+    }).join("");
     const legend = M.LETTERS.map((l) => {
       let inner;
       if (l.vowel && l.mark) inner = G.baseInner("a") + G.markPath(l.mark, "mark"); // 부호 모음: carrier + 부호
@@ -230,8 +257,8 @@ window.NyekoraSulora = (function () {
       '<div id="sul-out" class="sul-out" aria-live="polite"></div>' +
       '<div id="sul-stat" class="lc"></div><div id="sul-warn" class="sul-warn"></div></div>' +
       "</div>" +
-      '<div class="section"><h3>자모 · 로마자 대응표 (4차 마감 문자표)</h3><div class="sul-legend">' + legend + "</div></div>" +
-      '<div class="section sul-notes"><h3>확정된 대응 규칙 (2026-12-21 사용자 확정)</h3>' + confirmed +
+      '<div class="section"><h3>자모 · 로마자 대응표 (마감 문자표 + 확정 파찰음)</h3><div class="sul-legend">' + legend + affricateLegend + "</div></div>" +
+      '<div class="section sul-notes"><h3>확정된 대응 규칙 (2026-12-21~22 사용자 확정)</h3>' + confirmed +
       '<h3 style="margin-top:18px;">잠정(작업용) 구분 — 아직 기록되지 않은 항목</h3>' + unconfirmed + "</div>" +
       "</main>"
     );
