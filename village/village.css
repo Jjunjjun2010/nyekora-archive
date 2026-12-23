@@ -61,6 +61,41 @@ html, body {
 .path-h { left: 300px; top: 410px; width: 650px; height: 60px; }
 .path-v { left: 610px; top: 140px; width: 60px; height: 300px; }
 
+/* =========================================================
+   지형 레이어 (village-world.js의 terrain.features)
+   #stage의 맨 앞에 생성되어 길·광장·건물·나무·NPC보다 아래에 깔린다.
+   위치/크기는 데이터가 인라인으로 지정하며, 여기서는 외형만 정의한다.
+   ========================================================= */
+.terrain {
+  position: absolute;
+  /* 지형은 바닥 장식층이다. 클릭·포커스를 가로채지 않게 한다. */
+  pointer-events: none;
+}
+
+/* 강: 완만한 수로. parts 마디 방식(캡슐 조합)용 배경. */
+.terrain-river {
+  background: linear-gradient(180deg, #4fa9cf 0%, #3385ae 55%, #2a6f97 100%);
+  box-shadow:
+    inset 0 3px 10px rgba(255, 255, 255, 0.20),
+    inset 0 -6px 14px rgba(0, 0, 0, 0.22);
+}
+
+/* 경로(d)로 그리는 지형 SVG(산맥·언덕·강·습지): 스테이지 전체를 덮는다 */
+.terrain-svg {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 연못: 강보다 깊고 가만한 작은 못. 크기/위치는 데이터(x,y,w,h)가 지정한다 */
+.terrain-lake {
+  background: linear-gradient(180deg, #4f9cc4 0%, #3a86af 55%, #2c6f99 100%);
+  box-shadow:
+    inset 0 3px 10px rgba(255, 255, 255, 0.18),
+    inset 0 -6px 14px rgba(0, 0, 0, 0.22);
+}
+
 /* 중앙 광장 */
 .plaza {
   position: absolute;
@@ -161,6 +196,150 @@ html, body {
   left: 50%; top: 28px;
   width: 6px; height: 14px;
   background: var(--wood);
+  transform: translateX(-50%);
+}
+
+/* =========================================================
+   초목 (village-world.js의 vegetation)
+   마을 외곽 숲과 다양한 식생.
+   .veg는 위치(--x/--y)와 크기(--s)를 CSS 변수로 받는다.
+   y 좌표는 각 식물이 서 있는 지점이며, 크기는 아래(땋은 자리) 기준으로
+   확대된다(transform-origin: 50% 100%).
+   새 종류 추가: vegetation.kinds 항목 하나 + 여기 .veg-* 클래스 하나.
+   ========================================================= */
+.veg {
+  position: absolute;
+  /* 바닥 장식층: 클릭·포커스를 가로채지 않는다 */
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  transform: scale(var(--s, 1));
+}
+
+/* 야자: 기존 .tree와 같은 구조, 잎 색만 다른 톤(숲 밀도 표현용) */
+.veg-palm {
+  width: 34px; height: 34px;
+  left: var(--x); top: var(--y);
+  background: radial-gradient(circle at 45% 40%, #3a8a53 0%, #27703e 70%, #1c5a30 100%);
+  border-radius: 50%;
+  box-shadow: 0 16px 6px -4px rgba(0,0,0,0.25);
+}
+.veg-palm::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 26px;
+  width: 6px; height: 16px;
+  background: linear-gradient(180deg, #7a5230, #5a3a20);
+  border-radius: 3px;
+  transform: translateX(-50%);
+}
+
+/* 관목: 낮은 둥근 덤불 */
+.veg-bush {
+  width: 30px; height: 20px;
+  left: var(--x); top: var(--y);
+  background: radial-gradient(circle at 45% 65%, #45965e 0%, #2e6b42 75%);
+  border-radius: 50% 50% 44% 44%;
+  box-shadow: 0 5px 4px -2px rgba(0,0,0,0.22);
+}
+
+/* 양치/풀: 밝은 작은 풀다발 */
+.veg-fern {
+  width: 20px; height: 12px;
+  left: var(--x); top: var(--y);
+  background: radial-gradient(circle at 50% 80%, #5da866 0%, #3c8d58 70%);
+  border-radius: 70% 60% 50% 50% / 90% 90% 40% 40%;
+  box-shadow: 0 3px 3px -1px rgba(0,0,0,0.18);
+}
+.veg-fern::after {
+  content: "";
+  position: absolute;
+  left: 9px; top: -4px;
+  width: 12px; height: 10px;
+  background: #6db577;
+  border-radius: 60% 70% 50% 50%;
+  opacity: 0.85;
+}
+
+/* =========================================================
+   농경지·생활 지면 (village-world.js의 grounds)
+   지형 위, 길·건물보다 아래로 깔리는 사람이 만든 지면이다.
+   위치/크기는 데이터가 인라인으로 지정하며, 여기서는 외형만 정의한다.
+   새 지면 종류 추가: grounds.kind 항목 + 여기 .ground-* 클래스 하나.
+   ========================================================= */
+.ground {
+  position: absolute;
+  /* 지면은 바닥 요소다. 클릭·포커스를 가로채지 않는다 */
+  pointer-events: none;
+}
+
+/* 경작지: 강·습지 주변의 갈래 밭(수평 이랑) */
+.ground-farm {
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0 3px, transparent 3px 12px),
+    linear-gradient(180deg, #c8a061 0%, #a97f47 100%);
+  border: 2px solid rgba(90, 60, 26, 0.55);
+  border-radius: 5px;
+}
+
+/* 작은 밭: 가늘고 촘촘한 채소 이랑 */
+.ground-garden {
+  background:
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.08) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #b3925c 0%, #8f6c3d 100%);
+  border: 2px solid rgba(90, 60, 26, 0.5);
+  border-radius: 5px;
+}
+
+/* 과수원 지대: 밟힌 풀밭(위에 fruit 과수가 심긴다) */
+.ground-orchard {
+  background: linear-gradient(180deg, #6ba26f 0%, #558a5c 100%);
+  border: 2px solid rgba(46, 84, 50, 0.4);
+  border-radius: 8px;
+}
+
+/* 공터: 밟힌 흙 마당 */
+.ground-yard {
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255,255,255,0.10), transparent 60%),
+    linear-gradient(180deg, #c3aa74 0%, #a8895c 100%);
+  border: 2px solid rgba(90, 60, 26, 0.45);
+  border-radius: 10px;
+}
+
+/* 생활 공간을 잇는 작은 길: 본 길보다 가늘고 부드럽게 (경로 데이터 path-foot와 대응) */
+.path-foot {
+  border-radius: 999px;
+  opacity: 0.92;
+}
+
+/* 과수: 과수원의 과일나무(열매 점 + 잎 + 줄기) */
+.veg-fruit {
+  width: 38px; height: 38px;
+  left: var(--x); top: var(--y);
+  background: radial-gradient(circle at 45% 42%, #58a862 0%, #3d7e4c 65%, #2e6a3e 100%);
+  border-radius: 50%;
+  box-shadow: 0 18px 7px -4px rgba(0,0,0,0.25);
+}
+.veg-fruit::before {
+  content: "";
+  position: absolute;
+  left: 8px; top: 12px;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #e0915a;
+  box-shadow:
+    10px -4px 0 #d67f4a,
+    18px 6px 0 #e0915a,
+    8px 18px 0 #d67f4a,
+    16px 16px 0 #e0915a;
+}
+.veg-fruit::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 30px;
+  width: 6px; height: 15px;
+  background: linear-gradient(180deg, #7a5230, #5a3a20);
+  border-radius: 3px;
   transform: translateX(-50%);
 }
 

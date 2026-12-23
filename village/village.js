@@ -1,13 +1,309 @@
 (function () {
   "use strict";
 
+  /*
+    마을 배치 데이터 (village-world.js).
+    길, 광장, 건물, 나무, NPC, 이동 목적지, NPC 일과의 단일 출처이다.
+    이 데이터가 없으면 마을 지도를 만들 수 없으므로 나머지 초기화를 중단한다.
+  */
+  var WORLD = window.NyekoraVillageWorld || null;
+
+  if (!WORLD) {
+    console.error("니에코라 마을: village-world.js를 찾지 못했습니다. index.html에서 village.js보다 먼저 로드되어야 합니다.");
+    return;
+  }
+
   var stage = document.getElementById("stage");
   var infoPanel = document.getElementById("info-panel");
   var infoTitle = document.getElementById("info-title");
   var infoDesc = document.getElementById("info-desc");
   var infoClose = document.getElementById("info-close");
 
-  // NPC 관련 요소
+  /*
+    세계 데이터를 #stage 안에 생성한다.
+    생성되는 요소의 id, class, data-* 속성은 기존 정적 마크업과 동일하게 유지하며,
+    DOM 생성 순서(지형 → 지면(농경지·공터) → 흙길 → 광장 → 건물 → NPC → 나무 → 초목)도
+    기존 층위와 같게 유지한다. (나무·초목은 장식층으로 NPC보다 나중에 생성)
+  */
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
+  function createElement(tag, className) {
+    var node = document.createElement(tag);
+
+    if (className) {
+      node.className = className;
+    }
+
+    return node;
+  }
+
+  function setBoxGeometry(node, box) {
+    node.style.left = box.x + "px";
+    node.style.top = box.y + "px";
+    node.style.width = box.w + "px";
+    node.style.height = box.h + "px";
+  }
+
+  function renderTerrainPath(world, feature) {
+    /*
+      하나의 닫힌 경로(feature.d)로 그리는 지형(산맥·언덕·강·습지 등).
+      SVG path 하나면 곡선강둑·봉우리가 조각 없이 이어진다.
+      색은 데이터가 결정한다: feature.gradient(정지점 배열 {o, c})가 있으면
+      선형 그라디언트 defs를 만들어 채우고, 없으면 feature.fill 단색.
+      feature.stroke가 있으면 같은 경로에 물가선(외곽 강조)을 더한다.
+    */
+    var svg = document.createElementNS(SVG_NS, "svg");
+
+    svg.setAttribute("class", "terrain terrain-svg terrain-" + feature.type);
+
+    if (feature.id) {
+      svg.id = feature.id;
+    }
+
+    svg.setAttribute("viewBox", "0 0 " + world.stage.width + " " + world.stage.height);
+    svg.setAttribute("preserveAspectRatio", "none");
+
+    var defs = "";
+    var fill = feature.fill || "#3385ae";
+
+    if (Array.isArray(feature.gradient) && feature.gradient.length) {
+      var gradientId = "terrain-gradient-" + feature.id;
+
+      defs = '<defs><linearGradient id="' + gradientId + '" x1="0" y1="0" x2="0" y2="1">' +
+        feature.gradient.map(function (stop) {
+          return '<stop offset="' + stop.o + '" stop-color="' + stop.c + '"/>';
+        }).join("") +
+        '</linearGradient></defs>';
+      fill = "url(#" + gradientId + ")";
+    }
+
+    var strokeAttrs = feature.stroke
+      ? ' stroke="' + feature.stroke.color + '" stroke-width="' + (feature.stroke.width || 4) +
+        '" stroke-linejoin="round"'
+      : "";
+
+    svg.innerHTML =
+      defs +
+      '<path d="' + feature.d + '" fill="' + fill + '"' + strokeAttrs + '/>';
+
+    if (feature.label) {
+      svg.dataset.name = feature.label;
+    }
+
+    stage.appendChild(svg);
+  }
+
+  function renderTerrain(world) {
+    /*
+      지형 feature가 없으면 아무 것도 그리지 않는다.
+      지형은 길·건물보다 아래에 깔리도록(기존과 동일하게) #stage에 가장 먼저 생성한다.
+      레이어(layer)별 높낮이: 0 = 원경(산맥), 1 = 중경(언덕), 2 = 지상(물·저지대).
+      layer 오름차순으로 정렬해 그려 먼 지형이 가장 아래에 깔린다(원본 데이터는 수정하지 않는다).
+      d 경로 지형과 단순 사각(x,y,w,h) 지형(lake 등)을 모두 지원한다.
+      (이동 제약 walkable 처리는 이후 단계에서 붙인다)
+    */
+    var features = (world.terrain && world.terrain.features ? world.terrain.features : []).slice();
+
+    features.sort(function (a, b) {
+      return (a.layer == null ? 2 : a.layer) - (b.layer == null ? 2 : b.layer);
+    });
+
+    features.forEach(function (feature) {
+      if (feature.d) {
+        renderTerrainPath(world, feature);
+        return;
+      }
+
+      var node = createElement("div", "terrain terrain-" + feature.type);
+
+      if (feature.id) {
+        node.id = feature.id;
+      }
+
+      setBoxGeometry(node, feature);
+
+      // 물/원형 장소는 기본적으로 원형으로 그린다(직사각형 지형은 shape로 정의).
+      if (feature.type === "lake" || feature.type === "river" || feature.shape === "circle") {
+        node.style.borderRadius = "50%";
+      }
+
+      if (feature.label) {
+        node.dataset.name = feature.label;
+      }
+
+      stage.appendChild(node);
+    });
+  }
+
+  function renderGrounds(world) {
+    /*
+      농경지·과수원·작은 밭·공터 (village-world.js의 grounds).
+      지형 위, 길·건물보다 아래로 깔리는 사람이 만든 지면이다.
+      외형은 kind별 CSS 클래스(.ground-farm 등), 위치/크기는 데이터가 결정한다.
+    */
+    (world.grounds || []).forEach(function (ground) {
+      var node = createElement("div", "ground ground-" + ground.kind);
+
+      node.id = ground.id;
+      node.dataset.name = ground.label || "";
+
+      setBoxGeometry(node, ground);
+      stage.appendChild(node);
+    });
+  }
+
+  function renderNpcButton(npc) {
+    var button = document.createElement("button");
+
+    button.id = npc.id;
+    button.className = npc.cssClass ? ("npc " + npc.cssClass) : "npc";
+    button.type = "button";
+    button.setAttribute("aria-label", npc.name + ", " + npc.job);
+
+    // 기존 정적 마크업의 data-* 초기값과 동일하게 채운다.
+    button.dataset.npcId = npc.id;
+    button.dataset.name = npc.name || "";
+    button.dataset.job = npc.job || "";
+    button.dataset.nameMeaning = npc.nameMeaning || "";
+    button.dataset.personality = npc.personality || "";
+    button.dataset.knowledge = npc.knowledge || "";
+    button.dataset.memory = npc.memory || "";
+    button.dataset.status = npc.status || "";
+
+    button.style.left = npc.x + "px";
+    button.style.top = npc.y + "px";
+
+    /* CSS 도형으로 만든 작은 탑다운 캐릭터 (기존 마크업과 동일) */
+    var spriteHtml =
+      '<span class="npc-sprite" aria-hidden="true">' +
+        '<span class="npc-hair"></span>' +
+        '<span class="npc-head"></span>' +
+        '<span class="npc-body"></span>' +
+        '<span class="npc-arm npc-arm-left"></span>' +
+        '<span class="npc-arm npc-arm-right"></span>' +
+      '</span>';
+
+    /* 대화 중에도 기본값은 ...으로 표시 (기존 Ruwata 마크업과 동일) */
+    var speechBubbleHtml = npc.speechBubble
+      ? '<span id="ruwata-speech-bubble"' +
+        ' class="ruwata-speech-bubble" aria-live="polite" aria-hidden="true">...</span>'
+      : "";
+
+    button.innerHTML =
+      '<span class="npc-name">' + npc.name + '</span>' + speechBubbleHtml + spriteHtml;
+
+    return button;
+  }
+
+  function renderVegetation(veg) {
+    /*
+      초목: 마을 외곽 숲과 식생 (village-world.js의 vegetation).
+      나무(trees)와 같은 장식층에서 trees 뒤에 그린다.
+      식물은 CSS 변수 --x/--y(위치), --s(크기)로 배치되며,
+      크기 변화는 transform: scale(아래 기준)로 부여한다.
+    */
+    if (!veg) {
+      return;
+    }
+
+    var kinds = {};
+
+    (veg.kinds || []).forEach(function (kind) {
+      if (kind && kind.id && kind.className) {
+        kinds[kind.id] = kind;
+      }
+    });
+
+    (veg.plants || []).forEach(function (plant) {
+      var kind = kinds[plant.kind];
+
+      if (!kind) {
+        return;
+      }
+
+      var node = createElement("div", kind.className);
+
+      node.style.setProperty("--x", plant.x + "px");
+      node.style.setProperty("--y", plant.y + "px");
+
+      if (plant.s && plant.s !== 1) {
+        node.style.setProperty("--s", plant.s);
+      }
+
+      stage.appendChild(node);
+    });
+  }
+
+  function renderWorld(world) {
+    if (!stage) {
+      console.error("니에코라 마을: #stage 요소를 찾지 못했습니다.");
+      return;
+    }
+
+    // 지형 (layer 순: 산맥 언덕 → 물·저지대)
+    renderTerrain(world);
+
+    // 농경지·밭·과수원·공터 (지형 위, 길·건물보다 아래)
+    renderGrounds(world);
+
+    // 흙길
+    (world.paths || []).forEach(function (path) {
+      var node = createElement("div", path.className);
+
+      if (path.id) {
+        node.id = path.id;
+      }
+
+      setBoxGeometry(node, path);
+      stage.appendChild(node);
+    });
+
+    // 중앙 광장
+    if (world.plaza) {
+      var plaza = createElement("div", "plaza");
+
+      plaza.id = world.plaza.id || "";
+      plaza.dataset.name = world.plaza.name || "";
+      plaza.dataset.desc = world.plaza.desc || "";
+      setBoxGeometry(plaza, world.plaza);
+
+      stage.appendChild(plaza);
+    }
+
+    // 건물
+    (world.buildings || []).forEach(function (building) {
+      var node = createElement("div", "building " + building.kind);
+
+      node.id = building.id || "";
+      node.dataset.name = building.name || "";
+      node.dataset.desc = building.desc || "";
+      setBoxGeometry(node, building);
+
+      stage.appendChild(node);
+    });
+
+    // NPC
+    (world.npcs || []).forEach(function (npc) {
+      stage.appendChild(renderNpcButton(npc));
+    });
+
+    // 나무
+    (world.trees || []).forEach(function (spot) {
+      var tree = createElement("div", "tree");
+
+      tree.style.setProperty("--x", spot.x + "px");
+      tree.style.setProperty("--y", spot.y + "px");
+
+      stage.appendChild(tree);
+    });
+
+    // 초목: 마을 외곽 숲과 식생 (나무와 같은 장식층)
+    renderVegetation(world.vegetation);
+  }
+
+  renderWorld(WORLD);
+
+  // NPC 관련 요소 (배치 데이터로 생성한 뒤에 찾는다)
   var ruwata = document.getElementById("ruwata");
   var npcButtons = document.querySelectorAll(".npc");
   var npcDetails = document.getElementById("npc-details");
@@ -26,93 +322,35 @@
   var timeToggle = document.getElementById("time-toggle");
   var behaviorToggle = document.getElementById("behavior-toggle");
 
-  // 지도의 기준 해상도
-  var STAGE_W = 1280;
-  var STAGE_H = 800;
+  // 지도의 기준 해상도 (village-world.js 데이터 사용)
+  var STAGE_W = WORLD.stage.width;
+  var STAGE_H = WORLD.stage.height;
 
   /*
-    이동 목적지 좌표.
+    이동 목적지 좌표 (village-world.js의 places 사용).
+    기존 destinations와 같은 {x, y, label} 형태로 변환한다.
     현재 시제품 배치에 맞춘 임시 좌표이며,
     광장/작업장의 공식 방향이나 세계관 설정을 확정하는 값은 아니다.
   */
-  var destinations = {
-    kalawa: {
-      x: 611,
-      y: 526,
-      label: "kalawa 광장"
-    },
-    workshop: {
-      x: 930,
-      y: 510,
-      label: "악기 작업장"
-    }
-  };
+  var destinations = {};
+
+  Object.keys(WORLD.places || {}).forEach(function (id) {
+    var place = WORLD.places[id];
+
+    destinations[id] = {
+      x: place.x,
+      y: place.y,
+      label: place.label || ""
+    };
+  });
 
   /*
-    나중에 NPC마다 일정을 바꾸기 쉽도록,
-    Ruwata의 하루 일과를 데이터 객체로 분리한다.
-
+    나중에 NPC마다 일정을 바꾸기 쉽도록 NPC 일과를 데이터로 관리한다.
+    (village-world.js의 schedules를 사용한다.)
     start/end는 게임 내부 시각의 '분' 단위다.
     예: 6 * 60 = 06:00
   */
-var npcSchedules = {
-  ruwata: [
-    {
-      id: "early_morning_warmup",
-      period: "아침",
-      start: 6 * 60,
-      end: 9 * 60,
-      destination: "workshop",
-      status: "악기 제작을 준비 중",
-      description: "Ruwata는 작업 도구를 정리하고 오늘 사용할 나무를 고르고 있습니다."
-    },
-    {
-      id: "day_deep_work",
-      period: "낮",
-      start: 9 * 60,
-      end: 15 * 60,
-      destination: "workshop",
-      status: "악기 제작 중",
-      description: "Ruwata는 수랄라와 수타리의 음색을 세심하게 다듬고 있습니다."
-    },
-    {
-      id: "afternoon_social",
-      period: "낮",
-      start: 15 * 60,
-      end: 18 * 60,
-      destination: "kalawa",
-      status: "광장에서 주민들과 교류 중",
-      description: "Ruwata는 kalawa 광장에서 악기 소리를 들려 주고 주민들과 이야기를 나눕니다."
-    },
-    {
-      id: "evening_cleanup",
-      period: "저녁",
-      start: 18 * 60,
-      end: 20 * 60,
-      destination: "workshop",
-      status: "작업장 정리 중",
-      description: "Ruwata는 하루 동안 사용한 도구를 정리하고 나무를 정돈하고 있습니다."
-    },
-    {
-      id: "night_rest",
-      period: "밤",
-      start: 20 * 60,
-      end: 24 * 60,
-      destination: "workshop",
-      status: "휴식 중",
-      description: "Ruwata는 작업장을 닫고 조용히 휴식하고 있습니다."
-    },
-    {
-      id: "late_night_rest",
-      period: "밤",
-      start: 0,
-      end: 6 * 60,
-      destination: "workshop",
-      status: "휴식 중",
-      description: "Ruwata는 새벽이 오기 전까지 깊이 잠들어 있습니다."
-    }
-  ]
-};
+  var npcSchedules = WORLD.schedules;
 
   var moveTimer = null;
 
@@ -163,31 +401,7 @@ var npcSchedules = {
   window.addEventListener("resize", fitStage);
   fitStage();
 
-  // 야자수 장식: 기존 배치를 유지한다.
-  var treeSpots = [
-    { x: 40, y: 40 },
-    { x: 110, y: 90 },
-    { x: 60, y: 600 },
-    { x: 1180, y: 60 },
-    { x: 1120, y: 120 },
-    { x: 1190, y: 600 },
-    { x: 420, y: 560 },
-    { x: 760, y: 560 },
-    { x: 180, y: 300 },
-    { x: 1020, y: 300 },
-    { x: 40, y: 720 },
-    { x: 1180, y: 720 }
-  ];
-
-  treeSpots.forEach(function (spot) {
-    var tree = document.createElement("div");
-
-    tree.className = "tree";
-    tree.style.setProperty("--x", spot.x + "px");
-    tree.style.setProperty("--y", spot.y + "px");
-
-    stage.appendChild(tree);
-  });
+  // 야자수 장식은 renderWorld()가 village-world.js의 trees 데이터로 생성한다.
 
   /*
     기존 건물·광장 클릭 기능.
