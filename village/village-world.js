@@ -2,7 +2,7 @@
   니에코라 마을 - 배치 데이터 단일 출처 (single source of truth)
 
   - 지도(길, 광장, 건물, 나무, 초목, NPC)와 이동 목적지, NPC 일과 데이터를 한 곳에 모은다.
-  - 이 값들은 기존 village/index.html의 정적 마크업과 village.js의 하드코딩을
+  - 이 값들은 기존 village/village.html의 정적 마크업과 village.js의 하드코딩을
     그대로 옮긴 것이며, 시제품 배치를 위한 임시 좌표이다. 공식 설정이 아니다.
   - village.js는 이 데이터를 읽어 #stage 안에 요소를 생성한다.
     (id, class, data-* 속성은 기존 정적 마크업과 동일하게 유지된다)
@@ -231,16 +231,81 @@
     ],
 
     /*
+      주민용 주택 (houses): 기록관·시장·작업장(buildings)과 구분되는 순수 주거용
+      건물 목록. buildings와 별도 배열로 관리하며, 렌더링 방식은 buildings와 같다.
+
+      각 항목의 구조:
+      - id        : 고유 ID. npcs[].home과 상호 참조된다.
+      - kind      : 상수 "house" (주거용 건물임을 나타내는 타입)
+      - model     : 외형 모델(village.css의 .house-a/.house-b/.house-c 클래스).
+                    크기·지붕 형태가 서로 다른 목조 주택.
+      - name/desc : 클릭 시 정보 패널에 표시되는 건물 이름/설명(desc는 거주자까지
+                    함께 안내한다).
+      - x,y,w,h   : 스테이지 절대 px 위치/크기. 마을 외곽 빈 공간에 배치하며
+                    길·NPC·나무·지형·기존 건물·초목과 겹치지 않는다.
+      - door      : 현관·대문 지점(x, y). places의 house-* 항목과 같은 좌표로
+                    귀가 목적지(이동 도착점)로 쓰인다.
+      - residents : 거주 주민의 npc id 배열(빈 집이 되면 집을 새로 배정한다).
+
+      현재 거주 현황:
+      - house-northridge : kalor(농부), raweran(장로)
+      - house-westgrove  : niluna(상인 보조), meira(직물 장인), tarun(강가 주민)
+      - house-eastglade  : yarima(어부), talu(일반 주민), ruwata(기록상 거주지,
+                           현재 일과는 작업장 기반 유지)
+      3채는 전채 시제품 임시 배치이며 좌표·거주 배정은 확정 전이다.
+    */
+    houses: [
+      {
+        id: "house-northridge",
+        kind: "house",
+        model: "house-a",
+        name: "능선 주택 (북쪽)",
+        desc: "기록관 북동쪽 능선에 선 목조 주택입니다. 붉은 사다리꼴 지붕을 얹은 단층 집으로, 농부 Kalor와 마을 장로 Raweran이 거주합니다.",
+        x: 792, y: 118, w: 84, h: 74,
+        door: { x: 830, y: 202 },
+        residents: ["kalor", "raweran"]
+      },
+      {
+        id: "house-westgrove",
+        kind: "house",
+        model: "house-b",
+        name: "나무가 주택 (서쪽)",
+        desc: "마을 서쪽 나무가에 자리한 목조 주택입니다. 초록 지붕이 양쪽으로 내려오는 넓은 단층 집으로, 상인 보조 Niluna·직물 장인 Meira·강가 주민 Tarun이 함께 거주합니다.",
+        x: 100, y: 210, w: 92, h: 68,
+        door: { x: 144, y: 288 },
+        residents: ["niluna", "meira", "tarun"]
+      },
+      {
+        id: "house-eastglade",
+        kind: "house",
+        model: "house-c",
+        name: "빈터 주택 (동쪽)",
+        desc: "작업장 북동쪽 빈터에 세운 작은 목조 주택입니다. 청록 문 지붕과 좁은 처마가 특징이며, 어부 Yarima·일반 주민 Talu가 거주하고 악기 제작자 Ruwata의 거주지로도 기록되어 있습니다.",
+        x: 955, y: 115, w: 88, h: 74,
+        door: { x: 996, y: 199 },
+        residents: ["yarima", "talu", "ruwata"]
+      }
+    ],
+
+    /*
       NPC의 이동 목적지(수동 이동 버튼과 자동 일과가 함께 사용한다).
       기존 village.js의 destinations를 그대로 옮긴 임시 좌표이며,
       광장/작업장의 공식 방향이나 세계관 설정을 확정하는 값은 아니다.
+      house-*는 주민용 주택의 현관(door) 좌표이고, field-north / market-front /
+      riverbank는 신규 주민(kalor·niluna·yarima)의 생활 거점이다.
     */
     places: {
       kalawa:   { id: "kalawa",   label: "kalawa 광장",   x: 611, y: 526 },
-      workshop: { id: "workshop", label: "악기 작업장", x: 930, y: 510 }
+      workshop: { id: "workshop", label: "악기 작업장", x: 930, y: 510 },
+      "house-northridge": { id: "house-northridge", label: "능선 주택", x: 830, y: 202 },
+      "house-westgrove":  { id: "house-westgrove",  label: "나무가 주택", x: 144, y: 288 },
+      "house-eastglade":  { id: "house-eastglade",  label: "빈터 주택", x: 996, y: 199 },
+      "field-north":   { id: "field-north",   label: "마을 북동 밭", x: 770, y: 420 },
+      "market-front":  { id: "market-front",  label: "시장 앞 좌판", x: 460, y: 340 },
+      "riverbank":     { id: "riverbank",     label: "연못 물가",    x: 300, y: 420 }
     },
 
-    // 야자수 장식: 기존 treeSpots 12곳을 그대로 유지한다.
+    // 야자수 장식: 기존 treeSpots 12곳을 그대로 유지한다(그림은 SVG 스프라이트).
     trees: [
       { x: 40, y: 40 },
       { x: 110, y: 90 },
@@ -259,21 +324,25 @@
     /*
       초목: 마을 외곽의 숲과 다양한 식생.
 
-      kinds : 초목 종류 정의. 새 종류를 추가하려면 kinds에 항목 하나와
-              village.css의 .veg-* 클래스 하나만 추가하면 된다.
-              size는 참고용 기본 박스(식생 배치 검증·향후 상호작용용).
+      kinds : 초목 종류 정의. 새 종류를 추가하려면 kinds에 항목 하나,
+              village.css의 .veg-* 배치 상자 하나, village.js의 SVG 스프라이트
+              하나를 추가하면 된다. size는 참고용 기본 박스(배치 검증용).
       plants: 실제 배치. x/y는 스테이지 px(각 식물이 서 있는 지점),
               s는 크기 배율(transform: scale, 아래(땋은 자리) 기준).
               기존 나무(trees)·강·건물·NPC와 겹치지 않는 좌표만 둔다.
               식생끼리는 겹칠 수 있다(숲 밀도 표현). 밀도 변화는 좌표를
               몰아 넣거나(숲) 흩게(외곽) 둠으로써 표현한다.
+              그림은 village.js가 종류별 SVG 스프라이트(2~3가지 실루엣 변형,
+              좌우 반전 교차)로 그려 원형 반복감을 줄인다.
     */
     vegetation: {
       kinds: [
         { id: "palm", className: "veg veg-palm", size: { w: 34, h: 34 } },
         { id: "bush", className: "veg veg-bush", size: { w: 30, h: 20 } },
         { id: "fern", className: "veg veg-fern", size: { w: 20, h: 12 } },
-        { id: "fruit", className: "veg veg-fruit", size: { w: 38, h: 38 } }
+        { id: "fruit", className: "veg veg-fruit", size: { w: 38, h: 38 } },
+        /* 수변·외곽 자연석(신규). 그림은 village.js의 SVG 스프라이트 */
+        { id: "rock", className: "veg veg-rock", size: { w: 30, h: 16 } }
       ],
 
       plants: [
@@ -367,7 +436,14 @@
         /* 서쪽 과수원 (강둑 위, 시장 남서쪽) — 지면판 orchard-west-ground */
         { kind: "fruit", x: 136, y: 576, s: 1.0 },
         { kind: "fruit", x: 180, y: 576, s: 1.02 },
-        { kind: "fruit", x: 224, y: 576, s: 0.98 }
+        { kind: "fruit", x: 224, y: 576, s: 0.98 },
+
+        /* 수변·외곽 바위 (신규): 강둑·광장 외곽의 자연석.
+           기존 지형(강·연못·습지)·건물·나무·NPC·경로와 겹치지 않는 좌표만 둔다. */
+        { kind: "rock", x: 88, y: 614, s: 1.0 },
+        { kind: "rock", x: 560, y: 300, s: 0.9 },
+        { kind: "rock", x: 446, y: 614, s: 1.05 },
+        { kind: "rock", x: 910, y: 612, s: 0.95 }
       ]
     },
 
@@ -399,8 +475,19 @@
       NPC 배치 정보. 초기 위치는 기존 village.css의 .npc / .npc-meira /
       .npc-tarun / .npc-raweran 좌표 그대로이며, village.js가 인라인 스타일로
       지정한다(인라인 값이 CSS보다 우선하므로 데이터가 배치의 출처가 된다).
-      data-* 초기값도 기존 index.html 마크업과 동일하다.
+      data-* 초기값도 기존 village.html 마크업과 동일하다.
       speechBubble은 대화창을 열 때 머리 위 말풍선을 쓰는 NPC 표시이다.
+
+      주거 연결: home 필드는 houses[].id를 가리키고, houses[].residents에도
+      같은 NPC id가 역방향으로 기록된다(양방향 상호 참조).
+      - 이동 일과 보유(출퇴근): kalor(농부)·yarima(어부)·niluna(상인 보조).
+        집(house-*)과 직업 활동 장소(밭·물가·좌판)를 오간다.
+      - 기존 일과 보존: ruwata(작업장 기반, 기존 그대로).
+        home은 데이터로만 기록되어 있고 귀가 연동은 다음 단계.
+      - 대기 주민(이동 일과 없음): meira·tarun·raweran.
+        기존 배치를 유지한 채 현 위치에서 대기하고, talu는 거주지 빈터 주택
+        주변의 간단한 생활 행동만 수행한다.
+      8명 모두 AI 대화·기억·회의 장치와는 (연결 대상이 확정될 때까지) 분리.
     */
     npcs: [
       {
@@ -408,6 +495,9 @@
         name: "Ruwata",
         cssClass: "",
         x: 930, y: 510,
+        /* 거주지: 작업장과 가장 가까운 빈터 주택. 기존 일과(작업장 기반)는 보존되며,
+           귀가 일과는 다음 단계에서 연결한다. */
+        home: "house-eastglade",
         job: "전통 악기 제작자",
         nameMeaning: "ruwa(물) + wata(나무)",
         personality: "신중하고 호기심이 많음",
@@ -421,6 +511,9 @@
         name: "Meira",
         cssClass: "npc-meira",
         x: 300, y: 300,
+        /* 거주지: 현 위치(서쪽 숲 가장자리)와 가장 가까운 나무가 주택.
+           이동 일과 없음(기존 배치 보존) — 현재 위치에서 대기한다. */
+        home: "house-westgrove",
         job: "직물 장인",
         nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
         personality: "꼼꼼하고 실용적이며, 자기 의견을 분명히 말함",
@@ -434,6 +527,9 @@
         name: "Tarun",
         cssClass: "npc-tarun",
         x: 500, y: 560,
+        /* 거주지: 강가 3채 중 가장 가까운 나무가 주택(임시 배치).
+           이동 일과 없음(기존 배치 보존) — 강가 현재 위치에서 대기한다. */
+        home: "house-westgrove",
         job: "강가 주민",
         nameMeaning: "tara(강) + -un (창작 어원 설정)",
         personality: "활발하고 직설적이며, 새로운 변화를 먼저 해 보려 함",
@@ -447,6 +543,8 @@
         name: "Raweran",
         cssClass: "npc-raweran",
         x: 730, y: 170,
+        /* 거주지: 능선 주택(현 위치 바로 북동쪽). 이동 일과 없음(기존 배치 보존). */
+        home: "house-northridge",
         job: "마을 장로",
         nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
         personality: "신중하고 이야기를 좋아하며, 필요하면 변화도 검토함",
@@ -454,14 +552,76 @@
         memory: "아직 저장된 기억 없음",
         status: "이야기를 나누는 중",
         speechBubble: false
+      },
+      /* ---------- 신규 일반 주민 (주거 연결, AI 대화 미연결) ---------- */
+      {
+        id: "kalor",
+        name: "Kalor",
+        cssClass: "npc-kalor",
+        x: 888, y: 110,
+        home: "house-northridge",
+        job: "농부",
+        nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
+        personality: "성실하고 말수가 적음",
+        knowledge: "밭일, 씨앗, 계절 농사",
+        memory: "아직 저장된 기억 없음",
+        status: "밭일 준비 중",
+        speechBubble: false
+      },
+      {
+        id: "yarima",
+        name: "Yarima",
+        cssClass: "npc-yarima",
+        x: 486, y: 255,
+        home: "house-eastglade",
+        job: "어부",
+        nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
+        personality: "침착하고 물때를 잘 읽음",
+        knowledge: "낚시, 그물 손질, 강과 연못 물때",
+        memory: "아직 저장된 기억 없음",
+        status: "그물을 손질하는 중",
+        speechBubble: false
+      },
+      {
+        id: "niluna",
+        name: "Niluna",
+        cssClass: "npc-niluna",
+        x: 424, y: 320,
+        home: "house-westgrove",
+        job: "상인 보조",
+        nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
+        personality: "수다스럽고 부지런함",
+        knowledge: "좌판 정리, 물품 계산, 시장 풍습",
+        memory: "아직 저장된 기억 없음",
+        status: "좌판을 준비하는 중",
+        speechBubble: false
+      },
+      {
+        id: "talu",
+        name: "Talu",
+        cssClass: "npc-talu",
+        x: 686, y: 300,
+        home: "house-eastglade",
+        job: "일반 주민",
+        nameMeaning: "임시 어원 메모만 있음 (공식 확정 아님)",
+        personality: "호기심 많고 동네 정경을 잘 살핌",
+        knowledge: "마을 소식, 잡일, 광장 근황",
+        memory: "아직 저장된 기억 없음",
+        status: "마을을 거니는 중",
+        speechBubble: false
       }
     ],
 
     /*
       NPC 하루 일과. start/end는 게임 내부 시각의 '분' 단위다.
       예: 6 * 60 = 06:00.
-      기존 village.js의 npcSchedules를 그대로 옮겼다. 루와타의 하루 일과만
-      정의되어 있으며, 다른 NPC의 일과는 확정되지 않았다.
+
+      일과 보유 주민(이동): 루와타(기존 일과 보존), kalor·yarima·niluna는
+      집(house-* 현관)과 직업 활동 장소(밭·물가·좌판)를 오간다.
+      대기 주민: talu만 거주지(house-eastglade)에 머무는 생활 일과(상태 문구만
+      바뀌고 대거 이동은 없음). meira·tarun·raweran은 일과 없음 — 기존 배치를
+      유지한 채 현 위치에서 대기한다.
+      AI 대화·기억·회의 장치에는 연결되지 않는다.
     */
     schedules: {
       ruwata: [
@@ -518,6 +678,238 @@
           destination: "workshop",
           status: "휴식 중",
           description: "Ruwata는 새벽이 오기 전까지 깊이 잠들어 있습니다."
+        }
+      ],
+
+      /* 농부 Kalor: 북동 밭 ↔ 능선 주택 왕복 */
+      kalor: [
+        {
+          id: "kalor_morning_leave",
+          period: "아침",
+          start: 6 * 60,
+          end: 9 * 60,
+          destination: "field-north",
+          status: "밭으로 나가는 중",
+          description: "Kalor는 호미와 씨앗 바구니를 챙겨 북동 밭으로 나갑니다."
+        },
+        {
+          id: "kalor_day_farming",
+          period: "낮",
+          start: 9 * 60,
+          end: 15 * 60,
+          destination: "field-north",
+          status: "밭일 중",
+          description: "Kalor는 마을 북동 밭에서 잡초를 뽑고 곁을 갑니다."
+        },
+        {
+          id: "kalor_afternoon_plaza",
+          period: "낮",
+          start: 15 * 60,
+          end: 18 * 60,
+          destination: "kalawa",
+          status: "광장에서 쉬는 중",
+          description: "Kalor는 광장 그늘에서 물을 마시며 주민들과 인사를 나눕니다."
+        },
+        {
+          id: "kalor_evening_home",
+          period: "저녁",
+          start: 18 * 60,
+          end: 20 * 60,
+          destination: "house-northridge",
+          status: "귀가하는 중",
+          description: "Kalor는 농기를 정리하고 능선 주택으로 돌아갑니다."
+        },
+        {
+          id: "kalor_night_rest",
+          period: "밤",
+          start: 20 * 60,
+          end: 24 * 60,
+          destination: "house-northridge",
+          status: "휴식 중",
+          description: "Kalor는 능선 주택에서 하루의 피로를 풉니다."
+        },
+        {
+          id: "kalor_late_night_rest",
+          period: "밤",
+          start: 0,
+          end: 6 * 60,
+          destination: "house-northridge",
+          status: "휴식 중",
+          description: "Kalor는 새벽까지 잠들어 있습니다."
+        }
+      ],
+
+      /* 어부 Yarima: 연못 물가 ↔ 빈터 주택 왕복 */
+      yarima: [
+        {
+          id: "yarima_morning_net",
+          period: "아침",
+          start: 6 * 60,
+          end: 9 * 60,
+          destination: "riverbank",
+          status: "그물 준비 중",
+          description: "Yarima는 빈터 주택에서 그물을 챙겨 연못 물가로 나갑니다."
+        },
+        {
+          id: "yarima_day_fishing",
+          period: "낮",
+          start: 9 * 60,
+          end: 15 * 60,
+          destination: "riverbank",
+          status: "낚시 중",
+          description: "Yarima는 연못 물가에서 낚시대를 드리고 그물을 점검합니다."
+        },
+        {
+          id: "yarima_afternoon_fixing",
+          period: "낮",
+          start: 15 * 60,
+          end: 18 * 60,
+          destination: "riverbank",
+          status: "그물 손질 중",
+          description: "Yarima는 잡은 고기를 분류하고 찢어진 그물을 꿰매고 있습니다."
+        },
+        {
+          id: "yarima_evening_home",
+          period: "저녁",
+          start: 18 * 60,
+          end: 20 * 60,
+          destination: "house-eastglade",
+          status: "귀가하는 중",
+          description: "Yarima는 물가를 정리하고 빈터 주택으로 돌아갑니다."
+        },
+        {
+          id: "yarima_night_rest",
+          period: "밤",
+          start: 20 * 60,
+          end: 24 * 60,
+          destination: "house-eastglade",
+          status: "휴식 중",
+          description: "Yarima는 빈터 주택에서 조용히 잠을 준비합니다."
+        },
+        {
+          id: "yarima_late_night_rest",
+          period: "밤",
+          start: 0,
+          end: 6 * 60,
+          destination: "house-eastglade",
+          status: "휴식 중",
+          description: "Yarima는 새벽까지 깊이 잠들어 있습니다."
+        }
+      ],
+
+      /* 상인 보조 Niluna: 시장 앞 좌판 ↔ 나무가 주택 왕복 */
+      niluna: [
+        {
+          id: "niluna_morning_open",
+          period: "아침",
+          start: 6 * 60,
+          end: 9 * 60,
+          destination: "market-front",
+          status: "좌판 준비 중",
+          description: "Niluna는 나무가 주택에서 나와 시장 앞 좌판을 폅니다."
+        },
+        {
+          id: "niluna_day_selling",
+          period: "낮",
+          start: 9 * 60,
+          end: 15 * 60,
+          destination: "market-front",
+          status: "좌판 보는 중",
+          description: "Niluna는 시장 앞에서 과일과 곡식을 좌판에 늘어 놓고 부릅니다."
+        },
+        {
+          id: "niluna_afternoon_plaza",
+          period: "낮",
+          start: 15 * 60,
+          end: 18 * 60,
+          destination: "kalawa",
+          status: "수금과 인사 중",
+          description: "Niluna는 광장을 돌며 거래 물품을 확인하고 주민들과 이야기합니다."
+        },
+        {
+          id: "niluna_evening_home",
+          period: "저녁",
+          start: 18 * 60,
+          end: 20 * 60,
+          destination: "house-westgrove",
+          status: "귀가하는 중",
+          description: "Niluna는 좌판을 거두고 남은 물품을 나무가 주택으로 옮깁니다."
+        },
+        {
+          id: "niluna_night_rest",
+          period: "밤",
+          start: 20 * 60,
+          end: 24 * 60,
+          destination: "house-westgrove",
+          status: "휴식 중",
+          description: "Niluna는 나무가 주택에서 다음 날 좌판을 계산합니다."
+        },
+        {
+          id: "niluna_late_night_rest",
+          period: "밤",
+          start: 0,
+          end: 6 * 60,
+          destination: "house-westgrove",
+          status: "휴식 중",
+          description: "Niluna는 새벽까지 잠들어 있습니다."
+        }
+      ],
+
+      /* 일반 주민 Talu: 빈터 주택(거주지) 주변 대기 — 대거 이동 없이 마당 생활만 반복 */
+      talu: [
+        {
+          id: "talu_tidy_yard",
+          period: "아침",
+          start: 6 * 60,
+          end: 9 * 60,
+          destination: "house-eastglade",
+          status: "마당을 쓸는 중",
+          description: "Talu는 빈터 주택 마당을 쓸고 물통을 채워 둡니다."
+        },
+        {
+          id: "talu_fix_fence",
+          period: "낮",
+          start: 9 * 60,
+          end: 15 * 60,
+          destination: "house-eastglade",
+          status: "울타리를 보수하는 중",
+          description: "Talu는 빈터 주택 울타리를 보수하고 처마 밑 잡동사니를 정리합니다."
+        },
+        {
+          id: "talu_air_clothes",
+          period: "낮",
+          start: 15 * 60,
+          end: 18 * 60,
+          destination: "house-eastglade",
+          status: "빨래를 개는 중",
+          description: "Talu는 빈터 주택 처마에 널었던 빨래를 개고 냄비를 닦습니다."
+        },
+        {
+          id: "talu_evening_home",
+          period: "저녁",
+          start: 18 * 60,
+          end: 20 * 60,
+          destination: "house-eastglade",
+          status: "문 앞에서 시장기 확인 중",
+          description: "Talu는 빈터 주택 문 앞에서 저녁 거리를 살피고 불을 준비합니다."
+        },
+        {
+          id: "talu_night_rest",
+          period: "밤",
+          start: 20 * 60,
+          end: 24 * 60,
+          destination: "house-eastglade",
+          status: "휴식 중",
+          description: "Talu는 빈터 주택에서 밤을 보냅니다."
+        },
+        {
+          id: "talu_late_night_rest",
+          period: "밤",
+          start: 0,
+          end: 6 * 60,
+          destination: "house-eastglade",
+          status: "휴식 중",
+          description: "Talu는 새벽까지 잠들어 있습니다."
         }
       ]
     }

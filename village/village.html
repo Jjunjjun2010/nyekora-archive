@@ -4,14 +4,14 @@
   <link rel="icon" href="data:,">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>니에코라 마을 - 시제품</title>
+  <title>니에코라 마을</title>
   <link rel="stylesheet" href="village.css">
   <link rel="stylesheet" href="meeting.css">
 </head>
 <body>
 
   <!-- 화면 상단 고정 안내 (지도 크기와 무관하게 항상 같은 위치) -->
-  <div id="hud-title">니에코라 마을 (시제품)</div>
+  <div id="hud-title">니에코라 마을</div>
   <div id="hud-hint">건물이나 주민을 클릭하면 설명이 표시됩니다</div>
 <!-- 마을 시간과 Ruwata의 현재 상태 -->
 <div id="time-hud" aria-label="마을 시간 정보">
@@ -22,7 +22,7 @@
   </div>
 
   <div class="time-row">
-    <span class="time-label">Ruwata 상태</span>
+    <span id="npc-status-label">Ruwata 상태</span>
     <strong id="ruwata-status">악기 제작 중</strong>
   </div>
 
@@ -177,7 +177,7 @@
 
   <a
     id="archive-link"
-    href="https://jjunjjun2010.github.io/nyekora-archive/"
+    href="../archive.html"
     aria-label="니에코라 기록관으로 이동"
   >
     <span aria-hidden="true">←</span> 기록관으로 이동

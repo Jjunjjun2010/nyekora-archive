@@ -172,11 +172,11 @@ const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora
 if(h==="new")html=formView(null);
 else if(ee)html=formView(ee);
 else if(h==="manage")html=manage();
-else if(h==="priority")html=window.NyekoraPriority?NyekoraPriority.renderView(E,{sourceLabel:"현재 기록관 데이터"}):'<main><p class="note err">우선순위 분석기를 불러오지 못했습니다. index.html의 priority-analyzer.js 스크립트를 확인해 주세요.</p></main>';
+else if(h==="priority")html=window.NyekoraPriority?NyekoraPriority.renderView(E,{sourceLabel:"현재 기록관 데이터"}):'<main><p class="note err">우선순위 분석기를 불러오지 못했습니다. archive.html의 priority-analyzer.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="cloud")html=window.cloudView?cloudView():home();
-else if(h==="sulora")html=window.NyekoraSulora?NyekoraSulora.renderView():'<main><div class="crumb"><a href="#">처음</a> / 술로라 변환기</div><h2>술로라 변환기</h2><p class="note err">변환기를 불러오지 못했습니다. index.html의 sulora-mapping.js · sulora-glyphs.js · sulora-converter.js 스크립트를 확인해 주세요.</p></main>';
+else if(h==="sulora")html=window.NyekoraSulora?NyekoraSulora.renderView():'<main><div class="crumb"><a href="#">처음</a> / 술로라 변환기</div><h2>술로라 변환기</h2><p class="note err">변환기를 불러오지 못했습니다. archive.html의 sulora-mapping.js · sulora-glyphs.js · sulora-converter.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="notify")html=notifyView(E);
-else if(h==="meetings")html=window.NyekoraMeetingArchive?NyekoraMeetingArchive.renderView():'<main><div class="crumb"><a href="#">처음</a> / NPC 회의록</div><h2>NPC 회의록</h2><p class="note">회의록 화면을 불러오지 못했습니다. index.html의 meeting-archive.js 스크립트를 확인해 주세요.</p><p class="note"><a href="village/index.html#meeting">마을에서 회의 열기</a></p></main>';
+else if(h==="meetings")html=window.NyekoraMeetingArchive?NyekoraMeetingArchive.renderView():'<main><div class="crumb"><a href="#">처음</a> / NPC 회의록</div><h2>NPC 회의록</h2><p class="note">회의록 화면을 불러오지 못했습니다. archive.html의 meeting-archive.js 스크립트를 확인해 주세요.</p><p class="note"><a href="village/village.html#meeting">마을에서 회의 열기</a></p></main>';
 else if(e)html=detail(e);
 else if(h==="search")html=search();
 else if(h==="all")html=list("전체 기록",E);
@@ -280,7 +280,7 @@ function notifyView(entries){
       }
     } else {
       // 분석기 없이 기본 카드 표시
-      html += '<div class="section" style="margin-top:24px;"><h3>분석기 사용 불가 (프로토 미로드)</h3><p>index.html에 priority-analyzer.js가 포함되어 있어야 합니다.</p></div>';
+      html += '<div class="section" style="margin-top:24px;"><h3>분석기 사용 불가 (프로토 미로드)</h3><p>archive.html에 priority-analyzer.js가 포함되어 있어야 합니다.</p></div>';
     }
   }
 

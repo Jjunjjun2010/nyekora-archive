@@ -7,7 +7,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `index.html` | 사이트의 첫 페이지 (이 파일이 저장소 **맨 위**에 있어야 합니다) |
+| `archive.html` | 기록관 사이트의 첫 페이지 (저장소 맨 위) |
 | `style.css` | 디자인(색, 글자, 배치) |
 | `nyekora-app.js` | 화면·검색·편집·심의·이력·백업 기능 |
 | `priority-analyzer.js` | 검토 우선순위 추천 (Proposal 분석, 읽기 전용) |
@@ -17,7 +17,7 @@
 | `data/entries.json` 외 2개 | 설정 데이터의 **기준 파일** (항목, 출처, 분야) |
 | `supabase/setup.sql` | Supabase에 한 번 실행할 설정 (본인 전용 기본 규칙) |
 | `supabase/setup_public_read.sql` | 방문자 공개 읽기 + 소유자 전용 수정 + 실시간 동기화 설정 |
-| `village/` | 니에코라 마을 시제품 (Ruwata 대화, 대화/기억 동기화 포함) |
+| `village/` | 니에코라 마을 (Ruwata 대화, 대화/기억 동기화 포함). 페이지는 `village/village.html` |
 | `vendor/supabase.js` | Supabase 공식 라이브러리 (v2.117.3, MIT 라이선스) |
 | `tools/build_data.py` | `data/*.json`을 고친 뒤 `nyekora-data.js`를 다시 만드는 도구 |
 
@@ -35,10 +35,10 @@
 1. <https://github.com> 에 로그인하고 오른쪽 위 **＋ → New repository** 를 누릅니다.
 2. Repository name: `nyekora-archive`, **Public** 선택 → **Create repository**.
 3. 새 저장소 화면의 **uploading an existing file** 링크를 누릅니다.
-4. 이 폴더의 **안에 있는 파일과 폴더를 전부**(폴더 자체가 아니라 `index.html`, `data`, `vendor` 등) 끌어다 놓습니다. `index.html`이 저장소 맨 위에 보여야 합니다.
+4. 이 폴더의 **안에 있는 파일과 폴더를 전부**(폴더 자체가 아니라 `archive.html`, `data`, `vendor` 등) 끌어다 놓습니다. `archive.html`이 저장소 맨 위에 보여야 합니다.
 5. 아래쪽 **Commit changes** 를 누릅니다.
 6. 저장소의 **Settings → Pages → Build and deployment**에서 Source를 **Deploy from a branch**, Branch를 **main / (root)** 로 고르고 **Save**.
-7. 1~2분 뒤 `https://내아이디.github.io/nyekora-archive/` 주소로 사이트가 열립니다. (이 단계까지만 해도 사이트는 작동합니다.)
+7. 1~2분 뒤 `https://내아이디.github.io/nyekora-archive/archive.html` 주소로 사이트가 열립니다. (마을은 `.../village/village.html`)
 
 ## 2. Supabase 만들기 (클라우드 저장소)
 
@@ -194,10 +194,10 @@ anon(공개) 키가 공개 저장소에 보이는 것은 정상입니다. 보안
 마을 시뮬레이터에 **NPC 회의** 기능을 추가했습니다. 세계관 메모를 안건으로 올리면 참석 NPC가 직업·경험·지식에 따라 의견을 내고, 서로 동의·반론한 뒤 제안 보고서를 만듭니다.
 
 ### 12-1. 사용 방법
-1. 마을 페이지(`village/`)에서 **NPC 회의** 버튼을 누릅니다. (`village/index.html#meeting`으로 바로 열 수도 있습니다.)
+1. 마을 페이지(`village/village.html`)에서 **NPC 회의** 버튼을 누릅니다. (`village/village.html#meeting`으로 바로 열 수도 있습니다.)
 2. 기본 화면은 **AI 의견 회의**입니다. 회의 주제와 세계관 메모를 입력하고 **회의 시작**을 누릅니다.
 3. 네 NPC가 순서대로 의견을 내고, 의견이 하나 생성될 때마다 회의 기록이 자동 저장됩니다.
-4. 화면의 **규칙 기반 회의** 버튼을 누르면 외부 AI 없이 동작하는 기존 회의(개별 의견 → 토론 → 7개 항목 보고서)를 같은 메뉴에서 열 수 있습니다. (`village/index.html#meeting-rules`)
+4. 화면의 **규칙 기반 회의** 버튼을 누르면 외부 AI 없이 동작하는 기존 회의(개별 의견 → 토론 → 7개 항목 보고서)를 같은 메뉴에서 열 수 있습니다. (`village/village.html#meeting-rules`)
 5. 규칙 기반 회의에서 **기록관에서 저장하기**를 누르면 기록관의 **회의록** 화면에 저장 대기열이 생깁니다. 기록관에서 `기록관에 저장 (Proposal)`을 눌러 완료합니다.
 
 ### 12-2. NPC

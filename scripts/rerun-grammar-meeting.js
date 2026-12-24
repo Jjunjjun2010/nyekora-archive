@@ -1,7 +1,7 @@
 // 니에코라 — "문법 재정비" 회의 재실행 + 회의록 정리 (브라우저 콘솔용)
 //
 // 사용법:
-//   1) https://jjunjjun2010.github.io/nyekora-archive/village/index.html 접속 (Ctrl+Shift+R 강력 새로고침)
+//   1) https://jjunjjun2010.github.io/nyekora-archive/village/village.html 접속 (Ctrl+Shift+R 강력 새로고침)
 //   2) 기록관에서 로그인 (NPC 회의는 로그인 세션이 필요합니다)
 //   3) F12 → Console 탭에 이 파일 내용 전체를 붙여넣고 Enter
 //   4) 결과 요약이 출력되면 완료. 새로고침 후 '저장된 AI 회의록'에서 확인.

@@ -9,7 +9,7 @@
   var WORLD = window.NyekoraVillageWorld || null;
 
   if (!WORLD) {
-    console.error("니에코라 마을: village-world.js를 찾지 못했습니다. index.html에서 village.js보다 먼저 로드되어야 합니다.");
+    console.error("니에코라 마을: village-world.js를 찾지 못했습니다. village.html에서 village.js보다 먼저 로드되어야 합니다.");
     return;
   }
 
@@ -22,7 +22,7 @@
   /*
     세계 데이터를 #stage 안에 생성한다.
     생성되는 요소의 id, class, data-* 속성은 기존 정적 마크업과 동일하게 유지하며,
-    DOM 생성 순서(지형 → 지면(농경지·공터) → 흙길 → 광장 → 건물 → NPC → 나무 → 초목)도
+    DOM 생성 순서(지형 → 지면(농경지·공터) → 흙길 → 광장 → 주민 주택 → 건물 → NPC → 나무 → 초목)도
     기존 층위와 같게 유지한다. (나무·초목은 장식층으로 NPC보다 나중에 생성)
   */
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -195,6 +195,184 @@
     return button;
   }
 
+  /* =========================================================
+     자연물 SVG 스프라이트 (초목·나무)
+     - 기존 데이터(village-world.js의 trees/vegetation)의 좌표·크기 계약은 그대로 둔다.
+     - 종류별로 2~3가지 실루엣 변형을 두고 배치 순서(index)로 결정론적으로
+       고른다(새로고침해도 같은 모습). 겹쳐 보이지 않게 일부는 좌우 반전한다.
+     - 색은 village.css의 기존 초록·목재·자연석 팔레트를 따른다.
+     - 스프라이트는 래퍼(.veg/.tree) 아래쪽 기준으로 붙어 --s 배율도 함께 적용된다.
+     ========================================================= */
+  var VEG_COLORS = {
+    dark: "#1f4a2d",
+    leaf: "#2f6b43",
+    mid: "#27703e",
+    light: "#3a8a53",
+    pale: "#5ba36b",
+    trunk: "#6b4a2c",
+    trunkDark: "#4c3319",
+    fruit: "#d07a3e",
+    fruitDark: "#b4552f",
+    rock: "#8d8578",
+    rockDark: "#6e675b",
+    rockLight: "#a59d8e",
+    moss: "#4e7a4e"
+  };
+
+  function palmSprite(variant) {
+    var shadow = '<ellipse cx="26" cy="59" rx="11" ry="3" fill="rgba(0,0,0,0.16)"/>';
+
+    if (variant === 1) {
+      /* 부채야자: 짧은 줄기 + 넓은 부채잎 */
+      return shadow +
+        '<path d="M26 61 C25 52 24 43 25 34" stroke="' + VEG_COLORS.trunk + '" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+        '<path d="M25 34 C13 31 4 23 2 10 C11 18 20 26 25 32 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+        '<path d="M25 34 C16 23 15 11 19 1 C24 12 26 24 26 32 Z" fill="' + VEG_COLORS.light + '"/>' +
+        '<path d="M25 34 C27 20 32 10 41 4 C37 16 31 27 26 33 Z" fill="' + VEG_COLORS.mid + '"/>' +
+        '<path d="M25 34 C37 28 46 26 50 30 C43 35 33 36 26 34 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+        '<path d="M25 34 C35 38 41 44 43 51 C34 48 28 42 25 35 Z" fill="' + VEG_COLORS.dark + '"/>' +
+        '<circle cx="25" cy="33" r="3" fill="' + VEG_COLORS.dark + '"/>';
+    }
+
+    if (variant === 2) {
+      /* 가는 아레카 군생: 줄기 2개 + 작은 잎 */
+      return shadow +
+        '<path d="M20 61 C23 50 19 40 22 28" stroke="' + VEG_COLORS.trunk + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M34 61 C33 54 35 46 32 38" stroke="' + VEG_COLORS.trunkDark + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+        '<path d="M22 28 C14 25 9 20 8 12 C14 18 18 23 22 27 Z" fill="' + VEG_COLORS.mid + '"/>' +
+        '<path d="M22 28 C18 19 18 12 22 6 C25 14 25 22 23 27 Z" fill="' + VEG_COLORS.light + '"/>' +
+        '<path d="M22 28 C28 21 33 18 39 18 C34 24 28 27 23 28 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+        '<path d="M22 28 C28 30 32 35 33 41 C27 38 23 34 22 29 Z" fill="' + VEG_COLORS.dark + '"/>' +
+        '<path d="M32 38 C26 36 22 33 21 27 C25 33 29 36 32 37 Z" fill="' + VEG_COLORS.light + '"/>' +
+        '<path d="M32 38 C37 33 41 31 46 32 C42 36 36 38 33 38 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+        '<path d="M32 38 C35 42 36 47 34 51 C31 46 30 42 31 39 Z" fill="' + VEG_COLORS.mid + '"/>' +
+        '<circle cx="22" cy="28" r="2.2" fill="' + VEG_COLORS.dark + '"/>' +
+        '<circle cx="32" cy="38" r="1.8" fill="' + VEG_COLORS.dark + '"/>';
+    }
+
+    /* 기본: 키 큰 코코야자(굽은 줄기 + 긴 잎 7장 + 열매) */
+    return shadow +
+      '<path d="M26 61 C28 51 23 40 25 26" stroke="' + VEG_COLORS.trunk + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>' +
+      '<path d="M25 26 C16 23 8 26 2 33 C10 32 18 30 24 27 Z" fill="' + VEG_COLORS.dark + '"/>' +
+      '<path d="M25 26 C18 17 10 14 4 16 C10 22 18 25 24 27 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+      '<path d="M25 26 C24 14 28 6 36 2 C35 12 31 21 26 26 Z" fill="' + VEG_COLORS.mid + '"/>' +
+      '<path d="M25 26 C33 17 42 15 48 19 C41 22 32 25 26 27 Z" fill="' + VEG_COLORS.light + '"/>' +
+      '<path d="M25 26 C35 26 43 32 46 40 C38 37 29 32 25 27 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+      '<path d="M25 26 C30 34 30 43 25 49 C22 41 22 33 24 27 Z" fill="' + VEG_COLORS.mid + '"/>' +
+      '<path d="M25 26 C20 32 17 38 17 44 C14 38 17 31 22 27 Z" fill="' + VEG_COLORS.light + '"/>' +
+      '<circle cx="25" cy="26" r="2.8" fill="' + VEG_COLORS.mid + '"/>' +
+      '<circle cx="22" cy="29" r="1.4" fill="' + VEG_COLORS.trunkDark + '"/>' +
+      '<circle cx="28" cy="29" r="1.4" fill="' + VEG_COLORS.trunkDark + '"/>';
+  }
+
+  function bushSprite(variant) {
+    var shadow = '<ellipse cx="22" cy="27.5" rx="15" ry="2.8" fill="rgba(0,0,0,0.15)"/>';
+
+    if (variant === 2) {
+      /* 열대 가시/알로에형 관목: 뾰족한 잎이 방사형 */
+      return shadow +
+        '<path d="M22 27 L13 9 L18 5 L24 24 Z" fill="' + VEG_COLORS.light + '"/>' +
+        '<path d="M22 27 L31 7 L36 11 L25 25 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+        '<path d="M22 27 L6 17 L9 11 L20 23 Z" fill="' + VEG_COLORS.dark + '"/>' +
+        '<path d="M22 27 L38 19 L39 24 L24 27 Z" fill="' + VEG_COLORS.mid + '"/>' +
+        '<path d="M22 27 L21 4 L25 5 L23 26 Z" fill="' + VEG_COLORS.pale + '"/>';
+    }
+
+    if (variant === 1) {
+      /* 넓고 낮은 덤불: 물결 모양 수관 */
+      return shadow +
+        '<path d="M2 26 C-1 20 2 14 7 13 C6 8 11 5 15 8 C17 3 25 3 27 8 C33 5 39 9 38 15 C43 17 42 24 37 26 Z" fill="' + VEG_COLORS.mid + '"/>' +
+        '<path d="M8 25 C7 19 10 15 14 16 C17 11 23 12 25 16 C30 14 34 18 33 22 C35 24 34 25 32 25 Z" fill="' + VEG_COLORS.light + '" opacity="0.9"/>' +
+        '<path d="M15 19 C17 15 21 14 24 15" stroke="' + VEG_COLORS.dark + '" stroke-width="1.4" fill="none"/>' +
+        '<circle cx="12" cy="10" r="2.5" fill="' + VEG_COLORS.dark + '"/>' +
+        '<circle cx="29" cy="10" r="2.2" fill="' + VEG_COLORS.dark + '"/>' +
+        '<circle cx="21" cy="7" r="2" fill="' + VEG_COLORS.leaf + '"/>';
+    }
+
+    /* 기본: 불규칙한 열대 관목(겹친 덩어리 + 잎 홈) */
+    return shadow +
+      '<path d="M3 27 C0 19 4 12 10 11 C11 5 18 3 23 7 C27 2 35 3 38 9 C44 10 46 17 42 22 C45 25 42 28 37 28 L8 28 C4 28 2 28 3 27 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+      '<path d="M9 26 C7 19 11 14 16 15 C18 10 25 10 28 15 C33 14 36 19 34 23 C36 25 35 26 33 26 Z" fill="' + VEG_COLORS.light + '" opacity="0.92"/>' +
+      '<circle cx="13" cy="11" r="3.2" fill="' + VEG_COLORS.mid + '"/>' +
+      '<circle cx="29" cy="9" r="2.8" fill="' + VEG_COLORS.mid + '"/>' +
+      '<path d="M21 15 C23 10 26 9 29 11" stroke="' + VEG_COLORS.dark + '" stroke-width="1.5" fill="none"/>';
+  }
+
+  function fernSprite(variant) {
+    var shadow = '<ellipse cx="16" cy="26" rx="10" ry="2" fill="rgba(0,0,0,0.13)"/>';
+
+    if (variant === 1) {
+      /* 수변 양치: 넓게 휘는 잎 + 잔잎 */
+      return shadow +
+        '<path d="M16 26 C14 18 9 12 3 8" stroke="' + VEG_COLORS.leaf + '" stroke-width="1.7" fill="none"/>' +
+        '<path d="M16 26 C15 17 15 10 17 3" stroke="' + VEG_COLORS.mid + '" stroke-width="1.7" fill="none"/>' +
+        '<path d="M16 26 C18 18 23 12 29 8" stroke="' + VEG_COLORS.light + '" stroke-width="1.7" fill="none"/>' +
+        '<path d="M10 14 L5 12 M11 17 L6 15 M13 20 L8 18" stroke="' + VEG_COLORS.dark + '" stroke-width="1.2"/>' +
+        '<path d="M20 14 L25 12 M19 17 L24 15 M18 20 L23 18" stroke="' + VEG_COLORS.dark + '" stroke-width="1.2"/>';
+    }
+
+    /* 기본: 물가 갈대/풀다발(이삭 포함) */
+    return shadow +
+      '<path d="M10 26 C9 18 8 11 5 5" stroke="' + VEG_COLORS.light + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M15 26 C14 17 14 10 15 2" stroke="' + VEG_COLORS.pale + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M19 26 C21 18 22 12 25 6" stroke="' + VEG_COLORS.light + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M23 26 C25 19 28 14 30 10" stroke="' + VEG_COLORS.leaf + '" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="15" cy="2" rx="1.3" ry="3" fill="' + VEG_COLORS.trunk + '"/>' +
+      '<ellipse cx="5" cy="5" rx="1.2" ry="2.7" fill="' + VEG_COLORS.trunk + '"/>';
+  }
+
+  function fruitSprite() {
+    /* 과수: 불규칙 수관 + 열매 6개 */
+    return '<ellipse cx="24" cy="60" rx="12" ry="3" fill="rgba(0,0,0,0.16)"/>' +
+      '<path d="M24 60 C24 50 23 42 24 34" stroke="' + VEG_COLORS.trunk + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>' +
+      '<path d="M24 35 C14 34 6 27 6 18 C6 10 13 5 21 7 C24 1 34 1 38 8 C45 9 47 17 42 23 C44 31 35 35 28 35 Z" fill="' + VEG_COLORS.leaf + '"/>' +
+      '<path d="M24 14 C17 14 13 18 14 24 C18 19 21 17 24 16 C28 17 32 21 34 25 C37 18 31 14 24 14 Z" fill="' + VEG_COLORS.light + '"/>' +
+      '<circle cx="16" cy="21" r="2.2" fill="' + VEG_COLORS.fruit + '"/>' +
+      '<circle cx="30" cy="18" r="2.2" fill="' + VEG_COLORS.fruitDark + '"/>' +
+      '<circle cx="23" cy="26" r="2.2" fill="' + VEG_COLORS.fruit + '"/>' +
+      '<circle cx="34" cy="27" r="2" fill="' + VEG_COLORS.fruit + '"/>' +
+      '<circle cx="13" cy="29" r="2" fill="' + VEG_COLORS.fruitDark + '"/>' +
+      '<circle cx="27" cy="30" r="1.8" fill="' + VEG_COLORS.fruitDark + '"/>';
+  }
+
+  function rockSprite() {
+    /* 바위: 각진 자연석 + 이끼/하이라이트 */
+    return '<ellipse cx="22" cy="22" rx="15" ry="3" fill="rgba(0,0,0,0.18)"/>' +
+      '<path d="M4 22 L9 10 L18 6 L29 8 L38 14 L40 22 Z" fill="' + VEG_COLORS.rock + '"/>' +
+      '<path d="M9 22 L12 13 L19 10 L27 13 L30 22 Z" fill="' + VEG_COLORS.rockLight + '"/>' +
+      '<path d="M29 8 L38 14 L36 22 L28 20 Z" fill="' + VEG_COLORS.rockDark + '"/>' +
+      '<path d="M15 12 L19 10 L21 14 L16 15 Z" fill="' + VEG_COLORS.rockDark + '" opacity="0.55"/>' +
+      '<path d="M10 20 C13 18 18 19 20 21 C15 22 12 22 10 20 Z" fill="' + VEG_COLORS.moss + '" opacity="0.5"/>';
+  }
+
+  /* 종류별 스프라이트 크기·지면 기준 오프셋·그리기 함수 */
+  var VEG_SPRITES = {
+    palm: { w: 52, h: 62, anchor: 18, draw: palmSprite },
+    bush: { w: 44, h: 30, anchor: 3, draw: bushSprite },
+    fern: { w: 32, h: 28, anchor: 2, draw: fernSprite },
+    fruit: { w: 48, h: 64, anchor: 16, draw: fruitSprite },
+    rock: { w: 44, h: 26, anchor: 2, draw: rockSprite }
+  };
+
+  function buildVegSvg(kindId, index, mirror) {
+    var spec = VEG_SPRITES[kindId];
+
+    if (!spec) {
+      return "";
+    }
+
+    var inner = spec.draw(index % 3);
+
+    if (mirror) {
+      inner = '<g transform="translate(' + spec.w + ' 0) scale(-1 1)">' + inner + "</g>";
+    }
+
+    return '<svg viewBox="0 0 ' + spec.w + " " + spec.h + '" aria-hidden="true"' +
+      ' style="position:absolute;left:50%;margin-left:' + (-spec.w / 2) + "px;" +
+      "bottom:" + (-spec.anchor) + "px;width:" + spec.w + "px;height:" + spec.h + 'px">' +
+      inner + "</svg>";
+  }
+
   function renderVegetation(veg) {
     /*
       초목: 마을 외곽 숲과 식생 (village-world.js의 vegetation).
@@ -214,7 +392,7 @@
       }
     });
 
-    (veg.plants || []).forEach(function (plant) {
+    (veg.plants || []).forEach(function (plant, index) {
       var kind = kinds[plant.kind];
 
       if (!kind) {
@@ -229,6 +407,9 @@
       if (plant.s && plant.s !== 1) {
         node.style.setProperty("--s", plant.s);
       }
+
+      /* 종류별 SVG 스프라이트 — 배치 순서로 변형/반전을 골라 반복감을 줄인다 */
+      node.innerHTML = buildVegSvg(plant.kind, index + plant.kind.length, index % 2 === 1);
 
       stage.appendChild(node);
     });
@@ -270,6 +451,44 @@
       stage.appendChild(plaza);
     }
 
+    // 주민용 주택 (houses): buildings와 같은 방식으로 렌더링하되 순수 주거용으로 관리한다
+    (world.houses || []).forEach(function (house) {
+      var node = createElement("div", "building house " + (house.model || "house"));
+
+      node.id = house.id || "";
+      node.dataset.name = house.name || "";
+      node.dataset.desc = house.desc || "";
+      if (house.door) {
+        node.dataset.doorX = house.door.x;
+        node.dataset.doorY = house.door.y;
+      }
+      if (house.residents && house.residents.length) {
+        node.dataset.residents = house.residents.join(",");
+      }
+
+      /*
+        고상 구조 장식(전부 aria-hidden, 클릭/데이터에는 영향 없음).
+        위치·크기는 데이터(houses)가 그대로 결정하고, 이 요소들은 그 위에
+        시각만 얹는다. CSS는 village.css의 .house-* 규칙을 참고.
+        - house-base  : 바닥 들보 + 기둥(고상) + 지면 그림자
+        - house-stairs: 현관 계단
+        - house-eave  : 2단 겹처마의 아래 처마
+        - house-door  : 문
+        - house-window: 좌우 대칭 창문
+      */
+      node.innerHTML =
+        '<span class="house-base" aria-hidden="true"></span>' +
+        '<span class="house-stairs" aria-hidden="true"></span>' +
+        '<span class="house-eave" aria-hidden="true"></span>' +
+        '<span class="house-door" aria-hidden="true"></span>' +
+        '<span class="house-window house-window-left" aria-hidden="true"></span>' +
+        '<span class="house-window house-window-right" aria-hidden="true"></span>';
+
+      setBoxGeometry(node, house);
+
+      stage.appendChild(node);
+    });
+
     // 건물
     (world.buildings || []).forEach(function (building) {
       var node = createElement("div", "building " + building.kind);
@@ -287,12 +506,14 @@
       stage.appendChild(renderNpcButton(npc));
     });
 
-    // 나무
-    (world.trees || []).forEach(function (spot) {
+    // 나무: 야자수 스프라이트(변형·반전 교차) — 좌표는 데이터 그대로
+    (world.trees || []).forEach(function (spot, index) {
       var tree = createElement("div", "tree");
 
       tree.style.setProperty("--x", spot.x + "px");
       tree.style.setProperty("--y", spot.y + "px");
+
+      tree.innerHTML = buildVegSvg("palm", index + 1, index % 2 === 0);
 
       stage.appendChild(tree);
     });
@@ -319,6 +540,7 @@
   var villageTimeEl = document.getElementById("village-time");
   var villagePeriodEl = document.getElementById("village-period");
   var ruwataStatusEl = document.getElementById("ruwata-status");
+  var npcStatusLabel = document.getElementById("npc-status-label");
   var timeToggle = document.getElementById("time-toggle");
   var behaviorToggle = document.getElementById("behavior-toggle");
 
@@ -349,10 +571,17 @@
     (village-world.js의 schedules를 사용한다.)
     start/end는 게임 내부 시각의 '분' 단위다.
     예: 6 * 60 = 06:00
+    루와타와 신규 주민(kalor·yarima·niluna·talu)의 일과가 모두 여기 있다.
+    NPC별로 마지막에 적용한 일정 id를 기억해 같은 시간대에 반복 적용하지 않는다.
   */
   var npcSchedules = WORLD.schedules;
+  var lastAppliedScheduleIds = {};
 
-  var moveTimer = null;
+  /*
+    NPC별 이동 타이머. 자동 일과가 여러 주민을 동시에 움직일 수 있으므로
+    NPC id를 키로 한 맵으로 관리한다. (기존 Ruwata 단일 타이머를 대체)
+  */
+  var npcMoveTimers = {};
 
   // 게임 내부 시간: 06:00부터 시작
   var gameMinutes = 6 * 60;
@@ -370,14 +599,12 @@
   var isTimePaused = true;
 
   /*
-    자동 행동이 켜져 있으면 시간대에 따라 Ruwata가 자동 이동한다.
+    자동 행동이 켜져 있으면 시간대에 따라 일과가 정의된 모든 주민
+    (루와타 + 신규 주민 kalor·yarima·niluna·talu)이 자동 이동한다.
     꺼져 있으면 수동 이동 버튼만 작동한다.
-    기본값은 꺼짐이며, 사용자가 직접 켤 수 있다.
+    기본값은 꺼짐이며, 사용자가 직접 켤 수 있고, 시간 재개 시에도 함께 켜진다.
   */
   var isAutoBehaviorOn = false;
-
-  // 같은 시간대에 반복 이동하지 않도록 마지막 적용 일정 id를 기억한다.
-  var lastAppliedScheduleId = null;
 
   // 현재 Ruwata 상태
   var ruwataState = {
@@ -432,9 +659,21 @@
   }
 
   function showNpcInfo(npcButton) {
-    var status = npcButton.dataset.npcId === "ruwata"
-      ? ruwataState.status
-      : (npcButton.dataset.status || "");
+    // NPC별 현재 상태: ruwata는 전역 상태, 나머지는 데이터셋에서 읽고
+    // 자동 행동이 켜져 있으면 일정에 따라 상태가 갱신된다.
+    var status;
+    if (npcButton.dataset.npcId === "ruwata") {
+      status = ruwataState.status;
+    } else {
+      status = npcButton.dataset.status || "";
+      // 자동 행동이 켜져 있고 해당 NPC에 일정이 있으면 일정 상태를 우선 표시
+      if (isAutoBehaviorOn && npcSchedules[npcButton.dataset.npcId]) {
+        var current = getCurrentSchedule(npcButton.dataset.npcId);
+        if (current && current.status) {
+          status = current.status;
+        }
+      }
+    }
 
     infoTitle.textContent = npcButton.dataset.name || "";
     infoDesc.textContent = getNpcInfoDescription(npcButton, status);
@@ -447,6 +686,14 @@
 
     if (npcCurrentStatus) {
       npcCurrentStatus.textContent = status;
+    }
+
+    // 왼쪽 위 HUD 상태 영역을 클릭한 NPC 이름으로 갱신한다.
+    if (ruwataStatusEl) {
+      ruwataStatusEl.textContent = status;
+    }
+    if (npcStatusLabel) {
+      npcStatusLabel.textContent = (npcButton.dataset.name || "Ruwata") + " 상태";
     }
 
     npcDetails.classList.remove("hidden");
@@ -476,53 +723,98 @@
   });
 
   /*
-    지정한 장소로 Ruwata를 이동시킨다.
+    지정한 NPC를 지정한 장소로 이동시킨다.
     source는 "auto" 또는 "manual"이다.
+    루와타의 기존 동작(setRuwataStatus HUD 연동, ruwataState 기록)은 그대로 유지하며,
+    신규 주민(kalor·yarima·niluna·talu)은 dataset.status만 갱신한다.
   */
-  function moveRuwata(destinationName, source, statusText) {
+  function moveNpc(npcId, destinationName, source, statusText) {
+    var npcEl = document.getElementById(npcId);
     var destination = destinations[destinationName];
 
-    if (!destination) {
+    if (!npcEl || !destination) {
       return;
     }
 
-    if (moveTimer !== null) {
-      window.clearTimeout(moveTimer);
+    if (npcMoveTimers[npcId]) {
+      window.clearTimeout(npcMoveTimers[npcId]);
     }
 
-    ruwata.classList.add("is-moving");
-    ruwata.style.left = destination.x + "px";
-    ruwata.style.top = destination.y + "px";
+    npcEl.classList.add("is-moving");
+    npcEl.style.left = destination.x + "px";
+    npcEl.style.top = destination.y + "px";
 
-    if (statusText) {
-      setRuwataStatus(statusText);
-    } else {
-      setRuwataStatus(destination.label + "으로 이동 중");
-    }
-
-    ruwataState.destination = destinationName;
-    ruwataState.mode = source || "manual";
-
-    /*
-      이동 중에도 캐릭터 버튼은 계속 클릭 가능하다.
-      CSS transition으로 위치만 바뀌므로 click 이벤트는 유지된다.
-    */
-    moveTimer = window.setTimeout(function () {
-      ruwata.classList.remove("is-moving");
-
-      // 자동 행동 중이라면 일정 상태를 유지하고,
-      // 수동 이동이라면 도착 상태를 알려 준다.
-      if (source === "auto") {
-        var currentSchedule = getCurrentSchedule();
-        if (currentSchedule) {
-          setRuwataStatus(currentSchedule.status);
-        }
+    if (npcId === "ruwata") {
+      if (statusText) {
+        setRuwataStatus(statusText);
       } else {
-        setRuwataStatus(destination.label + "에 도착함");
+        setRuwataStatus(destination.label + "으로 이동 중");
       }
 
-      moveTimer = null;
-    }, 1800);
+      ruwataState.destination = destinationName;
+      ruwataState.mode = source || "manual";
+
+      /*
+        이동 중에도 캐릭터 버튼은 계속 클릭 가능하다.
+        CSS transition으로 위치만 바뀌므로 click 이벤트는 유지된다.
+      */
+      npcMoveTimers[npcId] = window.setTimeout(function () {
+        ruwata.classList.remove("is-moving");
+
+        // 자동 행동 중이라면 일정 상태를 유지하고,
+        // 수동 이동이라면 도착 상태를 알려 준다.
+        if (source === "auto") {
+          var ruwataSchedule = getCurrentSchedule("ruwata");
+
+          if (ruwataSchedule) {
+            setRuwataStatus(ruwataSchedule.status);
+          }
+        } else {
+          setRuwataStatus(destination.label + "에 도착함");
+        }
+
+        npcMoveTimers[npcId] = null;
+      }, 1800);
+    } else {
+      npcEl.dataset.status = statusText || (destination.label + "으로 이동 중");
+
+      if (!infoPanel.classList.contains("hidden") &&
+          !npcDetails.classList.contains("hidden") &&
+          infoTitle.textContent === (npcEl.dataset.name || "")) {
+        ruwataStatusEl.textContent = npcEl.dataset.status;
+        npcStatusLabel.textContent = npcEl.dataset.name + " 상태";
+      }
+
+      npcMoveTimers[npcId] = window.setTimeout(function () {
+        npcEl.classList.remove("is-moving");
+
+        var npcSchedule = getCurrentSchedule(npcId);
+
+        npcEl.dataset.status =
+          (source === "auto" && npcSchedule)
+            ? npcSchedule.status
+            : (destination.label + "에 도착함");
+
+        // 이 주민의 정보 패널이 열려 있으면 상태를 즉시 갱신한다.
+        if (!infoPanel.classList.contains("hidden") &&
+            !npcDetails.classList.contains("hidden") &&
+            infoTitle.textContent === (npcEl.dataset.name || "")) {
+          infoDesc.textContent = getNpcInfoDescription(npcEl, npcEl.dataset.status);
+          ruwataStatusEl.textContent = npcEl.dataset.status;
+          npcStatusLabel.textContent = npcEl.dataset.name + " 상태";
+        }
+
+        npcMoveTimers[npcId] = null;
+      }, 1800);
+    }
+  }
+
+  /*
+    지정한 장소로 Ruwata를 이동시킨다.
+    기존 수동 이동·자동 일과 코드는 이 전용 함수를 그대로 쓴다.
+  */
+  function moveRuwata(destinationName, source, statusText) {
+    moveNpc("ruwata", destinationName, source, statusText);
   }
 
   function setRuwataStatus(statusText) {
@@ -620,8 +912,12 @@
     return String(number).padStart(2, "0");
   }
 
-  function getCurrentSchedule() {
-    var list = npcSchedules.ruwata;
+  function getCurrentSchedule(npcId) {
+    var list = (npcSchedules || {})[npcId || "ruwata"];
+
+    if (!list || !list.length) {
+      return null;
+    }
 
     for (var i = 0; i < list.length; i += 1) {
       var item = list[i];
@@ -635,29 +931,41 @@
   }
 
   function applyScheduleIfNeeded() {
-    var schedule = getCurrentSchedule();
+    /*
+      자동 행동이 켜져 있으면 schedules에 일정이 있는 모든 주민
+      (루와타 + 신규 주민 kalor·yarima·niluna·talu)을 시간대에 맞춰 이동시킨다.
+      루와타의 HUD·패널 동작은 기존과 동일하게 유지되고,
+      신규 주민은 dataset.status만 갱신된다.
+    */
+    Object.keys(npcSchedules || {}).forEach(function (npcId) {
+      var schedule = getCurrentSchedule(npcId);
 
-    if (!schedule) {
-      return;
-    }
+      if (!schedule) {
+        return;
+      }
 
-    // 같은 일정이 계속 반복 적용되지 않도록 한다.
-    if (schedule.id === lastAppliedScheduleId) {
-      return;
-    }
+      // 같은 일정이 계속 반복 적용되지 않도록 한다.
+      if (lastAppliedScheduleIds[npcId] === schedule.id) {
+        return;
+      }
 
-    lastAppliedScheduleId = schedule.id;
+      lastAppliedScheduleIds[npcId] = schedule.id;
 
-    ruwataState.scheduleId = schedule.id;
-    ruwataState.destination = schedule.destination;
-    ruwataState.mode = "auto";
+      if (npcId === "ruwata") {
+        ruwataState.scheduleId = schedule.id;
+        ruwataState.destination = schedule.destination;
+        ruwataState.mode = "auto";
+      }
 
-    moveRuwata(schedule.destination, "auto", schedule.status);
+      moveNpc(npcId, schedule.destination, "auto", schedule.status);
 
-    // 패널이 열려 있을 때 상태 설명을 최신화한다.
-    if (!infoPanel.classList.contains("hidden") && !npcDetails.classList.contains("hidden")) {
-      infoDesc.textContent = schedule.description;
-    }
+      // 루와타 패널이 열려 있을 때 상태 설명을 최신화한다 (기존 동작 유지).
+      if (npcId === "ruwata" &&
+          !infoPanel.classList.contains("hidden") &&
+          !npcDetails.classList.contains("hidden")) {
+        infoDesc.textContent = schedule.description;
+      }
+    });
   }
 
   function setAutoBehavior(isOn) {
@@ -674,7 +982,7 @@
         수동 모드에서 자동 모드로 돌아올 때,
         현재 시간대의 일정을 즉시 다시 적용할 수 있도록 초기화한다.
       */
-      lastAppliedScheduleId = null;
+      lastAppliedScheduleIds = {};
       applyScheduleIfNeeded();
     }
   }
@@ -686,6 +994,17 @@
       timeToggle.textContent = isTimePaused
         ? "시간 재개"
         : "시간 일시정지";
+
+      /*
+        시간 재개와 동시에 일과 이동이 시작되도록 한다.
+        시간 진행 → 일정 판정(getCurrentSchedule) → 목적지 설정(places) →
+        이동 실행(moveNpc) 연결이 사용자가 별도 토글을 누르지 않아도 이어진다.
+        이미 자동 행동이 켜져 있으면 일시정지 동안 시간이 흐르지 않았으므로
+        다시 적용하지 않는다.
+      */
+      if (!isTimePaused && !isAutoBehaviorOn) {
+        setAutoBehavior(true);
+      }
     });
   }
 

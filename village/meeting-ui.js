@@ -135,7 +135,7 @@
       '<div class="meeting-actions">' +
       '<button class="meeting-primary" type="submit">회의 시작</button>' +
       '<button class="meeting-secondary" type="button" id="meeting-open-ai">AI 의견 회의</button>' +
-      '<a class="meeting-secondary" href="../index.html#meetings" target="_blank" rel="noopener">기록관 회의록</a>' +
+      '<a class="meeting-secondary" href="../archive.html#meetings" target="_blank" rel="noopener">기록관 회의록</a>' +
       "</div></form>" +
       '<h3 class="meeting-subtitle">지난 회의록</h3>' +
       '<div class="meeting-history" id="meeting-history">' + historyHtml + "</div>" +
@@ -455,7 +455,7 @@
   }
 
   function openArchive() {
-    var url = "../index.html#meetings";
+    var url = "../archive.html#meetings";
     var opened = window.open(url, "_blank");
     if (opened) {
       try { opened.opener = null; } catch (error) { /* 무시 */ }
@@ -505,7 +505,7 @@
         var note = document.getElementById("meeting-queue-note");
         if (note) {
           note.classList.remove("hidden");
-          note.innerHTML = '기록관 저장 대기열에 넣었습니다. <a href="../index.html#meetings" target="_blank" rel="noopener">기록관 회의록 열기</a>에서 <b>기록관에 저장 (Proposal)</b>을 눌러 완료해 주세요.';
+          note.innerHTML = '기록관 저장 대기열에 넣었습니다. <a href="../archive.html#meetings" target="_blank" rel="noopener">기록관 회의록 열기</a>에서 <b>기록관에 저장 (Proposal)</b>을 눌러 완료해 주세요.';
         }
         openArchive();
       });
@@ -545,7 +545,7 @@
       var note = document.getElementById("meeting-queue-note");
       if (note) {
         note.classList.remove("hidden");
-        note.innerHTML = '기록관 저장 대기 중입니다. <a href="../index.html#meetings" target="_blank" rel="noopener">기록관 회의록 열기</a>';
+        note.innerHTML = '기록관 저장 대기 중입니다. <a href="../archive.html#meetings" target="_blank" rel="noopener">기록관 회의록 열기</a>';
       }
     } else if (localOnly) {
       var localNote = document.getElementById("meeting-queue-note");

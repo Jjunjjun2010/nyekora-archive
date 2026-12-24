@@ -122,7 +122,7 @@
       (meeting.archiveEntry
         ? '<button class="btn2" type="button" onclick="NyekoraMeetingArchive.requeueLocal(\'' + escapeHtml(meeting.id).replace(/'/g, "\\'") + '\')">기록관에 저장 대기열에 넣기</button>'
         : "") +
-      '<a class="btn2" href="village/index.html#meeting-rules">마을에서 다시 저장하기</a>' +
+      '<a class="btn2" href="village/village.html#meeting-rules">마을에서 다시 저장하기</a>' +
       "</div>" +
       "</article>";
   }
@@ -158,7 +158,7 @@
       '<div class="crumb"><a href="#">처음</a> / NPC 회의록</div>' +
       "<h2>NPC 회의록</h2>" +
       '<p class="note">' + escapeHtml(NOTICE) + "</p>" +
-      '<div class="bar"><a class="btn" href="village/index.html#meeting">마을에서 회의 열기</a>' +
+      '<div class="bar"><a class="btn" href="village/village.html#meeting">마을에서 회의 열기</a>' +
       '<a class="btn2" href="#all">전체 기록 보기</a></div>' +
 
       '<section class="section"><h3>기록관에 저장 대기 중</h3>' +
@@ -342,7 +342,7 @@
   global.NyekoraMeetingArchive = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 
-  // index.html에서 #meetings로 바로 들어온 경우, 이 스크립트가 늦게 로드되어도 화면을 다시 그린다.
+  // archive.html에서 #meetings로 바로 들어온 경우, 이 스크립트가 늦게 로드되어도 화면을 다시 그린다.
   try {
     if (global.location && global.location.hash.slice(1) === "meetings" && typeof route === "function") {
       route();
