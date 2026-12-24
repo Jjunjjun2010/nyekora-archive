@@ -164,9 +164,26 @@ ${MG.imp?`<div class="box"><p>이 백업으로 복구하면 지금의 편집 내
 <h3>삭제된 항목</h3>${T.length?T.map(id=>`<div class="lg">${esc(ttl(id))} · ${fmt(DB.del[id].t)} <button class="btn2" onclick="restore('${id}')">복구</button></div>`).join(""):'<p class="lc">삭제된 항목이 없습니다.</p>'}
 <h3>최근 변경 이력</h3>${L.length?L.map(l=>`<div class="lg"><b>${TL[l.type]||l.type}</b> · ${fmt(l.t)} · ${DB.del[l.id]?esc(ttl(l.id)):`<a href="#${l.id}">${esc(ttl(l.id))}</a>`}${l.why?` — ${esc(l.why)}`:""}</div>`).join(""):'<p class="lc">아직 변경 이력이 없습니다.</p>'}
 <h3>HTML 원본으로 되돌리기</h3>${MG.reset?`<div class="box"><p>모든 편집 내용과 이력을 지우고 HTML에 내장된 원본 데이터로 돌아갑니다. 지금 상태는 자동 백업에 먼저 저장됩니다.</p><div class="bar"><button class="btn2 dg" onclick="doReset()">초기화 확인</button><button class="btn2" onclick="MG.reset=false;route()">취소</button></div></div>`:'<div class="bar"><button class="btn2 dg" onclick="MG.reset=true;route()">원본으로 되돌리기…</button></div>'}</main>`}
+let suloraLoading=false;
+function ensureSulora(cb){
+  // 술로라 스크립트가 (캐시/배포 타이밍 등으로) 빠졌을 때 한 번 다시 불러온다.
+  if(window.NyekoraSulora)return cb();
+  if(suloraLoading)return;
+  suloraLoading=true;
+  const files=["sulora-mapping.js","sulora-glyphs.js","sulora-converter.js"];
+  let i=0;
+  const next=()=>{
+    if(window.NyekoraSulora){suloraLoading=false;return cb();}
+    if(i>=files.length){suloraLoading=false;return;}
+    const s=document.createElement("script");
+    s.src=files[i++]+"?retry="+Date.now();
+    s.onload=next;s.onerror=next;
+    document.head.appendChild(s);
+  };
+  next();
+}
 function route(){
-const h=location.hash.slice(1);let html;
-$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
+const h=location.hash.slice(1);let html;$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
 const e=E.find(x=>x.id===h),ee=h.startsWith("edit-")?E.find(x=>x.id===h.slice(5)):null;
 const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora","notify","meetings"].includes(h)||!!CATS[h]||h==="";
 if(h==="new")html=formView(null);
@@ -174,7 +191,13 @@ else if(ee)html=formView(ee);
 else if(h==="manage")html=manage();
 else if(h==="priority")html=window.NyekoraPriority?NyekoraPriority.renderView(E,{sourceLabel:"현재 기록관 데이터"}):'<main><p class="note err">우선순위 분석기를 불러오지 못했습니다. archive.html의 priority-analyzer.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="cloud")html=window.cloudView?cloudView():home();
-else if(h==="sulora")html=window.NyekoraSulora?NyekoraSulora.renderView():'<main><div class="crumb"><a href="#">처음</a> / 술로라 변환기</div><h2>술로라 변환기</h2><p class="note err">변환기를 불러오지 못했습니다. archive.html의 sulora-mapping.js · sulora-glyphs.js · sulora-converter.js 스크립트를 확인해 주세요.</p></main>';
+else if(h==="sulora"){
+  if(window.NyekoraSulora)html=NyekoraSulora.renderView();
+  else{
+    html='<main><div class="crumb"><a href="#">처음</a> / 술로라 변환기</div><h2>술로라 변환기</h2><p class="note">변환기 스크립트를 다시 불러오는 중입니다… 잠시 후 자동으로 표시됩니다. 계속 나오면 Ctrl+Shift+R로 새로고침해 주세요.</p></main>';
+    ensureSulora(function(){if(location.hash.slice(1)==="sulora")route();});
+  }
+}
 else if(h==="notify")html=notifyView(E);
 else if(h==="meetings")html=window.NyekoraMeetingArchive?NyekoraMeetingArchive.renderView():'<main><div class="crumb"><a href="#">처음</a> / NPC 회의록</div><h2>NPC 회의록</h2><p class="note">회의록 화면을 불러오지 못했습니다. archive.html의 meeting-archive.js 스크립트를 확인해 주세요.</p><p class="note"><a href="village/village.html#meeting">마을에서 회의 열기</a></p></main>';
 else if(e)html=detail(e);
