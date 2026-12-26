@@ -136,49 +136,18 @@ html, body {
   z-index: -1;
 }
 
-/* 기록관: 야자잎 지붕 + 목재 */
-.archive {
-  left: 560px; top: 110px; width: 160px; height: 130px;
-  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood) 70%);
-  border: 4px solid var(--wood);
-}
-.archive::before {
-  content: "";
+/* 기록관·시장·작업장: 외형은 village.js의 BUILDING_ART(SVG), 여기서는 박스만 */
+.archive { left: 560px; top: 110px; width: 160px; height: 130px; }
+.market { left: 260px; top: 380px; width: 150px; height: 110px; }
+.workshop { left: 870px; top: 380px; width: 150px; height: 110px; }
+.harat { left: 1055px; top: 320px; width: 190px; height: 140px; z-index: 3; }
+.building-art {
   position: absolute;
-  top: -40px; left: -10px;
-  width: 180px; height: 50px;
-  background: linear-gradient(180deg, var(--leaf), #1f4a2d);
-  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
-}
-
-/* 작은 시장: 천막형 좌판 */
-.market {
-  left: 260px; top: 380px; width: 150px; height: 110px;
-  background: repeating-linear-gradient(90deg, var(--cream) 0 20px, #e3d2a8 20px 40px);
-  border: 4px solid var(--wood);
-}
-.market::before {
-  content: "";
-  position: absolute;
-  top: -30px; left: -8px;
-  width: 166px; height: 36px;
-  background: linear-gradient(180deg, #b23b3b, #8c2d2d);
-  border-radius: 8px 8px 0 0;
-}
-
-/* 루와타의 악기 작업장 */
-.workshop {
-  left: 870px; top: 380px; width: 150px; height: 110px;
-  background: linear-gradient(180deg, var(--wood-light), var(--wood));
-  border: 4px solid var(--wood);
-}
-.workshop::before {
-  content: "";
-  position: absolute;
-  top: -34px; left: -8px;
-  width: 166px; height: 40px;
-  background: linear-gradient(180deg, var(--leaf), #1f4a2d);
-  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
 /* =========================================================
