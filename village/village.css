@@ -153,46 +153,15 @@ html, body {
 /* =========================================================
    주민용 목조 주택 (village-world.js의 houses)
    - 위치/크기/클릭 영역은 데이터(houses)가 그대로 결정한다(좌표 변경 없음).
-   - Canon(기록관 건축 기본 정체성)에서 가져온 원칙:
-     자연석색·갈색·금색·청록색 / 목재+석재 / 사각 기단 / 좌우대칭 /
-     층층이 상승하는 지붕 / 열대 자연과의 조화.
-   - 신규 세부 형태(기둥 수, 계단 단수, 창·문 배치, 지붕 겹 수 등)는
-     Proposal — 확정 전 시제품 표현이다.
-   - 장식 요소는 village.js가 주택마다 삽입하는 .house-* span과
-     이 블록의 의사요소(::before 상단 지붕, ::after 지면 그림자)로 그린다.
+   - 외형은 건물과 같은 평면 SVG 삽화(BUILDING_ART의 house-a/b/c)로 그린다.
+     CSS 그라데이션을 쓰지 않아 시장·사원·기록관과 같은 결이 난다.
+   - 고상 구조(기둥·들보·계단)와 모델별 지붕 색은 그 삽화 안에서 유지한다.
+   - 여기서는 상자와 지면 그림자만 담당한다.
    ========================================================= */
 .house {
-  /* 모델 공통 기본값(모델 클래스가 색·지붕 크기를 덮어쓴다) */
-  --roof-hi: #c96a4f;
-  --roof: #b0543f;
-  --roof-edge: #7d3428;
-  --wall-hi: #7a4f2d;
-  --wall: #5f3d22;
-  --wall-dark: #462d18;
-  --stone: #8f8578;
-  --gold: #c9a66b;
-  --stilt: #35230f;
-  --stair: #6b4a2a;
-  --stair-shade: #4a3016;
-  --roof-top: -32px;
-  --roof-left: -8px;
-  --roof-w: calc(100% + 16px);
-  --roof-h: 38px;
-  --eave-left: -18px;
-  --eave-w: calc(100% + 36px);
-
-  border: 0;
-  border-radius: 3px;
-  /* 벽: 널판 결 → 목재 벽면 → 자연석 기단(아래 14%) */
-  background:
-    repeating-linear-gradient(0deg, rgba(38, 24, 12, 0.10) 0 1px, transparent 1px 7px),
-    linear-gradient(180deg,
-      var(--wall-hi) 0%,
-      var(--wall) 60%,
-      var(--wall-dark) 83.5%,
-      rgba(30, 20, 12, 0.35) 83.5% 85%,
-      var(--stone) 85% 100%);
-  box-shadow: inset 0 0 0 2px rgba(58, 38, 20, 0.55);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 
 /* 기둥 아래 지면 그림자 (기존 .building::after 그림자를 고상용으로 대체) */
@@ -205,165 +174,15 @@ html, body {
   width: auto;
   height: 9px;
   border-radius: 0;
-  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0) 72%);
+  background: rgba(0, 0, 0, 0.25);
   filter: blur(1px);
   transform: none;
   z-index: -1;
 }
 
-/* 1단: 상단 박공 지붕 (층층 지붕의 위층) — 정상부에 금색 장식점 1개 */
-.house::before {
-  content: "";
-  position: absolute;
-  top: var(--roof-top);
-  left: var(--roof-left);
-  width: var(--roof-w);
-  height: var(--roof-h);
-  background:
-    radial-gradient(circle at 50% 28%, var(--gold) 0 2.5px, transparent 3.2px),
-    linear-gradient(180deg, var(--roof-hi) 0%, var(--roof) 55%, var(--roof-edge) 100%);
-  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
-  z-index: 1;
-  pointer-events: none;
-}
-
-/* 2단: 아래 겹처마 (벽 상단을 덮고 좌우로 넓게 뻗는 처마) */
-.house-eave {
-  position: absolute;
-  top: -8px;
-  left: var(--eave-left);
-  width: var(--eave-w);
-  height: 16px;
-  background: linear-gradient(180deg, var(--roof-hi) 0%, var(--roof) 100%);
-  clip-path: polygon(4% 0%, 96% 0%, 100% 100%, 0% 100%);
-  box-shadow:
-    inset 0 2px 2px rgba(0, 0, 0, 0.28),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.18);
-  z-index: 2;
-  pointer-events: none;
-}
-
-/* 고상 하부: 바닥 들보 + 기둥 4개 (기둥 사이로 배경이 비친다) */
-.house-base {
-  position: absolute;
-  left: 5px;
-  right: 5px;
-  bottom: -15px;
-  height: 16px;
-  background:
-    linear-gradient(180deg, rgba(40, 26, 14, 0.60) 0 3px, transparent 3px),
-    repeating-linear-gradient(90deg, var(--stilt) 0 4px, transparent 4px 20px);
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* 현관 계단: 문 아래로 내려가는 3~4단 (아래로 넓어지는 사다리꼴) */
-.house-stairs {
-  position: absolute;
-  left: 50%;
-  bottom: -15px;
-  width: 28px;
-  height: 16px;
-  transform: translateX(-50%);
-  background: repeating-linear-gradient(180deg,
-    var(--stair) 0 3px,
-    var(--stair-shade) 3px 4px);
-  clip-path: polygon(38% 0%, 62% 0%, 100% 100%, 0% 100%);
-  z-index: 1;
-  pointer-events: none;
-}
-
-/* 문: 중앙, 위가 둥근 목재 문 + 금색 문틀 */
-.house-door {
-  position: absolute;
-  left: 50%;
-  bottom: 2px;
-  width: 20px;
-  height: 26px;
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, #2c1e14 0%, #17100a 100%);
-  border-radius: 9px 9px 0 0;
-  box-shadow: inset 0 0 0 2px var(--gold), 0 3px 5px rgba(0, 0, 0, 0.35);
-  z-index: 3;
-  pointer-events: none;
-}
-
-/* 창문: 문을 중심으로 좌우 대칭 2개 + 금색 창틀 */
-.house-window {
-  position: absolute;
-  top: 18px;
-  width: 13px;
-  height: 11px;
-  background:
-    linear-gradient(90deg, transparent 0 44%, rgba(232, 220, 190, 0.55) 44% 56%, transparent 56%),
-    linear-gradient(180deg, #2f5b5e 0%, #17393b 100%);
-  box-shadow: 0 0 0 2px var(--gold), inset 0 0 0 1px rgba(0, 0, 0, 0.25);
-  z-index: 3;
-  pointer-events: none;
-}
-
-.house-window-left { left: 8px; }
-.house-window-right { right: 8px; }
 
 /* 이름표는 계단 아래로 내려 겹치지 않게 한다 */
 .house .label { bottom: -42px; }
-
-/* 능선 주택(house-a): 테라코타 기와 + 진갈색 목재 (Canon 갈색·금색) */
-.house-a {
-  --roof-hi: #c96a4f;
-  --roof: #b0543f;
-  --roof-edge: #7d3428;
-  --wall-hi: #7a4f2d;
-  --wall: #5f3d22;
-  --wall-dark: #462d18;
-  --stone: #8f8578;
-  --gold: #c9a66b;
-  --stilt: #35230f;
-  --stair: #6b4a2a;
-  --stair-shade: #4a3016;
-}
-
-/* 나무가 주택(house-b): 야자잎·짚 지붕(초록 유지) + 대나무빛 벽, 넓은 처마 */
-.house-b {
-  --roof-hi: #8cc47e;
-  --roof: #6fae66;
-  --roof-edge: #3e7a4e;
-  --wall-hi: #b08a52;
-  --wall: #997341;
-  --wall-dark: #7c5a30;
-  --stone: #948a7c;
-  --gold: #d8c08a;
-  --stilt: #3a2a15;
-  --stair: #8a6636;
-  --stair-shade: #5f4522;
-  --roof-top: -30px;
-  --roof-left: -14px;
-  --roof-w: calc(100% + 28px);
-  --roof-h: 36px;
-  --eave-left: -20px;
-  --eave-w: calc(100% + 40px);
-}
-
-/* 빈터 주택(house-c): 청록 기와 + 자연석 회갈색 벽 (Canon 청록색), 좁고 높은 처마 */
-.house-c {
-  --roof-hi: #6fbdbb;
-  --roof: #4f9d9b;
-  --roof-edge: #2f6d6b;
-  --wall-hi: #a3937e;
-  --wall: #8b7b66;
-  --wall-dark: #6f6252;
-  --stone: #b0a893;
-  --gold: #c9a66b;
-  --stilt: #3a2a18;
-  --stair: #7a654a;
-  --stair-shade: #52402a;
-  --roof-top: -38px;
-  --roof-left: -4px;
-  --roof-w: calc(100% + 8px);
-  --roof-h: 44px;
-  --eave-left: -10px;
-  --eave-w: calc(100% + 20px);
-}
 
 /* 야자수 장식(나무): 위치/크기는 데이터, 모습은 SVG 스프라이트(village.js) */
 .tree {
