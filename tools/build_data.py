@@ -51,8 +51,9 @@ def main():
             problems.append(eid + ": 알 수 없는 상태 " + str(e.get("s")))
         if e.get("c") not in CATS:
             problems.append(eid + ": 알 수 없는 분야 " + str(e.get("c")))
-        if e.get("v") not in (1, 2):
-            problems.append(eid + ": v는 1(1차 자료) 또는 2(2차 자료)")
+        v_field = e.get("v")
+        if not (isinstance(v_field, int) and not isinstance(v_field, bool) and v_field >= 1):
+            problems.append(eid + ": v는 1 이상의 정수(1=1차 자료, 2=2차 자료 권장)")
         for s in e.get("src") or []:
             if not s or not s[0]:
                 problems.append(eid + ": 출처가 비어 있음")

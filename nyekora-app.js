@@ -38,7 +38,7 @@ function search(){
 const q=Q.toLowerCase();
 const r=q?E.filter(e=>[e.t,e.claim,e.ex||"",e.id,Array.isArray(e.tags)?e.tags.join(" "):"",CATS[e.c],e.s,SL[e.s]].join(" ").toLowerCase().includes(q)):[];
 return `<main><div class="crumb"><a href="#">처음</a> / 검색</div><h2>검색 결과</h2>${sbox(Q)}<p class="note">“${esc(Q)}” ${q?`검색 결과 ${r.length}개`:"검색어를 입력해 주세요."}. 현재 기록된 ${E.length}개 항목 안에서만 찾습니다.</p>${r.map(item).join("")}</main>`}
-const KEY="nyekora-archive:v1:db",KB="nyekora-archive:v1:autobackups",SEEDVER="2026-12-18-r1",SVKEY=KEY+":seedver",SYNCMETA="nyekora-archive:v1:sync";
+const KEY="nyekora-archive:v1:db",KB="nyekora-archive:v1:autobackups",SEEDVER="2026-12-28-r1",SVKEY=KEY+":seedver",SYNCMETA="nyekora-archive:v1:sync";
 SRC["creator-decision-app"]="작성자 결정 (기록관 편집 기능)";
 
 // notify 라우트 관련 상수
