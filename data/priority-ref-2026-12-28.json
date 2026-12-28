@@ -1,0 +1,98 @@
+{
+  "title": "니에코라어 검토 우선순위",
+  "date": "2026-12-28",
+  "based_on": "12월28일.json: 기록관 현재 전체 항목 복사 (165개 항목) + 2026-12-28 정리 세션 결정 반영 (배포 시드 166개)",
+  "note": "12-18 기준 목록을 갱신한 것. 12-18 이후 승격·확정된 항목은 완료·확인 목록으로 옮겼고, 현재 열려 있는 제안만 남김. 기존 목록을 임의 수정한 것이 아니라 상태 변화를 반영한 갱신임.",
+  "completed_or_confirmed": [
+    {
+      "id": "relation-markers",
+      "result": "sa=함께함, ga=유사성·비유 Canon (12-18)"
+    },
+    {
+      "id": "connective-pong",
+      "result": "관계절·보문 연결 기능 Canon; 최신 제공 예문 반영 (12-18)"
+    },
+    {
+      "id": "postpositions-li-su",
+      "result": "-ne/-ri/-li/-su/-me 기본 기능 Canon (12-18); -lo/-lu 관계는 미결"
+    },
+    {
+      "id": "ran-optative-marker",
+      "result": "-ran 요청·명령·기원 서술어 표지 Canon; -ra 기원 설명 보존 (12-18)"
+    },
+    {
+      "id": "vowels-long",
+      "result": "일상 표기와 의례·어휘 표기의 층위 정리 (12-18); 발음 길이는 미결"
+    },
+    {
+      "id": "plural-nga",
+      "result": "명사 복수 -nga Canon; 강조 nga는 별도 항목으로 분리 (12-18)"
+    },
+    {
+      "id": "hyphen-rules",
+      "result": "하이픈 표기 Canon (12-24~28 승격)"
+    },
+    {
+      "id": "conjunction-ang",
+      "result": "접속사 ang(와/그리고) Canon (12-18 승인, 12-28 본문 확정 어조로 정리)"
+    },
+    {
+      "id": "emphasis-marker-nga",
+      "result": "동사·형용사 강조 nga Canon (12-18 승인, 12-28 본문 확정 어조로 정리); plural-nga와 기능 분리 유지"
+    },
+    {
+      "id": "word-order-svo",
+      "result": "어순의 직설·비유 구분 Canon (12-18 철회 후 재승격); SVO 비유 의무화는 보류"
+    },
+    {
+      "id": "vocab-upo-fire",
+      "result": "불=ohi, upo는 불과 구별되는 조리 동사(굽다·볶다 계열) Canon (12-28 사용자 확정)"
+    },
+    {
+      "id": "question-ka",
+      "result": "의문 표지 -ka Canon (12-28 사용자 확정)"
+    },
+    {
+      "id": "sulora-script-details",
+      "result": "술로라 자모 대응(16자음+5모음)·받침 표기·파찰음 ty/dy Canon (12-21 변환기 확정 기반, 12-28 반영); 장모음 입력·ng/ny 구분은 변환기 잠정 규칙"
+    }
+  ],
+  "retained_priority_proposals": [],
+  "other_open_language_proposals": [
+    {
+      "id": "religious-lexicon-hadu-ngara",
+      "status": "Proposal",
+      "open_detail": "hadu–ngara 의미 관계"
+    },
+    {
+      "id": "vowel-ending-tendencies",
+      "status": "Proposal",
+      "open_detail": "-e/-o 분포가 실제 어휘 체계에서 자연스러운지"
+    },
+    {
+      "id": "selome-market",
+      "status": "Proposal",
+      "open_detail": "일반 시장 의미 확장 승인 여부"
+    },
+    {
+      "id": "conjunction-ang",
+      "status": "Canon with open subdetails",
+      "open_detail": "접속 범위와 문장 내 분포"
+    },
+    {
+      "id": "postpositions-li-su",
+      "status": "Canon with open subdetails",
+      "open_detail": "-lo/-lu와 표준형의 관계"
+    },
+    {
+      "id": "vowels-long",
+      "status": "Canon with open subdetails",
+      "open_detail": "장모음 기호와 실제 발음 길이의 관계"
+    },
+    {
+      "id": "word-order-svo",
+      "status": "Canon with open subdetails",
+      "open_detail": "SVO가 허용되는 세부 조건과 추가 뉘앙스"
+    }
+  ]
+}

@@ -125,7 +125,7 @@
           type: "river",
           layer: 2,
           elevation: "low",
-          label: "테스트 강",
+          label: "강",
           walkable: false,
           /* 닫힌 경로: 위쪽 강둑(서→동 곡선) → 동쪽 지도 끝 → 아래쪽 강둑(동→서, 중앙에서 지도 아래로 내려감) */
           d: "M -60 634" +
