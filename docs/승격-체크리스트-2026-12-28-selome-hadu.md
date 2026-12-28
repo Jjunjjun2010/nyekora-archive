@@ -31,15 +31,15 @@
 
 **설명(claim)** — 아래로 교체:
 
-> hadu는 신(god)을, ngara는 영(spirit)을 뜻하는 어휘다. hadu와 tuhan의 동계어 관계는 제안 단계로 남긴다. (2026-12-28 사용자 확정)
+> hadu는 신(god)을, ngara는 영(spirit)을 뜻하는 어휘다. ngara는 고유어이며, 산스크리트 nagara의 정착형인 nagor(도시·나라)와는 무관한 별개 어휘다. hadu와 tuhan의 동계어 관계는 제안 단계로 남긴다. (2026-12-28 사용자 확정)
 
 **예시(ex)** — 교체:
 
-> hadu = 신(god), ngara = 영(spirit); hadu–tuhan 동계 관계는 제안 단계.
+> hadu = 신(god), ngara = 영(spirit); ngara는 고유어(차용어 nagor와 구별); hadu–tuhan 동계 관계는 제안 단계.
 
 **변경 사유**:
 
-> 2026-12-28 확정 (Proposal → Canon): hadu=신(god), ngara=영(spirit) 확정, hadu–tuhan 동계 관계는 제안 단계 유지 — 사용자 확정
+> 2026-12-28 확정 (Proposal → Canon): hadu=신(god), ngara=영(spirit) 확정. ngara는 고유어 — nagara→nagor가 이미 규칙 반영형이므로 별개 어휘로 본다. hadu–tuhan 동계 관계는 제안 단계 유지 — 사용자 확정
 
 **태그(선택)**: `open-question` 제거 → `language, lexicon, religion`
 
@@ -48,7 +48,7 @@
 ## 3. 남겨 둘 것 (손대지 않음)
 
 - **hadu–tuhan 동계어**: Canon 아님. `tuhan`(말레이·인도네시아어 '신·주군')과 `hadu`는 자음·모음 대응이 규칙적이지 않아, 동계어로 확정하려면 별도 음운 대응 근거가 필요하다. 확정된 것은 두 어휘의 **뜻**이지 어원 관계가 아니다.
-- **ngara = 영**: 이번에 사용자 확정으로 Canon에 넣지만, 말레이·인도네시아어권 `negara`(나라·도시, 산스크리트 nagara)나 오스트로네시아어 '이름' 계열과 형태가 겹친다. 나중에 자료가 늘면 '영'이 아니라 '이름/땅' 쪽으로 뒤집힐 수 있으니, 새 근거가 나오면 이 항목부터 다시 검토한다.
+- **ngara = 영**: 고유어로 확정. `sanskrit-adaptation`(Canon)에 **nagara → nagor**가 정착형으로 등재돼 있어, nagara의 반영형 자리는 `nagor`가 이미 차지한다. 같은 원어에서 `ngara`가 따로 나왔다고 보면 규칙이 중복되므로, `ngara`는 차용어가 아닌 별개 어휘로 둔다. (참고: `nagor` = 도시·나라, `ngara` = 영 — 뜻도 갈린다.)
 
 ---
 
