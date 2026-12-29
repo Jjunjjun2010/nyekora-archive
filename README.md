@@ -20,6 +20,9 @@
 | `village/` | 니에코라 마을 (Ruwata 대화, 대화/기억 동기화 포함). 페이지는 `village/village.html` |
 | `vendor/supabase.js` | Supabase 공식 라이브러리 (v2.117.3, MIT 라이선스) |
 | `tools/build_data.py` | `data/*.json`을 고친 뒤 `nyekora-data.js`를 다시 만드는 도구 |
+| `sulora.html` | 로마자→Sûlora 변환기 페이지 |
+| `sulora-converter.js` / `sulora-mapping.js` / `sulora-glyphs.js` | 변환 로직·자모 매핑·글리프(SVG) |
+| `package.json` / `.github/workflows/ci.yml` | 테스트/검증 스크립트와 GitHub Actions CI |
 
 ## 먼저 알아 둘 것
 
@@ -412,4 +415,16 @@ node --test tests/meeting-engine.test.mjs tests/meeting-store.test.mjs \
 node --test tests/
 ```
 
+## 13. Sûlora 변환기
 
+`sulora.html`에서 로마자 입력을 Sûlora(SVG 글리프)로 변환합니다.
+
+- 2026-12-21 사용자 결정 반영: 자모 대응(16자음 + 5모음), 받침 표기, 파찰음 `ty`(≡c)/`dy`(≡j).
+- 미확정(변환기 잠정/작업용): 장모음 입력, 어중 `ng`·`ny`와 `n+g`/`n+y` 구분, 어두 무모음 자음 표기 등.
+- 기록관 항목 `sulora-script-details`는 Canon(2026-12-28)으로 반영되어 있으며, 위 잠정 규칙은 별도 Proposal 등록이 남아 있습니다(P0-4 잔여).
+
+## 14. 마을 시각/지형 (참고)
+
+- 마을(`village/`)은 1280×800 스테이지에 지형(산맥·언덕·강·연못·습지)·식생·건물(기록관/시장/작업장/Harat)·주택 3채·NPC 8명을 표시합니다.
+- 시간 시스템(06:00~, 10분/초, 일시정지)과 NPC 일과/이동이 동작합니다(일과는 5명 구현).
+- AI 회의는 의견 생성 → 종합 → 창작자 결정(채택/수정) 흐름을 지원하며, 결과는 Proposal로만 저장됩니다(`official:false`, Canon 자동 변경 없음).

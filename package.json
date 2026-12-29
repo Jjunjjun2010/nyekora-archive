@@ -1,0 +1,9 @@
+{
+  "name": "nyekora-archive",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/",
+    "validate": "python tools/build_data.py",
+    "check": "node --test tests/ && python tools/build_data.py"
+  }
+}
