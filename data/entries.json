@@ -4202,17 +4202,21 @@
   },
   {
     "c": "language",
-    "s": "Proposal",
+    "s": "Canon",
     "t": "신앙 관련 어휘 hadu·ngara",
     "v": 1,
-    "ex": "hadu = 신 또는 영적 존재 (Proposal); hadu–tuhan 동계 관계와 hadu–ngara 의미 관계는 미확정.",
+    "ex": "",
     "id": "religious-lexicon-hadu-ngara",
     "lg": "ko",
-    "dec": "신앙 관련 어휘·관계 제안. Canon으로 승격하지 않음.",
+    "dec": "2026-12-28 승인 (Proposal → Canon): 사용자가 검토 후 공식 설정으로 승인함.",
     "src": [
       [
         "user-request",
         "2026-12-18: 사용자가 제공한 신앙 어휘 및 관계 검토 지시"
+      ],
+      [
+        "creator-decision-app",
+        "2026-12-28 승인 (Proposal → Canon): 사용자가 검토 후 공식 설정으로 승인함."
       ]
     ],
     "tags": [
@@ -4221,7 +4225,7 @@
       "religion",
       "open-question"
     ],
-    "claim": "hadu는 신 또는 영적 존재를 뜻하는 어휘로 제안되었다. tuhan과 동계어라는 관계도 제안 상태다. ngara와 hadu의 의미 관계는 추가 검토가 필요하며, ngara의 정확한 뜻은 이 자료에서 확정하지 않는다."
+    "claim": "hadu는 신(god)을, ngara는 영(spirit)을 뜻하는 어휘다. ngara는 고유어이며, 산스크리트 nagara의 정착형인 nagor(도시·나라)와는 무관한 별개 어휘다. hadu와 tuhan의 동계어 관계는 제안 단계로 남긴다. (2026-12-28 사용자 확정)"
   },
   {
     "c": "language",
@@ -4276,17 +4280,21 @@
   },
   {
     "c": "language",
-    "s": "Proposal",
+    "s": "Canon",
     "t": "selome: 시장 의미 확장",
     "v": 1,
-    "ex": "selome — 초기 기록: 저녁 항구시장; 제안된 확장: 시간과 무관한 일반 시장.",
+    "ex": "selome — 초기 기록: 저녁 항구시장; 현재: 시간과 무관한 일반 시장.",
     "id": "selome-market",
     "lg": "ko",
-    "dec": "의미 확장 의도는 반영했으나 확정 승인 여부가 명시되지 않아 Proposal 유지.",
+    "dec": "2026-12-28 상태 변경: 2026-12-28 확정 (Proposal → Canon): selome을 시간대와 무관한 일반 시장으로 확정, 저녁·항구 맥락은 역사적 의미로 보존 — 사용자 확정",
     "src": [
       [
         "user-request",
         "2026-12-18: selome의 기존 의미와 일반 시장으로의 확장 의도"
+      ],
+      [
+        "creator-decision-app",
+        "2026-12-28 상태 변경: 2026-12-28 확정 (Proposal → Canon): selome을 시간대와 무관한 일반 시장으로 확정, 저녁·항구 맥락은 역사적 의미로 보존 — 사용자 확정"
       ]
     ],
     "tags": [
@@ -4295,7 +4303,7 @@
       "semantic-change",
       "open-question"
     ],
-    "claim": "초기 의미는 저녁 항구시장이다. 시간대와 무관한 일반 시장으로 의미 범위를 넓히려는 제안이 있다. 기존의 저녁·항구 맥락은 역사적 의미로 보존하며, 일반 시장 의미의 확정 여부는 추가 확인이 필요하다."
+    "claim": "selome은 시간대와 무관한 일반 시장을 뜻한다. 저녁 항구시장이라는 초기 의미는 역사적 의미로 보존한다. (2026-12-28 사용자 확정)"
   },
   {
     "c": "architecture",
