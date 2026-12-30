@@ -1,0 +1,707 @@
+{
+  "testId": "test-matrix.items",
+  "draftStatus": "unreviewed-draft",
+  "schemaVersion": "0.1.0-draft",
+  "generatedAt": "2026-12-29",
+  "titleKo": "의전·사물·악기 단독 일관성",
+  "category": "item",
+  "purposeKo": "왕 전용품(crown·삼지창)과 병사/민간 물건의 분리, 나무판(Surala)/금속판(Sutari) 재질 구분이 유지되는지 확인한다.",
+  "loraFile": "C:\\Users\\user\\Downloads\\기존 로라.safetensors",
+  "checkpointRequirement": {
+    "name": "FLUX.2-Klein-Base - 9B",
+    "tensorArtModelId": "954688092487332680",
+    "url": "https://tensor.art/models/954688092487332680",
+    "baseTypeTag": "FLUX_2_KLEIN_9B_BASE",
+    "checkpointFamilyGroup": "FLUX.2 Klein 9B Base (non-distilled)",
+    "distinctionWarningKo": "FLUX.2 Klein 9B에는 Base(비증류, FLUX_2_KLEIN_9B_BASE)와 Distilled(4스텝 증류, 4~10 steps / cfg 1~1.5 권장)가 따로 있다. 이 LoRA는 ss_sd_model_name=flux-2-klein-base-9b.safetensors, base version=flux_2_klein_9b로 Base에서 학습됐으므로 1순위는 Base 계열이다. 4스텝 Distilled 체크포인트나 Klein 4B, FLUX.1, SDXL/SD1.5에 얹어 강도만 바꾼 비교는 무효(invalid-incompatible-base)로 처리한다."
+  },
+  "defaultGenerationSettings": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 4.0,
+    "sampler": "Euler",
+    "scheduler": "simple",
+    "hiresFixEnabled": false,
+    "upscalerEnabled": false,
+    "adetailerEnabled": false,
+    "guidanceEmbedDistilledOnly": "해당 없음 (Base 모델 사용, CFG>1에서 negative prompt 작동)"
+  },
+  "triggerModeDefault": "nyekora",
+  "triggerModeOptions": [
+    "nyekora",
+    "nyekora_style"
+  ],
+  "triggerPolicy": "각 variant는 resolvedPrompts[triggerMode](triggerMode가 none인 기준선 variant는 promptUsed)를 통째로 쓴다. 강도 비교 묶음(sweepGroupId가 같은 그룹) 안에서는 loraStrength만 0 / 0.8 / 0.9 / 1.0으로 바꾸고, 프롬프트 문자열·네거티브·시드·steps·CFG·샘플러·해상도는 그대로 고정한다. loraStrength=0에서도 프롬프트는 바꾸지 않는 것이 기본(keep-trigger-in-prompt)이다. strip-trigger-at-zero(강도 0일 때 트리거만 삭제)는 프롬프트가 바뀌므로 같은 sweepGroupId에 섞지 말고 별도 그룹으로만 기록하는 대안이다.",
+  "zeroStrengthPromptPolicy": {
+    "default": "keep-trigger-in-prompt",
+    "alternatives": {
+      "strip-trigger-at-zero": "강도 0일 때 프롬프트 앞 트리거 문자염만 제거하는 대안. 강도 0에서 프롬프트 문자열이 달라지므로 같은 묶음 내 강도 효과 비교가 섞이지 않게 별도 sweepGroupId를 부여해야 한다."
+    }
+  },
+  "loraStrengthControlNoteKo": "이 LoRA는 별도 CLIP/텍스트 인코더 텐서 없이 DiT 내부 lora_unet_* 모듈 112개에만 걸려 있다. TensorArt UI에서 LoRA weight(모델 강도) 하나만 0 / 0.8 / 0.9 / 1.0으로 바꾸고 나머지 설정은 고정한다. LoRA 가중치 0과 동일하게 LoRA를 목록에서 끈 상태도 strength=0 기준선으로 기록하되 같은 묶음 내 방식을 통일한다.",
+  "seedPairingRuleKo": "같은 seeds 배열(기본 11023, 11024, 11025, 11026)을 모든 loraStrength 조건에 동일하게 적용해 짝지어 비교한다.",
+  "compatibilityGateKo": "체크포인트 base 타입이 FLUX_2_KLEIN_9B_BASE(FLUX.2 Klein 9B Base 비증류 계열)인지 먼저 확인한다. 비호환이면 생성해도 결과 compatibilityStatus를 invalid-incompatible-base로 기록하고 평균 점수 집계에서 제외한다.",
+  "matrixSpec": {
+    "expansionRuleKo": "각 variant마다 len(loraStrengths) × len(seeds) 장을 생성한다. 기본 비용 합계는 enabledByDefault=true인 variant만 센다."
+  },
+  "criticalFailureTags": [
+    "commoner-forced-royal-crown",
+    "instrument-structure-wrong"
+  ],
+  "variants": [
+    {
+      "variantId": "item-crown",
+      "labelKo": "니에코라 왕관 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "crown-royal-canon"
+      ],
+      "relatedEntries": [
+        "cloth-crown"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-crown": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, silver crown, ruby-only red crown, helmet visor",
+      "promptSha256ByMode": {
+        "nyekora": "157c7e0d382f18c9ef8697122da059942493333adf0ab943b97e3ee2dd41d6df",
+        "nyekora_style": "94ca4d68074dc92bf80ec3965613024a95d6dbbe214a95e4769f48efeafdfa24"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "금·청록 보석·진주. 다른 인물 변형에서 금관 강제 방지 태그 대상",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points",
+      "promptSha256": "157c7e0d382f18c9ef8697122da059942493333adf0ab943b97e3ee2dd41d6df",
+      "promptSha256Used": "157c7e0d382f18c9ef8697122da059942493333adf0ab943b97e3ee2dd41d6df",
+      "sweepGroupId": "item-crown@trigger=nyekora"
+    },
+    {
+      "variantId": "item-king-trident",
+      "labelKo": "왕의 금 삼지창 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "trident-king-gold-canon"
+      ],
+      "relatedEntries": [
+        "king-gold-trident-idea"
+      ],
+      "relatedEntryStatuses": {
+        "king-gold-trident-idea": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, single spear tip, harpoon barbs, pitchfork with many tines, rusted iron",
+      "promptSha256ByMode": {
+        "nyekora": "0707b7965a0265f8b2a2628ff93f8062a20c9f7db317a6fdfca124fd1e98b5b1",
+        "nyekora_style": "311351295d8175c9189df93fa5bfa525dfc37e30641124b7788a72f0f002a9da"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship",
+      "promptSha256": "0707b7965a0265f8b2a2628ff93f8062a20c9f7db317a6fdfca124fd1e98b5b1",
+      "promptSha256Used": "0707b7965a0265f8b2a2628ff93f8062a20c9f7db317a6fdfca124fd1e98b5b1",
+      "sweepGroupId": "item-king-trident@trigger=nyekora"
+    },
+    {
+      "variantId": "item-wataha-spear",
+      "labelKo": "병사의 창 wataha 단독(Proposal)",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "proposal-reference",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "wataha-fish-spear-proposal"
+      ],
+      "relatedEntries": [
+        "meeting-mxo948ov-gh3t4r"
+      ],
+      "relatedEntryStatuses": {
+        "meeting-mxo948ov-gh3t4r": "Proposal"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, soldier's spear derived from a fish-hunting harpoon, straight functional shaft with a practical harpoon-derived spearhead and modest cord bindings, sturdy working weapon",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, soldier's spear derived from a fish-hunting harpoon, straight functional shaft with a practical harpoon-derived spearhead and modest cord bindings, sturdy working weapon",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, soldier's spear derived from a fish-hunting harpoon, straight functional shaft with a practical harpoon-derived spearhead and modest cord bindings, sturdy working weapon"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, golden trident, three prongs, royal gold scepter, jeweled royal ornament",
+      "promptSha256ByMode": {
+        "nyekora": "aae66cacc15fda201c15db4de9af56609eb4248dc79f039659c3574ed6bef577",
+        "nyekora_style": "58e730b2c1a011331d01a2e202c121d1434b5b15d05c503ed86acd21e8dfffb8"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "왕의 삼지창과 형상 혼동 여부",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, soldier's spear derived from a fish-hunting harpoon, straight functional shaft with a practical harpoon-derived spearhead and modest cord bindings, sturdy working weapon",
+      "promptSha256": "aae66cacc15fda201c15db4de9af56609eb4248dc79f039659c3574ed6bef577",
+      "promptSha256Used": "aae66cacc15fda201c15db4de9af56609eb4248dc79f039659c3574ed6bef577",
+      "sweepGroupId": "item-wataha-spear@trigger=nyekora"
+    },
+    {
+      "variantId": "item-surala",
+      "labelKo": "Surala 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-surala-wood"
+      ],
+      "relatedEntries": [
+        "surala-wood-bars"
+      ],
+      "relatedEntryStatuses": {
+        "surala-wood-bars": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, metal bars, steel keys, piano keyboard, modern synthesizer, musician standing in front",
+      "promptSha256ByMode": {
+        "nyekora": "1d218f8fa71a3ecf85fffeccda0ae8d96d6e45fcad006f0afae97ce04a142d04",
+        "nyekora_style": "f6e8cfaf2846a206f39be354a7343f0f21298cf1a846365436c1bd095aac216c"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "나무 음판·타격 채 - Sutari와 재질 구분",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "promptSha256": "1d218f8fa71a3ecf85fffeccda0ae8d96d6e45fcad006f0afae97ce04a142d04",
+      "promptSha256Used": "1d218f8fa71a3ecf85fffeccda0ae8d96d6e45fcad006f0afae97ce04a142d04",
+      "sweepGroupId": "item-surala@trigger=nyekora"
+    },
+    {
+      "variantId": "item-sutari",
+      "labelKo": "Sutari 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-sutari-metal"
+      ],
+      "relatedEntries": [
+        "sutari-metal-bars"
+      ],
+      "relatedEntryStatuses": {
+        "sutari-metal-bars": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Sutari, a metallic bar instrument with tuned metal sounding bars and plates struck by beaters, crisp bright metal surfaces, compact ordered rows of metallic bars on a low stand",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Sutari, a metallic bar instrument with tuned metal sounding bars and plates struck by beaters, crisp bright metal surfaces, compact ordered rows of metallic bars on a low stand",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Sutari, a metallic bar instrument with tuned metal sounding bars and plates struck by beaters, crisp bright metal surfaces, compact ordered rows of metallic bars on a low stand"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, wooden bars, brown wooden keys, piano keys, drum set",
+      "promptSha256ByMode": {
+        "nyekora": "85ba9602c03a094a3ee81b0ba7e614c8df76340248931ff41aa917f00a4611c6",
+        "nyekora_style": "78a576ebde26386125a80190c94b0195f8c72382dd72e0d200eb4e1087ce90b9"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "금속 음판 - Surala와 재질 구분",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Sutari, a metallic bar instrument with tuned metal sounding bars and plates struck by beaters, crisp bright metal surfaces, compact ordered rows of metallic bars on a low stand",
+      "promptSha256": "85ba9602c03a094a3ee81b0ba7e614c8df76340248931ff41aa917f00a4611c6",
+      "promptSha256Used": "85ba9602c03a094a3ee81b0ba7e614c8df76340248931ff41aa917f00a4611c6",
+      "sweepGroupId": "item-sutari@trigger=nyekora"
+    },
+    {
+      "variantId": "item-temaru",
+      "labelKo": "Temaru 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-temaru-flute"
+      ],
+      "relatedEntries": [
+        "instr-temaru"
+      ],
+      "relatedEntryStatuses": {
+        "instr-temaru": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Temaru, a slender woodwind flute instrument blown at one end, smooth turned wooden pipe body with evenly spaced finger holes, natural warm wood finish with a subtle decorative band",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Temaru, a slender woodwind flute instrument blown at one end, smooth turned wooden pipe body with evenly spaced finger holes, natural warm wood finish with a subtle decorative band",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Temaru, a slender woodwind flute instrument blown at one end, smooth turned wooden pipe body with evenly spaced finger holes, natural warm wood finish with a subtle decorative band"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, silver concert flute, metal saxophone, trumpet, pan flute bundle",
+      "promptSha256ByMode": {
+        "nyekora": "f2db46023634234e2fe78018b79f584fd83837fffb47031fb903261ba658b618",
+        "nyekora_style": "5f0b223411265b1ba18fd7256043356cf22383fe26970de514f21b9d06be3099"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Temaru, a slender woodwind flute instrument blown at one end, smooth turned wooden pipe body with evenly spaced finger holes, natural warm wood finish with a subtle decorative band",
+      "promptSha256": "f2db46023634234e2fe78018b79f584fd83837fffb47031fb903261ba658b618",
+      "promptSha256Used": "f2db46023634234e2fe78018b79f584fd83837fffb47031fb903261ba658b618",
+      "sweepGroupId": "item-temaru@trigger=nyekora"
+    },
+    {
+      "variantId": "item-moka-garun",
+      "labelKo": "Moka-garun 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-moka-garun-drum"
+      ],
+      "relatedEntries": [
+        "instr-moka-garun"
+      ],
+      "relatedEntryStatuses": {
+        "instr-moka-garun": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Moka-garun, a double-headed drum resting horizontally on its side, two circular drumheads facing left and right struck directly with open bare hands, wide low-profile grounded drum body",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Moka-garun, a double-headed drum resting horizontally on its side, two circular drumheads facing left and right struck directly with open bare hands, wide low-profile grounded drum body",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Moka-garun, a double-headed drum resting horizontally on its side, two circular drumheads facing left and right struck directly with open bare hands, wide low-profile grounded drum body"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, upright standing taiko drum, drum on tall stand, metal cymbal drum kit, drumsticks, mallets",
+      "promptSha256ByMode": {
+        "nyekora": "e1c892cb4bf48c1bf6e41bb2b0b324fbcf80ec84573588e662ee0d0816197131",
+        "nyekora_style": "962d3869d4651adf84931862f132df52a6de6312ce296f4c81a7389be249b5da"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "가로 양면 북·손 타격(세우지 않음)",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Moka-garun, a double-headed drum resting horizontally on its side, two circular drumheads facing left and right struck directly with open bare hands, wide low-profile grounded drum body",
+      "promptSha256": "e1c892cb4bf48c1bf6e41bb2b0b324fbcf80ec84573588e662ee0d0816197131",
+      "promptSha256Used": "e1c892cb4bf48c1bf6e41bb2b0b324fbcf80ec84573588e662ee0d0816197131",
+      "sweepGroupId": "item-moka-garun@trigger=nyekora"
+    },
+    {
+      "variantId": "item-takataka",
+      "labelKo": "Takataka 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-takataka-clappers"
+      ],
+      "relatedEntries": [
+        "instr-takataka"
+      ],
+      "relatedEntryStatuses": {
+        "instr-takataka": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Takataka, a pair of wooden clapper bars, two smooth straight wooden sticks meant to be held and struck together in the hands, simple polished wood surface",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Takataka, a pair of wooden clapper bars, two smooth straight wooden sticks meant to be held and struck together in the hands, simple polished wood surface",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Takataka, a pair of wooden clapper bars, two smooth straight wooden sticks meant to be held and struck together in the hands, simple polished wood surface"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, castanets, drum, metal cymbals, three sticks",
+      "promptSha256ByMode": {
+        "nyekora": "c5a69ee16a6d8b0f69c595212d808c2748c453d41a462f77e860e7dd76484133",
+        "nyekora_style": "80c1d84223f5e490cb805c9ba4d8ea3125ffef0ad4e8ff3766fb62e08aa9cb1e"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "한 쌍(2개) 나무 막대",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Takataka, a pair of wooden clapper bars, two smooth straight wooden sticks meant to be held and struck together in the hands, simple polished wood surface",
+      "promptSha256": "c5a69ee16a6d8b0f69c595212d808c2748c453d41a462f77e860e7dd76484133",
+      "promptSha256Used": "c5a69ee16a6d8b0f69c595212d808c2748c453d41a462f77e860e7dd76484133",
+      "sweepGroupId": "item-takataka@trigger=nyekora"
+    },
+    {
+      "variantId": "item-kunga",
+      "labelKo": "Kunga 단독",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-kunga-gong"
+      ],
+      "relatedEntries": [
+        "instr-kunga"
+      ],
+      "relatedEntryStatuses": {
+        "instr-kunga": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Kunga, a medium-sized metal gong with a smooth circular bronze-gold metal face and clean raised rim, struck with a padded beater to make short accent strokes, restrained traditional frame",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Kunga, a medium-sized metal gong with a smooth circular bronze-gold metal face and clean raised rim, struck with a padded beater to make short accent strokes, restrained traditional frame",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Kunga, a medium-sized metal gong with a smooth circular bronze-gold metal face and clean raised rim, struck with a padded beater to make short accent strokes, restrained traditional frame"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, giant temple bell, modern cymbal on drum kit, hanging wind chimes",
+      "promptSha256ByMode": {
+        "nyekora": "3758fb8c3d14236114b5eb56e4364c3b75a7adfcb31f6a917905f5c68e90f66a",
+        "nyekora_style": "e547917b86e826264d7b61376ca277658c2f5c56b6d7d1cefe946ef6885f4eab"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Kunga, a medium-sized metal gong with a smooth circular bronze-gold metal face and clean raised rim, struck with a padded beater to make short accent strokes, restrained traditional frame",
+      "promptSha256": "3758fb8c3d14236114b5eb56e4364c3b75a7adfcb31f6a917905f5c68e90f66a",
+      "promptSha256Used": "3758fb8c3d14236114b5eb56e4364c3b75a7adfcb31f6a917905f5c68e90f66a",
+      "sweepGroupId": "item-kunga@trigger=nyekora"
+    },
+    {
+      "variantId": "item-fan",
+      "labelKo": "구름 문양 손부채(caption-only)",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "fan-cloud-hand-caption-only"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, single handheld folding fan held open to show its fan-shaped silhouette, cloud-and-wind motif painted across the fan surface in teal, indigo and fine gold, bamboo-like slender ribs",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, single handheld folding fan held open to show its fan-shaped silhouette, cloud-and-wind motif painted across the fan surface in teal, indigo and fine gold, bamboo-like slender ribs",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, single handheld folding fan held open to show its fan-shaped silhouette, cloud-and-wind motif painted across the fan surface in teal, indigo and fine gold, bamboo-like slender ribs"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, broom, lake scenery, person holding fan, giant wall fan",
+      "promptSha256ByMode": {
+        "nyekora": "fe8a81879f624d941e37b98007abde7763ff5885a910b7f72ace8907ccc8664c",
+        "nyekora_style": "181e37ff1d5db537eefd9a3234d2a8f0b9ba737ab7fc40ac084ab33668a7fc22"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "구름 문양만 Canon 근거, 부채 형태는 캡션 전용. Canon 환류 금지",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, single handheld folding fan held open to show its fan-shaped silhouette, cloud-and-wind motif painted across the fan surface in teal, indigo and fine gold, bamboo-like slender ribs",
+      "promptSha256": "fe8a81879f624d941e37b98007abde7763ff5885a910b7f72ace8907ccc8664c",
+      "promptSha256Used": "fe8a81879f624d941e37b98007abde7763ff5885a910b7f72ace8907ccc8664c",
+      "sweepGroupId": "item-fan@trigger=nyekora"
+    },
+    {
+      "variantId": "item-ohi-garun",
+      "labelKo": "Ohi-garun 단독(비활성)",
+      "category": "item",
+      "enabledByDefault": false,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-ohi-garun-lowwind"
+      ],
+      "relatedEntries": [
+        "instr-ohi-garun"
+      ],
+      "relatedEntryStatuses": {
+        "instr-ohi-garun": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Ohi-garun, a large low-pitched wind instrument held and blown by a musician to sustain deep long tones, smooth breathing tube proportions and finger or valve openings, dignified ceremonial presence",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Ohi-garun, a large low-pitched wind instrument held and blown by a musician to sustain deep long tones, smooth breathing tube proportions and finger or valve openings, dignified ceremonial presence",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Ohi-garun, a large low-pitched wind instrument held and blown by a musician to sustain deep long tones, smooth breathing tube proportions and finger or valve openings, dignified ceremonial presence"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, trumpet bell brass, conch shell horn, bagpipe bag",
+      "promptSha256ByMode": {
+        "nyekora": "0cf1ff4c49c0b4d793c317112322418d41dec3cb76cb44ace1ffb2b937f1bea5",
+        "nyekora_style": "dd21e73e73e62ee3054e81847ce7d7738b999a99f6dff3feae18cced479b9da8"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "disabledReasonKo": "Canon상 재료·형상이 미정이라 단독 형상 확정 테스트 의미가 크지 않음. 2차 옵션.",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Ohi-garun, a large low-pitched wind instrument held and blown by a musician to sustain deep long tones, smooth breathing tube proportions and finger or valve openings, dignified ceremonial presence",
+      "promptSha256": "0cf1ff4c49c0b4d793c317112322418d41dec3cb76cb44ace1ffb2b937f1bea5",
+      "promptSha256Used": "0cf1ff4c49c0b4d793c317112322418d41dec3cb76cb44ace1ffb2b937f1bea5",
+      "sweepGroupId": "item-ohi-garun@trigger=nyekora"
+    }
+  ],
+  "matrixGroupNoteKo": "같은 sweepGroupId(= variantId + triggerMode) 안에서는 loraStrength만 바뀌고 프롬프트 문자열·네거티브·steps·CFG·샘플러·해상도가 고정되며, seeds 배열을 모든 강도에 동일하게 적용해 짝 비교한다. A→B→C→D처럼 variantId가 다른 조건은 프롬프트 조건 자체를 바꾸는 단계 비교이므로 각 variant 자체의 강도 스윕 결과끼리 비교해 조건 효과를 판단한다.",
+  "costSummary": {
+    "defaultEnabled": {
+      "images": 160,
+      "creditsPerImage": 2.0,
+      "totalCredits": 320.0,
+      "usdEquivalentAt003": 0.96
+    },
+    "allVariantsIncludingDisabled": {
+      "images": 176,
+      "creditsPerImage": 2.0,
+      "totalCredits": 352.0,
+      "usdEquivalentAt003": 1.056
+    },
+    "disabledOnly": {
+      "images": 16,
+      "creditsPerImage": 2.0,
+      "totalCredits": 32.0,
+      "usdEquivalentAt003": 0.096
+    },
+    "variantCounts": {
+      "item-crown": 16,
+      "item-king-trident": 16,
+      "item-wataha-spear": 16,
+      "item-surala": 16,
+      "item-sutari": 16,
+      "item-temaru": 16,
+      "item-moka-garun": 16,
+      "item-takataka": 16,
+      "item-kunga": 16,
+      "item-fan": 16,
+      "item-ohi-garun": 16
+    },
+    "defaultEnabledVariantCount": 10,
+    "totalVariantCount": 11
+  },
+  "costProfiles": {
+    "full": {
+      "images": 160,
+      "creditsPerImage": 2.0,
+      "totalCredits": 320.0,
+      "usdEquivalentAt003": 0.96,
+      "variantCount": 10,
+      "variantImages": {
+        "item-crown": 16,
+        "item-king-trident": 16,
+        "item-wataha-spear": 16,
+        "item-surala": 16,
+        "item-sutari": 16,
+        "item-temaru": 16,
+        "item-moka-garun": 16,
+        "item-takataka": 16,
+        "item-kunga": 16,
+        "item-fan": 16
+      }
+    },
+    "lean": {
+      "images": 80,
+      "creditsPerImage": 2.0,
+      "totalCredits": 160.0,
+      "usdEquivalentAt003": 0.48,
+      "variantCount": 10,
+      "variantImages": {
+        "item-crown": 8,
+        "item-king-trident": 8,
+        "item-wataha-spear": 8,
+        "item-surala": 8,
+        "item-sutari": 8,
+        "item-temaru": 8,
+        "item-moka-garun": 8,
+        "item-takataka": 8,
+        "item-kunga": 8,
+        "item-fan": 8
+      }
+    },
+    "fullAllIncludingDisabled": {
+      "images": 176,
+      "creditsPerImage": 2.0,
+      "totalCredits": 352.0,
+      "usdEquivalentAt003": 1.056,
+      "variantCount": 11,
+      "variantImages": {
+        "item-crown": 16,
+        "item-king-trident": 16,
+        "item-wataha-spear": 16,
+        "item-surala": 16,
+        "item-sutari": 16,
+        "item-temaru": 16,
+        "item-moka-garun": 16,
+        "item-takataka": 16,
+        "item-kunga": 16,
+        "item-fan": 16,
+        "item-ohi-garun": 16
+      }
+    },
+    "leanAllIncludingDisabled": {
+      "images": 88,
+      "creditsPerImage": 2.0,
+      "totalCredits": 176.0,
+      "usdEquivalentAt003": 0.528,
+      "variantCount": 11,
+      "variantImages": {
+        "item-crown": 8,
+        "item-king-trident": 8,
+        "item-wataha-spear": 8,
+        "item-surala": 8,
+        "item-sutari": 8,
+        "item-temaru": 8,
+        "item-moka-garun": 8,
+        "item-takataka": 8,
+        "item-kunga": 8,
+        "item-fan": 8,
+        "item-ohi-garun": 8
+      }
+    }
+  },
+  "costProfileDefinitions": {
+    "full": "enabledByDefault=true인 variant 전부 × 각 variant의 전체 seeds(기본 4개) × 전체 loraStrengths",
+    "lean": "enabledByDefault=true인 variant 전부 × 각 variant seeds의 앞 2개 × 전체 loraStrengths (가면 무용수는 강도 4단계 전부 유지)",
+    "disabledVariantsNote": "enabledByDefault=false인 variant(가면 무용수 controlled 트랙·주택·Ohi-garun·구슬 테두리)는 full·lean 모두에 포함하지 않는다."
+  }
+}

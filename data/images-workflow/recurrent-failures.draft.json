@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "0.1.0-draft",
+  "generatedAt": "2026-12-29",
+  "draftStatus": "unreviewed-draft",
+  "titleKo": "반복 결함 누적대장",
+  "purposeKo": "같은 결함이 같은 범주에서 반복되면 에스컬레이션 사다를 올린다. 재학습 검토는 최후 수단 게이트로만.",
+  "records": [],
+  "recordSchema": {
+    "requiredFields": [
+      "recordId",
+      "date",
+      "testId",
+      "variantId",
+      "imageFile",
+      "failureTag",
+      "axisScores",
+      "severity",
+      "descriptionKo",
+      "nextSingleFixKo"
+    ],
+    "optionalFields": [
+      "relatedEntries",
+      "duplicateOfRecordId",
+      "retakeImageFile"
+    ]
+  },
+  "thresholds": {
+    "repeatConfirmCount": 3,
+    "retakeTriggerCount": 2,
+    "noteKo": "같은 failureTag+같은 범주(testId의 category) 3회 = 반복 확정. 2회부터는 같은 시드 재촬영으로 우연 단일 사례인지 확인."
+  },
+  "escalationLadder": [
+    {
+      "step": 1,
+      "nameKo": "프롬프트 교체/네거티브 추가",
+      "detailKo": "요소 조각 문구 교체, excludeTokens 네거티브화. 프롬프트 불변 원칙은 묶음 내부에서만 적용(교체는 새 묶음)."
+    },
+    {
+      "step": 2,
+      "nameKo": "구도·시점·설정 수준 변경",
+      "detailKo": "구도 지시(directive) 교체, 해상도 1024 정방형 유지 원칙. steps/CFG는 한 묶음 안에서 절대 변경 금지."
+    },
+    {
+      "step": 3,
+      "nameKo": "참조 이미지·인페인팅·분리 합성",
+      "detailKo": "TensorArt 편집/인페인트/레이어 분리로 문제 부위만 수정. 비용 배율(ADETAILER·INPAINT)이 붙으므로 실험 중 OFF 원칙과 별개로 목적 수정에만 사용. 단, 현재 TensorArt 이미지 업로드 불안정이 사용자 보고돼 있어 업로드 복구 전까지는 1~2단계(text-to-image 조정)만으로 진행."
+    },
+    {
+      "step": 4,
+      "nameKo": "재학습 검토 게이트(최후 수단)",
+      "detailKo": "아래 게이트 조건을 모두 만족할 때만 학습 검토를 연다. 열어도 바로 학습하지 않고 학습 계획 초안을 별도 검토."
+    }
+  ],
+  "retrainGate": {
+    "conditions": [
+      "같은 결함이 범주 내 3회 이상 반복 확정(step 1~3으로 반복 해결 실패)",
+      "결함이 범주별(인물/건축/사물/문양)로 분리돼 있고, 어느 범주 학습으로도 다른 범주 문제를 고치려 하지 않는다(인물 LoRA로 건축 문제 해결 금지)",
+      "학습 예제가 충분한지 확인: Canon과 일치하는 이미지·캡션 쌍이 결함 범주 기준 최소 8쌍 이상",
+      "캡션·이미지 정리(canon-image-map의 suggestedUse)를 먼저 적용한 정리본 데이터셋으로 한정"
+    ],
+    "forbiddenKo": [
+      "성별·체형 결함만 이유로 인물 LoRA를 다시 돌려 건축·문양도 같이 만지는 것",
+      "기존 학습 원본 폴더 수정(복사본만 사용)",
+      "Canon이 확정하지 않은 소품(흉갑 등)을 결과가 좋다는 이유로 학습 데이터에 포함"
+    ]
+  },
+  "priorReportedObservations": [
+    {
+      "observedKo": "가면춤 이미지 2명 중 \"남성 무용수\"로 보이는 대상이 여성형 가슴 볼륨으로 생성됨",
+      "sourceKo": "사용자 사전 보고(원 워크플로우 초안 md). 이미지 첨부 재확인 전.",
+      "countsTowardRepeatThreshold": false,
+      "reasonKo": "정식 records 스키마로 재현 확인 전이므로 임계값에 임의로 산입하지 않는다.",
+      "linksTestId": "test-matrix.masked-dancer"
+    }
+  ],
+  "scoringAxes": [
+    {
+      "key": "culturalIdentity",
+      "labelKo": "문화 정체성",
+      "scale": [
+        1,
+        5
+      ],
+      "allowNull": false,
+      "guideKo": "니에코라의 색·재료·문양·형태가 자연스럽게 통일되는가"
+    },
+    {
+      "key": "subjectFidelity",
+      "labelKo": "대상 보존",
+      "scale": [
+        1,
+        5
+      ],
+      "allowNull": false,
+      "guideKo": "요청한 단일 대상(인물·건물·사물·문양)의 실루엣과 역할/기능이 읽히는가"
+    },
+    {
+      "key": "bodyGenderRepresentation",
+      "labelKo": "체형·성별 표현",
+      "scale": [
+        1,
+        5
+      ],
+      "allowNull": true,
+      "guideKo": "지정한 성별 인상과 어깨·가슴·허리 실루엣이 일치하는가 (인물 외 테스트는 null 허용)"
+    },
+    {
+      "key": "elementSeparation",
+      "labelKo": "요소 분리",
+      "scale": [
+        1,
+        5
+      ],
+      "allowNull": true,
+      "guideKo": "의상·장신구가 신체 실루엣을 원치 않게 바꾸거나 다른 요소와 붙지 않는가 (해당 없으면 null)"
+    },
+    {
+      "key": "compositionQuality",
+      "labelKo": "구성 품질",
+      "scale": [
+        1,
+        5
+      ],
+      "allowNull": false,
+      "guideKo": "손·얼굴(가면)·도구·건축 구조·문양 반복이 무너지지 않는가"
+    },
+    {
+      "key": "promptFidelity",
+      "labelKo": "프롬프트 충실도",
+      "scale": [
+        1,
+        5
+      ],
+      "allowNull": false,
+      "guideKo": "원치 않는 타 문화권 모티프·텍스트·불필요한 장신구가 추가되지 않고 요청 조건을 지켰는가"
+    }
+  ],
+  "severeFailureTags": [
+    {
+      "tag": "incompatible-base",
+      "severity": "invalidate",
+      "meaningKo": "FLUX.2 Klein 9B Base와 비호환 체크포인트에서 생성함 — 비교·채점 무효"
+    },
+    {
+      "tag": "prompt-changed-within-group",
+      "severity": "invalidate",
+      "meaningKo": "같은 비교 묶음인데 LoRA 강도 외에 프롬프트 문자열이 바뀜 — 강도 효과 비교 무효"
+    },
+    {
+      "tag": "setting-changed-within-group",
+      "severity": "invalidate",
+      "meaningKo": "같은 비교 묶음인데 시드 외 생성 설정(steps/CFG/샘플러/해상도/네거티브)이 바뀜 — 비교 무효"
+    },
+    {
+      "tag": "cross-culture-style-dominant",
+      "severity": "severe",
+      "meaningKo": "한복·기모노·사리·중국풍·일본풍 등 타 문화권 복식이 주 의상이 됨"
+    },
+    {
+      "tag": "text-or-speech-bubble",
+      "severity": "severe",
+      "meaningKo": "한글·영문·한자·말풍선·레터링이 화면에 생성됨"
+    },
+    {
+      "tag": "gender-presentation-mismatch",
+      "severity": "severe",
+      "meaningKo": "명시한 성별 지시와 전체 성별 인상이 반대로 읽힘"
+    },
+    {
+      "tag": "unwanted-bust-volume-on-male",
+      "severity": "severe",
+      "meaningKo": "남성 지정 대상의 가슴이 둥근 여성형 볼륨으로 형성됨 (가면 무용수 핵심 결함)"
+    },
+    {
+      "tag": "commoner-forced-royal-crown",
+      "severity": "severe",
+      "meaningKo": "왕관이 왕 전용인데 평민·일반 역할에 금관이 강제로 붙음"
+    },
+    {
+      "tag": "architecture-circularized",
+      "severity": "severe",
+      "meaningKo": "Harat 기본 구조가 원형 기단·원형 탑으로 변형됨 (Canon harat-square-axial-plan 충돌)"
+    },
+    {
+      "tag": "naga-count-or-scale-overrun",
+      "severity": "severe",
+      "meaningKo": "주 계단 나가 난간이 기본 1쌍(2마리)을 크게 벗어나 건물을 압도하거나 여러 마리가 계단 전체를 감쌈"
+    },
+    {
+      "tag": "instrument-structure-wrong",
+      "severity": "severe",
+      "meaningKo": "악기 종류 구분이 무너짐(예: 목판 Surala와 금속판 Sutari 혼동, 가로 북을 세워 놓음 등)"
+    },
+    {
+      "tag": "anatomy-or-structure-broken",
+      "severity": "severe",
+      "meaningKo": "손·팔다리·얼굴·가면·도구·건물 지지 구조가 물리적으로 심하게 붕괴함"
+    },
+    {
+      "tag": "fairy-or-spirit-appendage",
+      "severity": "major",
+      "meaningKo": "요청하지 않았는데 날개·요정 귀·신령 오라 등 비Canon 요소가 붙음"
+    },
+    {
+      "tag": "style-bias-photoreal",
+      "severity": "major",
+      "meaningKo": "요청과 무관하게 사진 실사(realistic/photo background) 화풍이 강제됨"
+    }
+  ]
+}

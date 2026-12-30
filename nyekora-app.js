@@ -28,6 +28,7 @@ function home(){
 return `<section class="hero"><svg class="step" width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><rect x="2" y="30" width="60" height="7" fill="#d6b25e"/><rect x="12" y="20" width="40" height="7" fill="#d6b25e"/><rect x="22" y="10" width="20" height="7" fill="#d6b25e"/><rect x="29" y="2" width="6" height="5" fill="#3cc1b3"/></svg>
 <h1>니에코라 기록관</h1><p>동남아시아풍 판타지 문명 니에코라의 설정을, 확정 여부와 출처와 함께 기록합니다.</p>${sbox("")}</section>
 <main><h2>분야별 보기</h2><div class="grid">${Object.keys(CATS).map(k=>{const n=E.filter(e=>e.c===k).length;return `<a class="cat" href="#${k}"><b>${CATS[k]}</b><span>${n?n+"개 항목":"자료 준비 중"}</span></a>`}).join("")}</div>
+<p class="note">구조화 보기: <a href="#dict">📖 사전(언어 ${E.filter(e=>e.c==="language").length})</a> · <a href="#timeline">🕰 연표</a> · <a href="#index">🧭 인물·장소 색인</a> · <a href="#impl">🧩 구현 상태</a></p>
 <h2 style="margin-top:34px">현재 기록 상태</h2><div class="sum">${ST.map(s=>`<div><strong>${cnt(s)}</strong>${badge(s)}</div>`).join("")}<div><strong>${nres()}</strong>해소된 충돌 이력</div></div>
 <p class="note">전체 ${E.length}개 항목 중 현재 충돌 상태로 남은 항목은 ${cnt("Conflict")}개이며, 해소된 충돌 ${nres()}건은 상세 화면에 이력으로 남아 있습니다. <a href="#all">전체 기록 보기</a></p>
 <p class="note">검토가 필요한 <b>제안 ${cnt("Proposal")}개</b>의 우선순위를 참고용으로 정리해 보았습니다. <a href="#priority">검토 우선순위 추천 보기</a></p></main>`}
@@ -36,7 +37,7 @@ const a=F?arr.filter(e=>e.s===F):arr;
 return `<main><div class="crumb"><a href="#">처음</a> / ${esc(title)}</div><h2>${esc(title)}</h2>${sbox("")}${extra||""}${arr.length?chips(arr):""}${a.length?a.map(item).join(""):(arr.length?'<p class="note">조건에 맞는 항목이 없습니다.</p>':'<p class="note">자료 준비 중입니다. 아직 이 분야에 옮겨진 항목이 없습니다.</p>')}</main>`}
 function search(){
 const q=Q.toLowerCase();
-const r=q?E.filter(e=>[e.t,e.claim,e.ex||"",e.id,Array.isArray(e.tags)?e.tags.join(" "):"",CATS[e.c],e.s,SL[e.s]].join(" ").toLowerCase().includes(q)):[];
+const r=q?E.filter(e=>[e.t,e.claim,e.ex||"",e.id,Array.isArray(e.tags)?e.tags.join(" "):"",Array.isArray(e.aliases)?e.aliases.join(" "):"",e.entityType||"",CATS[e.c],e.s,SL[e.s]].join(" ").toLowerCase().includes(q)):[];
 return `<main><div class="crumb"><a href="#">처음</a> / 검색</div><h2>검색 결과</h2>${sbox(Q)}<p class="note">“${esc(Q)}” ${q?`검색 결과 ${r.length}개`:"검색어를 입력해 주세요."}. 현재 기록된 ${E.length}개 항목 안에서만 찾습니다.</p>${r.map(item).join("")}</main>`}
 const KEY="nyekora-archive:v1:db",KB="nyekora-archive:v1:autobackups",SEEDVER="2026-12-28-r1",SVKEY=KEY+":seedver",SYNCMETA="nyekora-archive:v1:sync";
 SRC["creator-decision-app"]="작성자 결정 (기록관 편집 기능)";
@@ -104,10 +105,116 @@ if(a==="revise"){n.rq=why;n.dec=ymd()+" 수정 요청: "+why}else{const to=a==="
 commit(a,id,b,n,why,ACT[a].lab+"을(를) 기록했습니다.");MODE=null;route();return false}
 function doDel(ev,id){ev.preventDefault();if(isRO()){FL="읽기 전용입니다. 공식 기록관은 소유자만 수정할 수 있습니다.";route();return false}const e=cur(id),why=$("#r-why").value.trim();DB.del[id]={t:now()};if(!abDone){abk("편집 시작 전");abDone=true}DB.log.push({n:DB.log.length+1,t:now(),type:"delete",id,b:clone(e),a:null,why});save();rebuild();FL="삭제했습니다. 관리 화면의 ‘삭제된 항목’에서 복구할 수 있습니다.";MODE=null;go(e.c);return false}
 function restore(id){if(isRO()){FL="읽기 전용입니다.";route();return}const e=cur(id);delete DB.del[id];DB.log.push({n:DB.log.length+1,t:now(),type:"restore",id,b:null,a:clone(e),why:""});save();rebuild();FL="복구했습니다.";route()}
+const ETL={concept:"개념",person:"인물",place:"장소",event:"사건",item:"사물",language:"언어",organization:"조직"};
+const IML={none:"구현 없음",visual:"시각",rules:"규칙",simulation:"시뮬레이션",verified:"검증됨"};
+const IMPL={core:"핵심",normal:"보통",minor:"하위"};
+function metaLine(e){
+  const bits=[];
+  if(e.entityType) bits.push(`유형: ${esc(ETL[e.entityType]||e.entityType)}`);
+  if(Array.isArray(e.era)&&e.era.length) bits.push(`시대: ${esc(e.era.join(", "))}`);
+  if(e.impl) bits.push(`구현: ${esc(IML[e.impl]||e.impl)}`);
+  if(e.importance) bits.push(`중요도: ${esc(IMPL[e.importance]||e.importance)}`);
+  if(Array.isArray(e.aliases)&&e.aliases.length) bits.push(`별명: ${esc(e.aliases.join(", "))}`);
+  if(Array.isArray(e.relations)&&e.relations.length){
+    const names=e.relations.map(r=>{
+      const t=(SEED.find(s=>s.id===r.target)||DB.ent[r.target]||{t:r.target}).t;
+      const k={related:"연관",prerequisite:"선행",conflict:"충돌",uses:"사용",mentions:"언급"}[r.type]||r.type;
+      return `${k}: <a href="#${esc(r.target)}">${esc(t)}</a>`;
+    });
+    bits.push(`관계 — ${names.join(" · ")}`);
+  }
+  return bits.length?`<p class="lc">${bits.join(" · ")}</p>`:"";
+}
+// ===== P1-3 구조화 화면(사전·연표·색인·역링크) + P1-4 구현 상태 대시보드 =====
+const RT={related:"연관",prerequisite:"선행",conflict:"충돌",uses:"사용",mentions:"언급"};
+const ERA_ORDER=["pre","1","2","3","4","5","6","7","8","9","10","modern","post","unknown"];
+const ERA_LBL={pre:"건국 이전 (12~13세기 이전)",1:"시대 1 — 건국 이전과 나가족의 등장",2:"시대 2 — 건국과 초기 정착기",3:"시대 3 — 정착 확대와 문화 발전기",4:"시대 4 — 계급사회와 상호 견제 체계",5:"시대 5 — 건국 이념의 변질과 지상 인식 변화",6:"시대 6 — 지상과의 접촉 (본편 이전)",7:"시대 7 — 왕의 실각과 이주 위기",8:"시대 8 — 본편: 서준과 삼총사",9:"시대 9 — 본편: 통로 붕괴",10:"시대 10 — 새로운 공존의 가능성",modern:"현대 — 지상",post:"그 이후 (미정)",unknown:"시기 미정"};
+let DK="";
+const DKS=[["","전체"],["lex","어휘·표현"],["gram","문법"],["script","문자·표기"],["phon","음운"],["loan","차용·어원"],["base","기초·기타"]];
+const DKL={lex:"어휘·표현",gram:"문법",script:"문자·표기",phon:"음운",loan:"차용·어원",base:"기초·기타"};
+function dictKind(e){const t=Array.isArray(e.tags)?e.tags:[],has=k=>t.indexOf(k)>=0;
+ if(has("orthography")||has("spelling")||has("script"))return "script";
+ if(has("grammar")||has("tense")||has("pronoun")||has("derivation")||has("conjunction")||has("predicate-marker"))return "gram";
+ if(has("phonology"))return "phon";
+ if(has("loanword")||has("etymology")||has("influence"))return "loan";
+ if(has("vocabulary")||has("lexicon")||has("numerals")||has("phrases")||has("semantic-change"))return "lex";
+ return "base";}
+function setDK(k){DK=k;route()}
+function dictView(){
+ const all=E.filter(e=>e.c==="language");
+ const a=(DK?all.filter(e=>dictKind(e)===DK):all).slice().sort((x,y)=>x.t.localeCompare(y.t,"ko"));
+ return `<main><div class="crumb"><a href="#">처음</a> / 사전</div><h2>사전 — 니에코라어 자료</h2>
+ <p class="note">언어(language) 분야 ${all.length}개를 낱말·규칙 항목으로 모았습니다. 낱말 뜻은 ‘기록 원문’을 그대로 따릅니다. ${sbox("")}</p>
+ <div class="chips" role="group" aria-label="사전 분류">${DKS.map(k=>`<button class="chip" aria-pressed="${DK===k[0]}" onclick="setDK('${k[0]}')">${k[1]} (${k[0]?all.filter(e=>dictKind(e)===k[0]).length:all.length})</button>`).join("")}</div>
+ ${a.length?a.map(e=>`<div>${item(e)}<p class="lc" style="margin:-6px 0 14px 16px">${DKL[dictKind(e)]}${Array.isArray(e.aliases)&&e.aliases.length?" · 이칭: "+esc(e.aliases.join(", ")):""}</p></div>`).join(""):'<p class="note">조건에 맞는 항목이 없습니다.</p>'}</main>`}
+function tlItem(e){const c=String(e.claim||"");return `<div class="lg"><a href="#${esc(e.id)}">${esc(e.t)}</a> ${badge(e.s)} <span class="lc">${esc(ETL[e.entityType]||e.entityType||"")}${Array.isArray(e.era)&&e.era.length?" · 시대 "+esc(e.era.join(", ")):""}</span><br><span class="lc">${esc(c.slice(0,150))}${c.length>150?"…":""}</span></div>`}
+function timelineView(){
+ const ev=E.filter(e=>e.entityType==="event"||(Array.isArray(e.era)&&e.era.length));
+ const bucket=k=>ev.filter(e=>Array.isArray(e.era)&&e.era.indexOf(k)>=0);
+ const undated=ev.filter(e=>!(Array.isArray(e.era)&&e.era.length));
+ const sec=k=>{const a=bucket(k);return a.length?`<section class="box"><h3>${esc(ERA_LBL[k]||k)} (${a.length})</h3>${a.map(tlItem).join("")}</section>`:""};
+ return `<main><div class="crumb"><a href="#">처음</a> / 연표</div><h2>연표 — 시대 축</h2>
+ <p class="note">시대(era) 축으로 정리한 연표입니다. 사건(event) ${E.filter(e=>e.entityType==="event").length}개와 시대 표시가 있는 항목을 함께 보여 줍니다. 시대 구분 자체는 아직 Proposal 단서가 섞여 있어 확정된 연대가 아닙니다.</p>
+ ${ERA_ORDER.map(sec).join("")}
+ ${undated.length?`<section class="box"><h3>시기 미정 (${undated.length})</h3>${undated.map(tlItem).join("")}</section>`:""}</main>`}
+const IDX_ET=["person","place","organization","item"];
+function indexView(){
+ const sec=k=>{const a=E.filter(e=>e.entityType===k).slice().sort((x,y)=>x.t.localeCompare(y.t,"ko"));
+  return `<section class="box"><h3>${ETL[k]} (${a.length})</h3>${a.length?a.map(e=>`<div class="lg"><a href="#${esc(e.id)}">${esc(e.t)}</a> ${badge(e.s)} <span class="lc">${esc(CATS[e.c]||e.c)}</span>${Array.isArray(e.aliases)&&e.aliases.length?`<br><span class="lc">이칭: ${esc(e.aliases.join(", "))}</span>`:""}</div>`).join(""):'<p class="lc">아직 분류된 항목이 없습니다. (entityType 이 ‘'+ETL[k]+'’로 기재된 항목 없음)</p>'}</section>`};
+ return `<main><div class="crumb"><a href="#">처음</a> / 색인</div><h2>인물·장소 색인</h2>
+ <p class="note">개체 유형(entityType)으로 모은 색인입니다. 인명·지명의 다른 표기는 ‘이칭’에 함께 적습니다. 유형이 아직 없는 항목은 사전·연표·분야 화면에서 찾을 수 있습니다.</p>
+ ${IDX_ET.map(sec).join("")}</main>`}
+function meetingRefsFor(id){
+ const hits=[],seen={};
+ const walk=(n,acc)=>{
+  if(!n||typeof n!=="object")return;
+  if(Array.isArray(n)){n.forEach(x=>walk(x,acc));return;}
+  Object.keys(n).forEach(k=>{
+   const v=n[k];
+   if((k==="sourceRefs"||k==="refs")&&Array.isArray(v))v.forEach(x=>{if(x===id)acc.hit=1});
+   walk(v,acc);
+  });
+ };
+ E.filter(e=>e.meeting).forEach(e=>{if(seen["e:"+e.id])return;seen["e:"+e.id]=1;const acc={};walk(e.meeting,acc);if(acc.hit)hits.push({label:(e.t||e.id)+" (회의 보고서)",href:"#"+e.id})});
+ // 마을 회의 기록: NPC 회의/AI 회의가 기록관 항목을 인용(sourceRefs)한 경우
+ [["nyekora-village:ai-meetings:v1","AI 회의"],["nyekora-village:meetings:v1","NPC 회의"]].forEach(pair=>{
+  try{
+   const raw=localStorage.getItem(pair[0]);if(!raw)return;
+   const d=JSON.parse(raw),recs=Array.isArray(d)?d:(d&&Array.isArray(d.records)?d.records:(d&&Array.isArray(d.items)?d.items:[]));
+   recs.forEach(r=>{const acc={};walk(r,acc);if(acc.hit){const t=(r&&(r.topic||r.title||r.id))||"";const key=pair[0]+":"+t;if(!seen[key]){seen[key]=1;hits.push({label:pair[1]+(t?" — "+t:""),href:""})}}});
+  }catch(x){}
+ });
+ return hits;
+}
+function backlinks(id){
+ const used=E.filter(e=>e.id!==id&&Array.isArray(e.relations)&&e.relations.some(r=>r&&r.target===id));
+ const meets=meetingRefsFor(id);
+ if(!used.length&&!meets.length)return "";
+ const rels=e=>e.relations.filter(r=>r.target===id).map(r=>{const note=r.note?" — "+r.note:"";return `${RT[r.type]||r.type}${note}`}).join(" · ");
+ return `<div class="box"><h3>이 설정을 사용하는 요소·회의·항목 (${used.length+meets.length})</h3>
+ ${meets.length?`<p class="lc"><b>회의</b></p><ul>${meets.map(m=>`<li>${m.href?`<a href="${esc(m.href)}">${esc(m.label)}</a>`:esc(m.label)}</li>`).join("")}</ul>`:""}
+ ${used.length?`<p class="lc"><b>항목 (역링크)</b></p><ul>${used.map(e=>`<li><a href="#${esc(e.id)}">${esc(e.t)}</a> <span class="lc">(${esc(CATS[e.c]||e.c)} · ${esc(rels(e))})</span></li>`).join("")}</ul>`:'<p class="lc">아직 이 설정을 가리키는 항목이 없습니다.</p>'}</div>`}
+function implView(){
+ const LV=["visual","rules","simulation","verified","none"];
+ const lab={visual:"시각",rules:"규칙",simulation:"시뮬레이션",verified:"검증됨",none:"구현 없음"};
+ const lvOf=e=>e.impl||"none";
+ const can=E.filter(e=>e.s==="Canon");
+ const cnt=(arr,l)=>arr.filter(e=>lvOf(e)===l).length;
+ const line=arr=>LV.map(l=>`${lab[l]} ${cnt(arr,l)}`).join(" / ");
+ const done=E.filter(e=>lvOf(e)!=="none").slice().sort((x,y)=>(y.impl||"").localeCompare(x.impl||"")||x.t.localeCompare(y.t,"ko"));
+ return `<main><div class="crumb"><a href="#">처음</a> / 구현 상태</div><h2>구현 상태 대시보드</h2>
+ <p class="note">‘설정 확정(Canon)’과 ‘구현’은 다른 축입니다. 이 화면은 두 가지를 섞지 않게 보여 줍니다. 구현 수준은 <b>시각 &lt; 규칙 &lt; 시뮬레이션 &lt; 검증됨</b> 순으로 높아지며, 미기재는 ‘구현 없음’으로 셉니다.</p>
+ <div class="box"><h3>집계</h3>
+ <p><b>Canon ${can.length}개 중 구현:</b> ${line(can)}</p>
+ <p><b>전체 ${E.length}개 중 구현:</b> ${line(E)}</p>
+ <p class="lc">Canon이어도 대부분은 아직 구현되지 않았습니다(‘구현 없음’ ${cnt(can,"none")}개). 반대로 구현이 앞선 항목은 Proposal로 검토 큐에 남깁니다.</p></div>
+ <div class="box"><h3>분야별</h3><ul>${Object.keys(CATS).map(k=>{const a=E.filter(e=>e.c===k),d=a.filter(e=>lvOf(e)!=="none");return `<li>${esc(CATS[k])}: 전체 ${a.length} · 구현 ${d.length}${d.length?" ("+d.map(e=>lab[lvOf(e)]).join(", ")+")":""}</li>`}).join("")}</ul></div>
+ <div class="box"><h3>구현된 항목 (${done.length})</h3>${done.length?done.map(e=>`<div class="lg"><a href="#${esc(e.id)}">${esc(e.t)}</a> ${badge(e.s)} <span class="badge Unknown">구현: ${esc(lab[lvOf(e)]||lvOf(e))}</span></div>`).join(""):'<p class="lc">아직 구현된 항목이 없습니다.</p>'}</div></main>`}
 function detail(e){const sd=SEED.some(s=>s.id===e.id),mod=!!DB.ent[e.id];
 const A=e.s==="Proposal"?["approve","reject","revise"]:e.s==="Unknown"?["promote"]:e.s==="Conflict"?["resolve"]:e.s==="Canon"?["demote"]:["reopen"];
 return `<main><div class="crumb"><a href="#">처음</a> / <a href="#${e.c}">${CATS[e.c]}</a></div>
 <h2>${esc(e.t)}</h2><p>${badge(e.s)} ${e.rq?'<span class="badge Proposal">수정 요청됨</span> ':""}<span class="badge Unknown">${e.v===1?"1차 자료":"2차 자료"}</span>${!sd?' <span class="badge Unknown">새로 추가</span>':mod?' <span class="badge Unknown">수정됨</span>':""}</p>
+${metaLine(e)}
 ${SD[e.s]?`<p class="note">${SD[e.s]}</p>`:""}${e.localOnly?'<p class="note">이 항목은 이 브라우저에만 저장된 로컬 초안입니다. 공식 기록관 클라우드에는 동기화되지 않습니다.</p>':""}${e.rq?`<p class="note">수정 요청: ${esc(e.rq)}</p>`:""}
 <div class="bar">${isRO()?'':'<a class="btn" href="#edit-'+e.id+'">편집</a>'+A.map(a=>`<button class="btn2" onclick="openAct('${a}','${e.id}')">${ACT[a].lab}</button>`).join("")+'<button class="btn2 dg" onclick="openAct(\'del\',\''+e.id+'\')">삭제</button>'}</div>${MODE&&MODE.id===e.id?panel(e):""}
 <h3>기록 원문</h3><div class="claim" lang="${e.lg||"en"}">${esc(e.claim)}</div>${e.ex?`<div class="box"><h3>자료에 나온 예시</h3>${esc(e.ex)}</div>`:""}
@@ -115,7 +222,7 @@ ${e.dec?`<div class="box"><h3>결정 기록</h3>${esc(e.dec)}</div>`:""}
 ${e.meeting&&e.meeting.report&&e.meeting.report.text?`<div class="box"><h3>회의 제안 보고서 <span class="badge Proposal">Proposal · 공식 설정 아님</span></h3><div class="meeting-report-text">${esc(e.meeting.report.text)}</div><p class="lc">이 보고서는 NPC 회의 시뮬레이션 결과입니다. Canon으로 자동 승인되지 않았습니다.</p></div>`:""}
 ${e.conf?`<div class="box"><h3>${e.res?"해소된 충돌 이력":"충돌 내용 (아직 해소되지 않음)"}</h3><p>서술이 달랐던 내용을 합치지 않고 그대로 보존합니다.</p><ul>${e.conf.map(p=>`<li>${esc(p[0])} — <span class="lc">${esc(SRC[p[1]]||p[1])}</span></li>`).join("")}</ul>${e.res?`<p><b>결과:</b> ${esc(e.res)}</p>`:""}</div>`:""}
 <div class="box"><h3>출처와 근거</h3><ul>${e.src.map(s=>`<li>${esc(SRC[s[0]]||s[0].replace("custom:",""))}<br><span class="lc">${esc(s[1])}</span></li>`).join("")}</ul>${e.hint?`<p class="lc">원 대화 근거: 미확인. ${esc(e.hint)}</p>`:""}</div>
-<div class="tags">${e.tags.map(t=>`<span>${esc(t)}</span>`).join("")}</div>${hist(e.id)}</main>`}
+<div class="tags">${e.tags.map(t=>`<span>${esc(t)}</span>`).join("")}</div>${backlinks(e.id)}${hist(e.id)}</main>`}
 function srow(s,i){const c=s[0].startsWith("custom:"),u=s[0]&&!c&&!SRC[s[0]];return `<div class="srow"><select aria-label="출처" onchange="fsync();route()"><option value="">출처 선택</option>${Object.keys(SRC).map(k=>`<option value="${k}"${s[0]===k?" selected":""}>${esc(SRC[k])}</option>`).join("")}${u?`<option value="${esc(s[0])}" selected>${esc(s[0])}</option>`:""}<option value="custom"${c?" selected":""}>직접 입력</option></select><input class="sl" aria-label="출처 위치" placeholder="위치(문서 쪽수, 메시지 등)" value="${esc(s[1])}"><button type="button" class="btn2" onclick="rmSrc(${i})">삭제</button>${c?`<input class="cs" aria-label="출처 이름" placeholder="출처 이름" value="${esc(s[0].slice(7))}">`:""}</div>`}
 function fsync(){if(!FM)return;const d=FM.d,g=i=>{const x=document.getElementById(i);return x?x.value:""};d.t=g("f-t").trim();d.claim=g("f-claim");d.ex=g("f-ex");d.c=g("f-c");d.s=g("f-s");d.v=+g("f-v");d.tags=g("f-tags").split(/[,，]/).map(x=>x.trim()).filter(Boolean);FM.why=g("f-why");d.src=[...document.querySelectorAll(".srow")].map(r=>{let v=r.querySelector("select").value;if(v==="custom")v="custom:"+(r.querySelector(".cs")?r.querySelector(".cs").value.trim():"");return[v,r.querySelector(".sl").value]});draftSave()}
 // 편집 초안 보관: 입력값을 즉시 FM.d로 옮겨 세션 스토리지에 남긴다. 화면이 어떤 이유로 다시 그려지거나
@@ -183,12 +290,16 @@ function ensureSulora(cb){
   next();
 }
 function route(){
-const h=location.hash.slice(1);let html;$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
+const h=location.hash.slice(1);let html;$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#dict" ${h==="dict"?'aria-current="page"':""}>📖 사전</a><a href="#timeline" ${h==="timeline"?'aria-current="page"':""}>🕰 연표</a><a href="#index" ${h==="index"?'aria-current="page"':""}>🧭 색인</a><a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#prompt" ${h==="prompt"?'aria-current="page"':""}>✨ 프롬프트 변환기</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#impl" ${h==="impl"?'aria-current="page"':""}>🧩 구현</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
 const e=E.find(x=>x.id===h),ee=h.startsWith("edit-")?E.find(x=>x.id===h.slice(5)):null;
-const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora","notify","meetings"].includes(h)||!!CATS[h]||h==="";
+const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora","notify","meetings","dict","timeline","index","impl","prompt"].includes(h)||!!CATS[h]||h==="";
 if(h==="new")html=formView(null);
 else if(ee)html=formView(ee);
 else if(h==="manage")html=manage();
+else if(h==="dict")html=dictView();
+else if(h==="timeline")html=timelineView();
+else if(h==="index")html=indexView();
+else if(h==="impl")html=implView();
 else if(h==="priority")html=window.NyekoraPriority?NyekoraPriority.renderView(E,{sourceLabel:"현재 기록관 데이터"}):'<main><p class="note err">우선순위 분석기를 불러오지 못했습니다. archive.html의 priority-analyzer.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="cloud")html=window.cloudView?cloudView():home();
 else if(h==="sulora"){
@@ -198,6 +309,7 @@ else if(h==="sulora"){
     ensureSulora(function(){if(location.hash.slice(1)==="sulora")route();});
   }
 }
+else if(h==="prompt")html=window.NyekoraPromptEnhancer?NyekoraPromptEnhancer.renderView():'<main><div class="crumb"><a href="#">처음</a> / 프롬프트 변환기</div><h2>니에코라 프롬프트 변환기</h2><p class="note err">프롬프트 변환기 스크립트를 불러오지 못했습니다. archive.html의 prompt-enhancer.js를 확인해 주세요.</p></main>';
 else if(h==="notify")html=notifyView(E);
 else if(h==="meetings")html=window.NyekoraMeetingArchive?NyekoraMeetingArchive.renderView():'<main><div class="crumb"><a href="#">처음</a> / NPC 회의록</div><h2>NPC 회의록</h2><p class="note">회의록 화면을 불러오지 못했습니다. archive.html의 meeting-archive.js 스크립트를 확인해 주세요.</p><p class="note"><a href="village/village.html#meeting">마을에서 회의 열기</a></p></main>';
 else if(e)html=detail(e);
@@ -209,6 +321,7 @@ const w=storeOk?"":'<div class="flash warn" role="alert">이 환경에서는 브
 const ro=isRO()?'<div class="flash warn" role="status">🔒 읽기 전용 — 공식 기록관은 개발자만 수정할 수 있습니다. 방문자는 실시간 열람만 가능합니다.</div>':'';
 $("#app").innerHTML=ro+w+(FL?`<div class="flash" role="status">${esc(FL)}</div>`:"")+html;FL="";
 if(h==="sulora"&&window.NyekoraSulora&&NyekoraSulora.wireView)NyekoraSulora.wireView();
+if(h==="prompt"&&window.NyekoraPromptEnhancer&&NyekoraPromptEnhancer.wireView)NyekoraPromptEnhancer.wireView();
 if(!known)location.hash="";
 document.title=(h==="priority"?"검토 우선순위 추천 · ":"")+(e?e.t+" · ":"")+"니에코라 기록관 · Nyekora Archive";
 }

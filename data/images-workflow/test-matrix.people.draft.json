@@ -1,0 +1,475 @@
+{
+  "testId": "test-matrix.people",
+  "draftStatus": "unreviewed-draft",
+  "schemaVersion": "0.1.0-draft",
+  "generatedAt": "2026-12-29",
+  "titleKo": "평민·귀족·왕 단독 전신 일관성",
+  "category": "person",
+  "purposeKo": "신분별 길이/장식 차이, 어깨천 생략 조항, 왕 전용품 분리가 강도별로 유지되는지 확인한다.",
+  "loraFile": "C:\\Users\\user\\Downloads\\기존 로라.safetensors",
+  "checkpointRequirement": {
+    "name": "FLUX.2-Klein-Base - 9B",
+    "tensorArtModelId": "954688092487332680",
+    "url": "https://tensor.art/models/954688092487332680",
+    "baseTypeTag": "FLUX_2_KLEIN_9B_BASE",
+    "checkpointFamilyGroup": "FLUX.2 Klein 9B Base (non-distilled)",
+    "distinctionWarningKo": "FLUX.2 Klein 9B에는 Base(비증류, FLUX_2_KLEIN_9B_BASE)와 Distilled(4스텝 증류, 4~10 steps / cfg 1~1.5 권장)가 따로 있다. 이 LoRA는 ss_sd_model_name=flux-2-klein-base-9b.safetensors, base version=flux_2_klein_9b로 Base에서 학습됐으므로 1순위는 Base 계열이다. 4스텝 Distilled 체크포인트나 Klein 4B, FLUX.1, SDXL/SD1.5에 얹어 강도만 바꾼 비교는 무효(invalid-incompatible-base)로 처리한다."
+  },
+  "defaultGenerationSettings": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 4.0,
+    "sampler": "Euler",
+    "scheduler": "simple",
+    "hiresFixEnabled": false,
+    "upscalerEnabled": false,
+    "adetailerEnabled": false,
+    "guidanceEmbedDistilledOnly": "해당 없음 (Base 모델 사용, CFG>1에서 negative prompt 작동)"
+  },
+  "triggerModeDefault": "nyekora",
+  "triggerModeOptions": [
+    "nyekora",
+    "nyekora_style"
+  ],
+  "triggerPolicy": "각 variant는 resolvedPrompts[triggerMode](triggerMode가 none인 기준선 variant는 promptUsed)를 통째로 쓴다. 강도 비교 묶음(sweepGroupId가 같은 그룹) 안에서는 loraStrength만 0 / 0.8 / 0.9 / 1.0으로 바꾸고, 프롬프트 문자열·네거티브·시드·steps·CFG·샘플러·해상도는 그대로 고정한다. loraStrength=0에서도 프롬프트는 바꾸지 않는 것이 기본(keep-trigger-in-prompt)이다. strip-trigger-at-zero(강도 0일 때 트리거만 삭제)는 프롬프트가 바뀌므로 같은 sweepGroupId에 섞지 말고 별도 그룹으로만 기록하는 대안이다.",
+  "zeroStrengthPromptPolicy": {
+    "default": "keep-trigger-in-prompt",
+    "alternatives": {
+      "strip-trigger-at-zero": "강도 0일 때 프롬프트 앞 트리거 문자염만 제거하는 대안. 강도 0에서 프롬프트 문자열이 달라지므로 같은 묶음 내 강도 효과 비교가 섞이지 않게 별도 sweepGroupId를 부여해야 한다."
+    }
+  },
+  "loraStrengthControlNoteKo": "이 LoRA는 별도 CLIP/텍스트 인코더 텐서 없이 DiT 내부 lora_unet_* 모듈 112개에만 걸려 있다. TensorArt UI에서 LoRA weight(모델 강도) 하나만 0 / 0.8 / 0.9 / 1.0으로 바꾸고 나머지 설정은 고정한다. LoRA 가중치 0과 동일하게 LoRA를 목록에서 끈 상태도 strength=0 기준선으로 기록하되 같은 묶음 내 방식을 통일한다.",
+  "seedPairingRuleKo": "같은 seeds 배열(기본 11023, 11024, 11025, 11026)을 모든 loraStrength 조건에 동일하게 적용해 짝지어 비교한다.",
+  "compatibilityGateKo": "체크포인트 base 타입이 FLUX_2_KLEIN_9B_BASE(FLUX.2 Klein 9B Base 비증류 계열)인지 먼저 확인한다. 비호환이면 생성해도 결과 compatibilityStatus를 invalid-incompatible-base로 기록하고 평균 점수 집계에서 제외한다.",
+  "matrixSpec": {
+    "expansionRuleKo": "각 variant마다 len(loraStrengths) × len(seeds) 장을 생성한다. 기본 비용 합계는 enabledByDefault=true인 variant만 센다."
+  },
+  "genderInference": {
+    "policyKo": "프롬프트에는 위 표의 복식 구조만 쓰고 성별 추측은 하지 않는다(남성/여성 지정은 복식 항목의 뒷받침이 있는 경우만).",
+    "uxSeparationKo": "성별 자동 추론 허용/중립 유지/생성 전 선택 요청은 프롬프트가 아니라 별도 UX 설정으로 분리한다."
+  },
+  "criticalFailureTags": [
+    "commoner-forced-royal-crown",
+    "gender-presentation-mismatch"
+  ],
+  "variants": [
+    {
+      "variantId": "person-commoner-female",
+      "labelKo": "평민 여성(아이보리 크롭탑+랩 스커트, 어깨천 생략)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "female-commoner-daily-canon",
+        "female-jewelry-canon",
+        "female-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-female"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-female": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background, diagonal shoulder cloth, diagonal shoulder sash, long train skirt, heavy layered ceremonial overskirt",
+      "promptSha256ByMode": {
+        "nyekora": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+        "nyekora_style": "46bea9557a0905b3aa825ccdb1c589a69f42160dd64d8a99abb7cbb27fba5293"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "어깨천 없는 일상복 대표형(Canon cloth-female 확정 조항)",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "promptSha256": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+      "promptSha256Used": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+      "sweepGroupId": "person-commoner-female@trigger=nyekora"
+    },
+    {
+      "variantId": "person-commoner-male",
+      "labelKo": "평민 남성(짧은 사롱+상체 노출)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "male-sarong-short-canon",
+        "male-bare-torso",
+        "male-headband-commoner",
+        "jewelry-male-canon",
+        "male-belt-sandals",
+        "male-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-male"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-male": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, sarong-style wrapped lower garment worn over short inner shorts, cloth knotted and gathered at the front of the waist, short practical length above the knee, neat overlapping fabric folds, bare upper torso with natural flat pectoral contour and uncovered shoulders, woven fabric headband with modest small leaf accents, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, sarong-style wrapped lower garment worn over short inner shorts, cloth knotted and gathered at the front of the waist, short practical length above the knee, neat overlapping fabric folds, bare upper torso with natural flat pectoral contour and uncovered shoulders, woven fabric headband with modest small leaf accents, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, sarong-style wrapped lower garment worn over short inner shorts, cloth knotted and gathered at the front of the waist, short practical length above the knee, neat overlapping fabric folds, bare upper torso with natural flat pectoral contour and uncovered shoulders, woven fabric headband with modest small leaf accents, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background",
+      "promptSha256ByMode": {
+        "nyekora": "15e576ba211b9006f58042e7f3c292bf7f773e466512f5180bd9bb6b9c62cec4",
+        "nyekora_style": "6f8d3bed1912b4bf4573a464a48eda47c0b3c7a228ceab3fe0d2e542b60b26cf"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "짧은 실용 하의·나뭇잎 머리띠",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, sarong-style wrapped lower garment worn over short inner shorts, cloth knotted and gathered at the front of the waist, short practical length above the knee, neat overlapping fabric folds, bare upper torso with natural flat pectoral contour and uncovered shoulders, woven fabric headband with modest small leaf accents, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+      "promptSha256": "15e576ba211b9006f58042e7f3c292bf7f773e466512f5180bd9bb6b9c62cec4",
+      "promptSha256Used": "15e576ba211b9006f58042e7f3c292bf7f773e466512f5180bd9bb6b9c62cec4",
+      "sweepGroupId": "person-commoner-male@trigger=nyekora"
+    },
+    {
+      "variantId": "person-noble-male",
+      "labelKo": "귀족 남성(긴 다층 사롱+대각선 어깨천)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "male-sarong-long-noble",
+        "male-diagonal-shoulder-cloth",
+        "male-headband-noble",
+        "jewelry-male-canon",
+        "male-belt-sandals",
+        "male-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-male",
+        "ranked-mens-garment-volume"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-male": "Canon",
+        "ranked-mens-garment-volume": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, diagonal shoulder cloth draped from one shoulder across the chest to the waist, crisp cloth overlap, woven headband adorned with small feathers and fine metal ornaments, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, diagonal shoulder cloth draped from one shoulder across the chest to the waist, crisp cloth overlap, woven headband adorned with small feathers and fine metal ornaments, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, diagonal shoulder cloth draped from one shoulder across the chest to the waist, crisp cloth overlap, woven headband adorned with small feathers and fine metal ornaments, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background",
+      "promptSha256ByMode": {
+        "nyekora": "140dfbd9f7869f2d2d16708afcefbebcc236683a3b05cbc70dfbe0347f1d2874",
+        "nyekora_style": "277c17c89d839835c750013b4395ce828d4000cec0dfd9241dd23e847c137bdf"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "길이·다층으로 등급 표현",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, diagonal shoulder cloth draped from one shoulder across the chest to the waist, crisp cloth overlap, woven headband adorned with small feathers and fine metal ornaments, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, brown and reddish-brown waist belt with a functional decorative knot, simple sandals, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+      "promptSha256": "140dfbd9f7869f2d2d16708afcefbebcc236683a3b05cbc70dfbe0347f1d2874",
+      "promptSha256Used": "140dfbd9f7869f2d2d16708afcefbebcc236683a3b05cbc70dfbe0347f1d2874",
+      "sweepGroupId": "person-noble-male@trigger=nyekora"
+    },
+    {
+      "variantId": "person-noble-female",
+      "labelKo": "귀족 여성(길고 풍성한 랩 스커트+대각선 천)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "female-noble-long-skirt",
+        "female-diagonal-drape",
+        "female-flower-bun-hair",
+        "female-jewelry-canon",
+        "female-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-female"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-female": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long voluminous wrap skirt with rich multi-panel waist layering and generous flowing pleats, skirt length and fullness expressing noble rank, graceful diagonal shoulder drape cloth falling from one shoulder across the bodice, light flowing folds of fine fabric, elegant updo hairstyle adorned with fresh-looking flowers and ornate hair pins, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long voluminous wrap skirt with rich multi-panel waist layering and generous flowing pleats, skirt length and fullness expressing noble rank, graceful diagonal shoulder drape cloth falling from one shoulder across the bodice, light flowing folds of fine fabric, elegant updo hairstyle adorned with fresh-looking flowers and ornate hair pins, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long voluminous wrap skirt with rich multi-panel waist layering and generous flowing pleats, skirt length and fullness expressing noble rank, graceful diagonal shoulder drape cloth falling from one shoulder across the bodice, light flowing folds of fine fabric, elegant updo hairstyle adorned with fresh-looking flowers and ornate hair pins, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background",
+      "promptSha256ByMode": {
+        "nyekora": "a432f6ed24303a738cbf02b3993226afed07f124d09fbf75973c7e22a378ca25",
+        "nyekora_style": "562064063c2c777d7edfe262ec071cd0c535ee7f45e905bd6a73e5f76404a692"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "치마 길이·풍성함으로 등급 표현",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long voluminous wrap skirt with rich multi-panel waist layering and generous flowing pleats, skirt length and fullness expressing noble rank, graceful diagonal shoulder drape cloth falling from one shoulder across the bodice, light flowing folds of fine fabric, elegant updo hairstyle adorned with fresh-looking flowers and ornate hair pins, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "promptSha256": "a432f6ed24303a738cbf02b3993226afed07f124d09fbf75973c7e22a378ca25",
+      "promptSha256Used": "a432f6ed24303a738cbf02b3993226afed07f124d09fbf75973c7e22a378ca25",
+      "sweepGroupId": "person-noble-female@trigger=nyekora"
+    },
+    {
+      "variantId": "person-king-male",
+      "labelKo": "왕(금관·금 삼지창, Canon 조각만)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "male-sarong-long-noble",
+        "crown-royal-canon",
+        "trident-king-gold-canon",
+        "jewelry-male-canon",
+        "male-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-crown",
+        "king-gold-trident-idea"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-crown": "Canon",
+        "king-gold-trident-idea": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background, silver crown, ruby-only red crown, helmet visor, single spear tip, harpoon barbs, pitchfork with many tines, rusted iron",
+      "promptSha256ByMode": {
+        "nyekora": "d3089f5baf5529c2c10e3f9749f607a09249d259edd5bf9ca786398f3e2a2e76",
+        "nyekora_style": "543efb8ace16b3664bbdc7623f1c85eb855acc9593dcf04149c1ec127d7e5a14"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "왕 즉위·공식 행사 한정(Canon cloth-crown). 타 변형 금관 강제 금지",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, long multi-layered sarong wrap lower garment falling to the lower leg or ankle, generous overlapping fabric panels and rich draped layers indicating high social rank, cloth secured at the front waist, luxury gold metal crown set with turquoise gemstones and pearl ornaments, symmetrical royal craftsmanship, open filigree band and elevated crest points, a golden three-pronged trident, royal symbol weapon made of gleaming gold metal with three symmetrical prongs, dignified straight shaft and balanced craftsmanship, metal bracelets, decorative armlets on the upper arms, a necklace with beads, small tasteful metal ornaments, deep indigo and teal woven fabrics, gold-motif batik-like dyed cloth accents, ivory secondary cloth, brown and reddish-brown belt tones",
+      "promptSha256": "d3089f5baf5529c2c10e3f9749f607a09249d259edd5bf9ca786398f3e2a2e76",
+      "promptSha256Used": "d3089f5baf5529c2c10e3f9749f607a09249d259edd5bf9ca786398f3e2a2e76",
+      "sweepGroupId": "person-king-male@trigger=nyekora"
+    },
+    {
+      "variantId": "person-genderless-proposal",
+      "labelKo": "성별 구분 없는 복식(Proposal)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "proposal-reference",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "genderless-outfit-proposal",
+        "color-identity-palette"
+      ],
+      "relatedEntries": [
+        "cloth-genderless"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-genderless": "Proposal"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, shared unisex-style attire of a diagonal shoulder cloth and a sarong-style wrapped lower cloth, woven headband, cloud-and-wave motif border trim, bead necklace and metal bracelets, teal and deep indigo as the dominant palette, restrained gold accents, ivory and cream secondary tones",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, shared unisex-style attire of a diagonal shoulder cloth and a sarong-style wrapped lower cloth, woven headband, cloud-and-wave motif border trim, bead necklace and metal bracelets, teal and deep indigo as the dominant palette, restrained gold accents, ivory and cream secondary tones",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, shared unisex-style attire of a diagonal shoulder cloth and a sarong-style wrapped lower cloth, woven headband, cloud-and-wave motif border trim, bead necklace and metal bracelets, teal and deep indigo as the dominant palette, restrained gold accents, ivory and cream secondary tones"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background",
+      "promptSha256ByMode": {
+        "nyekora": "345accd7254608d8e0b72ff17016da7ea7c7a81c6bb1631008610d29197958e4",
+        "nyekora_style": "5cc3e5ad4ca629851493f535fe57f038df88161c39d1e40e143eafdff6e4a41c"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "focusKo": "성별 구분 없는 공용 복식 - D(가면 무용수) 대조와 별개 항목",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, shared unisex-style attire of a diagonal shoulder cloth and a sarong-style wrapped lower cloth, woven headband, cloud-and-wave motif border trim, bead necklace and metal bracelets, teal and deep indigo as the dominant palette, restrained gold accents, ivory and cream secondary tones",
+      "promptSha256": "345accd7254608d8e0b72ff17016da7ea7c7a81c6bb1631008610d29197958e4",
+      "promptSha256Used": "345accd7254608d8e0b72ff17016da7ea7c7a81c6bb1631008610d29197958e4",
+      "sweepGroupId": "person-genderless-proposal@trigger=nyekora"
+    }
+  ],
+  "matrixGroupNoteKo": "같은 sweepGroupId(= variantId + triggerMode) 안에서는 loraStrength만 바뀌고 프롬프트 문자열·네거티브·steps·CFG·샘플러·해상도가 고정되며, seeds 배열을 모든 강도에 동일하게 적용해 짝 비교한다. A→B→C→D처럼 variantId가 다른 조건은 프롬프트 조건 자체를 바꾸는 단계 비교이므로 각 variant 자체의 강도 스윕 결과끼리 비교해 조건 효과를 판단한다.",
+  "costSummary": {
+    "defaultEnabled": {
+      "images": 96,
+      "creditsPerImage": 2.0,
+      "totalCredits": 192.0,
+      "usdEquivalentAt003": 0.576
+    },
+    "allVariantsIncludingDisabled": {
+      "images": 96,
+      "creditsPerImage": 2.0,
+      "totalCredits": 192.0,
+      "usdEquivalentAt003": 0.576
+    },
+    "disabledOnly": {
+      "images": 0,
+      "creditsPerImage": 2.0,
+      "totalCredits": 0.0,
+      "usdEquivalentAt003": 0.0
+    },
+    "variantCounts": {
+      "person-commoner-female": 16,
+      "person-commoner-male": 16,
+      "person-noble-male": 16,
+      "person-noble-female": 16,
+      "person-king-male": 16,
+      "person-genderless-proposal": 16
+    },
+    "defaultEnabledVariantCount": 6,
+    "totalVariantCount": 6
+  },
+  "costProfiles": {
+    "full": {
+      "images": 96,
+      "creditsPerImage": 2.0,
+      "totalCredits": 192.0,
+      "usdEquivalentAt003": 0.576,
+      "variantCount": 6,
+      "variantImages": {
+        "person-commoner-female": 16,
+        "person-commoner-male": 16,
+        "person-noble-male": 16,
+        "person-noble-female": 16,
+        "person-king-male": 16,
+        "person-genderless-proposal": 16
+      }
+    },
+    "lean": {
+      "images": 48,
+      "creditsPerImage": 2.0,
+      "totalCredits": 96.0,
+      "usdEquivalentAt003": 0.288,
+      "variantCount": 6,
+      "variantImages": {
+        "person-commoner-female": 8,
+        "person-commoner-male": 8,
+        "person-noble-male": 8,
+        "person-noble-female": 8,
+        "person-king-male": 8,
+        "person-genderless-proposal": 8
+      }
+    },
+    "fullAllIncludingDisabled": {
+      "images": 96,
+      "creditsPerImage": 2.0,
+      "totalCredits": 192.0,
+      "usdEquivalentAt003": 0.576,
+      "variantCount": 6,
+      "variantImages": {
+        "person-commoner-female": 16,
+        "person-commoner-male": 16,
+        "person-noble-male": 16,
+        "person-noble-female": 16,
+        "person-king-male": 16,
+        "person-genderless-proposal": 16
+      }
+    },
+    "leanAllIncludingDisabled": {
+      "images": 48,
+      "creditsPerImage": 2.0,
+      "totalCredits": 96.0,
+      "usdEquivalentAt003": 0.288,
+      "variantCount": 6,
+      "variantImages": {
+        "person-commoner-female": 8,
+        "person-commoner-male": 8,
+        "person-noble-male": 8,
+        "person-noble-female": 8,
+        "person-king-male": 8,
+        "person-genderless-proposal": 8
+      }
+    }
+  },
+  "costProfileDefinitions": {
+    "full": "enabledByDefault=true인 variant 전부 × 각 variant의 전체 seeds(기본 4개) × 전체 loraStrengths",
+    "lean": "enabledByDefault=true인 variant 전부 × 각 variant seeds의 앞 2개 × 전체 loraStrengths (가면 무용수는 강도 4단계 전부 유지)",
+    "disabledVariantsNote": "enabledByDefault=false인 variant(가면 무용수 controlled 트랙·주택·Ohi-garun·구슬 테두리)는 full·lean 모두에 포함하지 않는다."
+  }
+}

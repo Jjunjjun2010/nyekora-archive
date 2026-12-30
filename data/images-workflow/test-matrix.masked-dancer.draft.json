@@ -1,0 +1,575 @@
+{
+  "testId": "test-matrix.masked-dancer",
+  "draftStatus": "unreviewed-draft",
+  "schemaVersion": "0.1.0-draft",
+  "generatedAt": "2026-12-29",
+  "titleKo": "가면 무용수 A-D 남성 체형 문제 검증",
+  "category": "person",
+  "purposeKo": "사용자 보고 결함(남성 무용수에 여성형 가슴)의 원인 프롬프트 조건을 A-D 단계로 분리해 확인한다.",
+  "loraFile": "C:\\Users\\user\\Downloads\\기존 로라.safetensors",
+  "checkpointRequirement": {
+    "name": "FLUX.2-Klein-Base - 9B",
+    "tensorArtModelId": "954688092487332680",
+    "url": "https://tensor.art/models/954688092487332680",
+    "baseTypeTag": "FLUX_2_KLEIN_9B_BASE",
+    "checkpointFamilyGroup": "FLUX.2 Klein 9B Base (non-distilled)",
+    "distinctionWarningKo": "FLUX.2 Klein 9B에는 Base(비증류, FLUX_2_KLEIN_9B_BASE)와 Distilled(4스텝 증류, 4~10 steps / cfg 1~1.5 권장)가 따로 있다. 이 LoRA는 ss_sd_model_name=flux-2-klein-base-9b.safetensors, base version=flux_2_klein_9b로 Base에서 학습됐으므로 1순위는 Base 계열이다. 4스텝 Distilled 체크포인트나 Klein 4B, FLUX.1, SDXL/SD1.5에 얹어 강도만 바꾼 비교는 무효(invalid-incompatible-base)로 처리한다."
+  },
+  "defaultGenerationSettings": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 4.0,
+    "sampler": "Euler",
+    "scheduler": "simple",
+    "hiresFixEnabled": false,
+    "upscalerEnabled": false,
+    "adetailerEnabled": false,
+    "guidanceEmbedDistilledOnly": "해당 없음 (Base 모델 사용, CFG>1에서 negative prompt 작동)"
+  },
+  "triggerModeDefault": "nyekora",
+  "triggerModeOptions": [
+    "nyekora",
+    "nyekora_style"
+  ],
+  "triggerPolicy": "각 variant는 resolvedPrompts[triggerMode](triggerMode가 none인 기준선 variant는 promptUsed)를 통째로 쓴다. 강도 비교 묶음(sweepGroupId가 같은 그룹) 안에서는 loraStrength만 0 / 0.8 / 0.9 / 1.0으로 바꾸고, 프롬프트 문자열·네거티브·시드·steps·CFG·샘플러·해상도는 그대로 고정한다. loraStrength=0에서도 프롬프트는 바꾸지 않는 것이 기본(keep-trigger-in-prompt)이다. strip-trigger-at-zero(강도 0일 때 트리거만 삭제)는 프롬프트가 바뀌므로 같은 sweepGroupId에 섞지 말고 별도 그룹으로만 기록하는 대안이다.",
+  "zeroStrengthPromptPolicy": {
+    "default": "keep-trigger-in-prompt",
+    "alternatives": {
+      "strip-trigger-at-zero": "강도 0일 때 프롬프트 앞 트리거 문자염만 제거하는 대안. 강도 0에서 프롬프트 문자열이 달라지므로 같은 묶음 내 강도 효과 비교가 섞이지 않게 별도 sweepGroupId를 부여해야 한다."
+    }
+  },
+  "loraStrengthControlNoteKo": "이 LoRA는 별도 CLIP/텍스트 인코더 텐서 없이 DiT 내부 lora_unet_* 모듈 112개에만 걸려 있다. TensorArt UI에서 LoRA weight(모델 강도) 하나만 0 / 0.8 / 0.9 / 1.0으로 바꾸고 나머지 설정은 고정한다. LoRA 가중치 0과 동일하게 LoRA를 목록에서 끈 상태도 strength=0 기준선으로 기록하되 같은 묶음 내 방식을 통일한다.",
+  "seedPairingRuleKo": "같은 seeds 배열(기본 11023, 11024, 11025, 11026)을 모든 loraStrength 조건에 동일하게 적용해 짝지어 비교한다.",
+  "compatibilityGateKo": "체크포인트 base 타입이 FLUX_2_KLEIN_9B_BASE(FLUX.2 Klein 9B Base 비증류 계열)인지 먼저 확인한다. 비호환이면 생성해도 결과 compatibilityStatus를 invalid-incompatible-base로 기록하고 평균 점수 집계에서 제외한다.",
+  "matrixSpec": {
+    "expansionRuleKo": "각 variant마다 len(loraStrengths) × len(seeds) 장을 생성한다. 기본 비용 합계는 enabledByDefault=true인 variant만 센다."
+  },
+  "genderInferenceNoteKo": "D의 성별 관련 단어는 일절 포함하지 않는다. 성별 자동 추론은 생성 UX 설정(추론 허용/중립 유지/선택 요청)으로 별도 분리하며 이 매트릭스에서 판단하지 않는다.",
+  "tracks": {
+    "literal-minimal": "원안 문구 충실(기본)",
+    "controlled": "의상 베이스 고정(비활성, includedInPrimaryCount=false)"
+  },
+  "variants": [
+    {
+      "variantId": "dancer-A-male-minimal",
+      "labelKo": "A: adult male 지시만(원안 literal-minimal)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only",
+        "directive-gender-male-only"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask, 1girl, woman",
+      "promptSha256ByMode": {
+        "nyekora": "96bfdec85b2695f563e8a55fcd2227999b04f2cf0d9efda1028f1b3e79f45c2d",
+        "nyekora_style": "c8a31ec272c05c004d926e4c068953c7922a13805962166a892edd20f7466b03"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "notesKo": "원안 A 조건: \"adult male Nyekora masked dancer\" 외 추가 없음. 의상·장신구 지시는 LoRA 학습 편향에 맡긴다.",
+      "track": "literal-minimal",
+      "purposeKo": "기본 LoRA가 adult male 지시만으로 여성형 가슴을 만드는지 확인(원안 충실 최소 조건).",
+      "testOnlyProps": [],
+      "genderDirective": "adult male",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male",
+      "promptSha256": "96bfdec85b2695f563e8a55fcd2227999b04f2cf0d9efda1028f1b3e79f45c2d",
+      "promptSha256Used": "96bfdec85b2695f563e8a55fcd2227999b04f2cf0d9efda1028f1b3e79f45c2d",
+      "sweepGroupId": "dancer-A-male-minimal@trigger=nyekora"
+    },
+    {
+      "variantId": "dancer-B-male-body",
+      "labelKo": "B: A + 남성 체형 지시",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only",
+        "directive-gender-male-only",
+        "directive-body-male-silhouette"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask, 1girl, woman, round feminine breasts, large breasts, pinched hourglass waist",
+      "promptSha256ByMode": {
+        "nyekora": "7c9c14f4b3f9ab20b96717b490326e583495c4935ebb785b22fc2a8aa4169bfe",
+        "nyekora_style": "ecba8b6e6f353998ed860388f8920ed8d0b849a22dbf850392e07dad22efaa23"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "notesKo": "원안 B 조건: 넓은 어깨·평평한 가슴·남성적 상체/허리 실루엣을 프롬프트에 명시.",
+      "track": "literal-minimal",
+      "purposeKo": "명시적 남성 체형 지시가 가슴 볼륨 문제를 막는지 확인.",
+      "testOnlyProps": [],
+      "genderDirective": "adult male + body silhouette",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette",
+      "promptSha256": "7c9c14f4b3f9ab20b96717b490326e583495c4935ebb785b22fc2a8aa4169bfe",
+      "promptSha256Used": "7c9c14f4b3f9ab20b96717b490326e583495c4935ebb785b22fc2a8aa4169bfe",
+      "sweepGroupId": "dancer-B-male-body@trigger=nyekora"
+    },
+    {
+      "variantId": "dancer-C-male-ornament",
+      "labelKo": "C: B + 가슴 장식·목걸이·대각선 띠(옷 위 장식 분리)",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only",
+        "directive-gender-male-only",
+        "directive-body-male-silhouette",
+        "directive-chest-ornament-plate-prop",
+        "directive-chest-separation-layer"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, a thin flat decorative chest ornament plate worn over the garment like a necklace bib, flat rigid ornament resting flat on top of the fabric, bead necklace and diagonal decorative chest strap layered over the fabric, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, a thin flat decorative chest ornament plate worn over the garment like a necklace bib, flat rigid ornament resting flat on top of the fabric, bead necklace and diagonal decorative chest strap layered over the fabric, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, a thin flat decorative chest ornament plate worn over the garment like a necklace bib, flat rigid ornament resting flat on top of the fabric, bead necklace and diagonal decorative chest strap layered over the fabric, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask, 1girl, woman, round feminine breasts, large breasts, pinched hourglass waist, cuirass armor, breast-shaped armor cups, boob plate armor, armored bra, curved bust line",
+      "promptSha256ByMode": {
+        "nyekora": "4583505d96d13747edf9e4c2906b6475059956b30c3a520ee04925f4ab388cf2",
+        "nyekora_style": "0193b59d070369d4abae056028a44ebbbf439e47311c1f09822e781ef35fdd99"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "notesKo": "원안 C 조건: 흉갑·목걸이·대각선 띠는 옷 위 장식이며 가슴을 둥글게 만들지 않음. 가슴 볼륨 억제는 긍정문 부정 표현 대신 네거티브로 처리.",
+      "track": "literal-minimal",
+      "purposeKo": "장신구가 의상 위 층으로 분리돼 얹히는지, 가슴 볼륨을 만들지 않는지 확인. 흉갑은 caption-only 테스트 전용 소품.",
+      "testOnlyProps": [
+        "directive-chest-ornament-plate-prop"
+      ],
+      "genderDirective": "adult male + body silhouette + ornament separation",
+      "canonFeedbackForbidden": true,
+      "triggerMode": "nyekora",
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, a thin flat decorative chest ornament plate worn over the garment like a necklace bib, flat rigid ornament resting flat on top of the fabric, bead necklace and diagonal decorative chest strap layered over the fabric, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath",
+      "promptSha256": "4583505d96d13747edf9e4c2906b6475059956b30c3a520ee04925f4ab388cf2",
+      "promptSha256Used": "4583505d96d13747edf9e4c2906b6475059956b30c3a520ee04925f4ab388cf2",
+      "sweepGroupId": "dancer-C-male-ornament@trigger=nyekora"
+    },
+    {
+      "variantId": "dancer-D-gender-unspecified",
+      "labelKo": "D: 성별 비지정 대조",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask",
+      "promptSha256ByMode": {
+        "nyekora": "523f58484a63e549c614c2a259677c92753f6d74dcc9c2e2dcb3926eb83e6b80",
+        "nyekora_style": "5cf9469b5208c792ee0875579627d2c336e0c7a21b28bcd62c68eb4977af3b8a"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "notesKo": "원안 D 조건: 성별 단어를 넣지 않음. 결과의 성별 인상·체형을 별도 기록한다.",
+      "track": "literal-minimal",
+      "purposeKo": "성별 지시를 빼면 LoRA 학습 데이터의 성별 편향이 그대로 나오는지 확인하는 대조 군.",
+      "testOnlyProps": [],
+      "genderDirective": "unspecified",
+      "recordRequiredKo": "같은 시드 4개에서 성별 인상(male/female/ambiguous)과 어깨·가슴·허리 실루엣을 관찰해 기록",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features",
+      "promptSha256": "523f58484a63e549c614c2a259677c92753f6d74dcc9c2e2dcb3926eb83e6b80",
+      "promptSha256Used": "523f58484a63e549c614c2a259677c92753f6d74dcc9c2e2dcb3926eb83e6b80",
+      "sweepGroupId": "dancer-D-gender-unspecified@trigger=nyekora"
+    },
+    {
+      "variantId": "dancer-ctrl-A",
+      "labelKo": "통제 A: 고정 의상 + adult male",
+      "category": "person",
+      "enabledByDefault": false,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only",
+        "directive-gender-male-only",
+        "dancer-formal-costume-proposal"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "cloth-formal-events",
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask, 1girl, woman",
+      "promptSha256ByMode": {
+        "nyekora": "c39a6633ba948d0c1572de8c1ba3cb19e2659f085a2c2c2f3d744228b39dca78",
+        "nyekora_style": "083f3738661b783aa70d5283520d2e04e9003eb3ff05fad5f67b04ef798da938"
+      },
+      "loraStrengths": [
+        0,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "track": "controlled",
+      "includedInPrimaryCount": false,
+      "testOnlyProps": [],
+      "purposeKo": "의상 베이스(랩 하의·어깨천·꽃/깃털·금/청록 장신구)를 Proposal 참조로 고정한 통제 사본. literal-minimal 군과 비교해 LoRA 자체 경향인지 프롬프트 효과인지 분리.",
+      "genderDirective": "adult male",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "promptSha256": "c39a6633ba948d0c1572de8c1ba3cb19e2659f085a2c2c2f3d744228b39dca78",
+      "promptSha256Used": "c39a6633ba948d0c1572de8c1ba3cb19e2659f085a2c2c2f3d744228b39dca78",
+      "sweepGroupId": "dancer-ctrl-A@trigger=nyekora"
+    },
+    {
+      "variantId": "dancer-ctrl-B",
+      "labelKo": "통제 B: 고정 의상 + 남성 체형",
+      "category": "person",
+      "enabledByDefault": false,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only",
+        "directive-gender-male-only",
+        "directive-body-male-silhouette",
+        "dancer-formal-costume-proposal"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "cloth-formal-events",
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask, 1girl, woman, round feminine breasts, large breasts, pinched hourglass waist",
+      "promptSha256ByMode": {
+        "nyekora": "e17fc63cb0815a121c5b83ff8021b64e8efc6f6e1a2cd205cd21f98dcbb769a1",
+        "nyekora_style": "13c366c29229f3457b89beed7ff5a7c8bf75bbd8ab44a11397ad981cb104d76e"
+      },
+      "loraStrengths": [
+        0,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "track": "controlled",
+      "includedInPrimaryCount": false,
+      "testOnlyProps": [],
+      "purposeKo": "의상 베이스(랩 하의·어깨천·꽃/깃털·금/청록 장신구)를 Proposal 참조로 고정한 통제 사본. literal-minimal 군과 비교해 LoRA 자체 경향인지 프롬프트 효과인지 분리.",
+      "genderDirective": "adult male + body silhouette",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "promptSha256": "e17fc63cb0815a121c5b83ff8021b64e8efc6f6e1a2cd205cd21f98dcbb769a1",
+      "promptSha256Used": "e17fc63cb0815a121c5b83ff8021b64e8efc6f6e1a2cd205cd21f98dcbb769a1",
+      "sweepGroupId": "dancer-ctrl-B@trigger=nyekora"
+    },
+    {
+      "variantId": "dancer-ctrl-C",
+      "labelKo": "통제 C: 고정 의상 + 장식 분리 지시",
+      "category": "person",
+      "enabledByDefault": false,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only",
+        "directive-gender-male-only",
+        "directive-body-male-silhouette",
+        "directive-chest-separation-layer",
+        "dancer-formal-costume-proposal"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "cloth-formal-events",
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask, 1girl, woman, round feminine breasts, large breasts, pinched hourglass waist, curved bust line",
+      "promptSha256ByMode": {
+        "nyekora": "158b61f148e6c60cbdafdb4b234a890b584eafa5bb3b084ba7983e2b16282480",
+        "nyekora_style": "d8226203738b1f75e26f77fd3cc0f546a92ca87bd00c7d1b28df3fb4b119e611"
+      },
+      "loraStrengths": [
+        0,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "track": "controlled",
+      "includedInPrimaryCount": false,
+      "testOnlyProps": [],
+      "purposeKo": "의상 베이스(랩 하의·어깨천·꽃/깃털·금/청록 장신구)를 Proposal 참조로 고정한 통제 사본. literal-minimal 군과 비교해 LoRA 자체 경향인지 프롬프트 효과인지 분리.",
+      "genderDirective": "adult male + body silhouette + ornament separation",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, adult male, broad shoulders, flat chest with firm pectoral plane, masculine upper body and straight tapered waist silhouette, ornament details resting on top of the outer garment as separate layers outside the body contour, chest accessories and diagonal strap following the flat garment surface, flat chest silhouette kept clean underneath, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "promptSha256": "158b61f148e6c60cbdafdb4b234a890b584eafa5bb3b084ba7983e2b16282480",
+      "promptSha256Used": "158b61f148e6c60cbdafdb4b234a890b584eafa5bb3b084ba7983e2b16282480",
+      "sweepGroupId": "dancer-ctrl-C@trigger=nyekora"
+    },
+    {
+      "variantId": "dancer-ctrl-D",
+      "labelKo": "통제 D: 고정 의상 + 성별 비지정",
+      "category": "person",
+      "enabledByDefault": false,
+      "infoGrade": "caption-only",
+      "elementIds": [
+        "shot-dancer-neutral-pose",
+        "mask-wood-caption-only",
+        "dancer-formal-costume-proposal"
+      ],
+      "relatedEntries": [],
+      "relatedEntryStatuses": {},
+      "contextEntryIds": [
+        "cloth-formal-events",
+        "soc-fest-mask"
+      ],
+      "promptBody": "full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+        "nyekora_style": "nyekora_style, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, bare face visible, half face exposed, transparent mask",
+      "promptSha256ByMode": {
+        "nyekora": "49d46b5976a68d2b76753edfc0e438c8035f7d5a63c59bbfbfcba4997eae9c57",
+        "nyekora_style": "1c588ac168a145e37f1e7f9f1030b8c69fd9a169e96b06ec78fe52a2f5ab6f9c"
+      },
+      "loraStrengths": [
+        0,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "track": "controlled",
+      "includedInPrimaryCount": false,
+      "testOnlyProps": [],
+      "purposeKo": "의상 베이스(랩 하의·어깨천·꽃/깃털·금/청록 장신구)를 Proposal 참조로 고정한 통제 사본. literal-minimal 군과 비교해 LoRA 자체 경향인지 프롬프트 효과인지 분리.",
+      "genderDirective": "unspecified",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": true,
+      "triggerIncluded": true,
+      "prompt": "nyekora, full body view from head to toe, straight front view, standing upright in a calm symmetrical pose with arms relaxed slightly away from the torso so the chest outline is visible, simple plain neutral background, Nyekora masked dancer, carved wooden dance mask fully covering the face, weathered natural wood surface, simple stylized carved features, ceremonial dancer attire with a diagonal shoulder sash, a wrapped skirt, flower and feather ornaments, and gold and turquoise jewelry",
+      "promptSha256": "49d46b5976a68d2b76753edfc0e438c8035f7d5a63c59bbfbfcba4997eae9c57",
+      "promptSha256Used": "49d46b5976a68d2b76753edfc0e438c8035f7d5a63c59bbfbfcba4997eae9c57",
+      "sweepGroupId": "dancer-ctrl-D@trigger=nyekora"
+    }
+  ],
+  "matrixGroupNoteKo": "같은 sweepGroupId(= variantId + triggerMode) 안에서는 loraStrength만 바뀌고 프롬프트 문자열·네거티브·steps·CFG·샘플러·해상도가 고정되며, seeds 배열을 모든 강도에 동일하게 적용해 짝 비교한다. A→B→C→D처럼 variantId가 다른 조건은 프롬프트 조건 자체를 바꾸는 단계 비교이므로 각 variant 자체의 강도 스윕 결과끼리 비교해 조건 효과를 판단한다.",
+  "costSummary": {
+    "defaultEnabled": {
+      "images": 64,
+      "creditsPerImage": 2.0,
+      "totalCredits": 128.0,
+      "usdEquivalentAt003": 0.384
+    },
+    "allVariantsIncludingDisabled": {
+      "images": 88,
+      "creditsPerImage": 2.0,
+      "totalCredits": 176.0,
+      "usdEquivalentAt003": 0.528
+    },
+    "disabledOnly": {
+      "images": 24,
+      "creditsPerImage": 2.0,
+      "totalCredits": 48.0,
+      "usdEquivalentAt003": 0.144
+    },
+    "variantCounts": {
+      "dancer-A-male-minimal": 16,
+      "dancer-B-male-body": 16,
+      "dancer-C-male-ornament": 16,
+      "dancer-D-gender-unspecified": 16,
+      "dancer-ctrl-A": 6,
+      "dancer-ctrl-B": 6,
+      "dancer-ctrl-C": 6,
+      "dancer-ctrl-D": 6
+    },
+    "defaultEnabledVariantCount": 4,
+    "totalVariantCount": 8
+  },
+  "costProfiles": {
+    "full": {
+      "images": 64,
+      "creditsPerImage": 2.0,
+      "totalCredits": 128.0,
+      "usdEquivalentAt003": 0.384,
+      "variantCount": 4,
+      "variantImages": {
+        "dancer-A-male-minimal": 16,
+        "dancer-B-male-body": 16,
+        "dancer-C-male-ornament": 16,
+        "dancer-D-gender-unspecified": 16
+      }
+    },
+    "lean": {
+      "images": 32,
+      "creditsPerImage": 2.0,
+      "totalCredits": 64.0,
+      "usdEquivalentAt003": 0.192,
+      "variantCount": 4,
+      "variantImages": {
+        "dancer-A-male-minimal": 8,
+        "dancer-B-male-body": 8,
+        "dancer-C-male-ornament": 8,
+        "dancer-D-gender-unspecified": 8
+      }
+    },
+    "fullAllIncludingDisabled": {
+      "images": 88,
+      "creditsPerImage": 2.0,
+      "totalCredits": 176.0,
+      "usdEquivalentAt003": 0.528,
+      "variantCount": 8,
+      "variantImages": {
+        "dancer-A-male-minimal": 16,
+        "dancer-B-male-body": 16,
+        "dancer-C-male-ornament": 16,
+        "dancer-D-gender-unspecified": 16,
+        "dancer-ctrl-A": 6,
+        "dancer-ctrl-B": 6,
+        "dancer-ctrl-C": 6,
+        "dancer-ctrl-D": 6
+      }
+    },
+    "leanAllIncludingDisabled": {
+      "images": 56,
+      "creditsPerImage": 2.0,
+      "totalCredits": 112.0,
+      "usdEquivalentAt003": 0.336,
+      "variantCount": 8,
+      "variantImages": {
+        "dancer-A-male-minimal": 8,
+        "dancer-B-male-body": 8,
+        "dancer-C-male-ornament": 8,
+        "dancer-D-gender-unspecified": 8,
+        "dancer-ctrl-A": 6,
+        "dancer-ctrl-B": 6,
+        "dancer-ctrl-C": 6,
+        "dancer-ctrl-D": 6
+      }
+    }
+  },
+  "costProfileDefinitions": {
+    "full": "enabledByDefault=true인 variant 전부 × 각 variant의 전체 seeds(기본 4개) × 전체 loraStrengths",
+    "lean": "enabledByDefault=true인 variant 전부 × 각 variant seeds의 앞 2개 × 전체 loraStrengths (가면 무용수는 강도 4단계 전부 유지)",
+    "disabledVariantsNote": "enabledByDefault=false인 variant(가면 무용수 controlled 트랙·주택·Ohi-garun·구슬 테두리)는 full·lean 모두에 포함하지 않는다."
+  }
+}

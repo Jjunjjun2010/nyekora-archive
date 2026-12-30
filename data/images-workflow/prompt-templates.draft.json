@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "0.1.0-draft",
+  "generatedAt": "2026-12-29",
+  "draftStatus": "unreviewed-draft",
+  "titleKo": "프롬프트 템플릿(범주 5종)",
+  "parameterSchema": {
+    "triggerMode": {
+      "enum": [
+        "nyekora",
+        "nyekora_style"
+      ],
+      "default": "nyekora",
+      "noteKo": "사용자 지정값 nyekora 기본. 실측 후 확정(캡션 학습값은 nyekora_style)."
+    },
+    "loraStrength": {
+      "enum": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "default": 0.9,
+      "noteKo": "0 = LoRA 미적용 기준선. 강도 변경 시 프롬프트 문자열·설정 불변, weight만 변경."
+    },
+    "genderInference": {
+      "enum": [
+        "explicit",
+        "neutral",
+        "ask"
+      ],
+      "default": "neutral",
+      "appliesTo": [
+        "person",
+        "scene"
+      ],
+      "noteKo": "성별 자동 추론은 프롬프트가 아니라 별도 UX 설정. explicit은 Canon/Proposal 뒷받침 있는 복식 항목 사용 시만."
+    },
+    "seeds": {
+      "default": [
+        11023,
+        11024,
+        11025,
+        11026
+      ]
+    },
+    "generationSettingsRef": "defaultGenerationSettings"
+  },
+  "defaultGenerationSettings": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 4.0,
+    "sampler": "Euler",
+    "scheduler": "simple",
+    "hiresFixEnabled": false,
+    "upscalerEnabled": false,
+    "adetailerEnabled": false,
+    "guidanceEmbedDistilledOnly": "해당 없음 (Base 모델 사용, CFG>1에서 negative prompt 작동)"
+  },
+  "defaultSettingsBasisKo": [
+    "ai-toolkit FLUX.2-klein-9B Base LoRA 추론 기본값: sample_steps=25, guidance_scale=4.0, guidance_scale>1.0일 때 negative_prompt 사용(ai-toolkit 문서).",
+    "TensorArt의 FLUX_2_KLEIN_9B_BASE용 LoRA 권장 설정 예시: \"9B BASE: 20-30 steps, cfg 4-6, Euler + simple\" / \"9B DISTILLED: 4-10 steps, cfg 1-1.5\" (Tensor.Art Klein 9B 계열 LoRA 모델 페이지들의 공통 권장 표기).",
+    "TAMS 과금 공식상 steps 21~25는 CEIL(STEPS/5)=5로 모두 같은 크레딧(장당 2.0)이므로, 21~24 steps는 비용 절약 효과가 없고 25 steps가 같은 비용 구간의 상한이다.",
+    "비용을 더 줄이려면 20 steps(장당 1.6 크레딧)를 택할 수 있으나, 한 번 시작한 비교 묶음 안에서는 steps를 절대 바꾸지 않는다.",
+    "LoRA 헤더의 ss_guidance_scale=1.0을 추론 CFG 1.0으로 오적용하면 비증류 Base 모델에서 네거티브 프롬프트가 무시되고 프롬프트 충실도가 떨어질 수 있으므로 쓰지 않는다."
+  ],
+  "assemblyRuleKo": "프롬프트 = [트리거] + [대상 핵심 조각] + [팔레트/재료] + [부위별 구체 조각] + [소품/근거 항목 조각] + [구도·시점 지시(directive)] 순으로 연결. 같은 범주 요소가 중복되면 문구 단위로 중복 제거.",
+  "negativeAssemblyRuleKo": "negativePrompt = 범주별 기본 네거티브(텍스트/UI·화질·인물 핸드/핸드 아나토미·타 문화권 복식/건축·인물의 신령 오염 토큰) + 선택한 모든 elementIds의 canon-image-map elementsCatalog.negativeAdd 항목을 쉼표 기준으로 중복 제거해 병합한 것. 예시(exampleResolved)도 이 규칙을 적용했다.",
+  "excludeTokensFromPrompts": [
+    {
+      "tokens": [
+        "fairy",
+        "nature spirit",
+        "wind spirit",
+        "ethereal"
+      ],
+      "reasonKo": "신령 무용수는 Canon 근거 없음. 인물 프롬프트 제외, 네거티브에만 사용 가능."
+    },
+    {
+      "tokens": [
+        "lamia",
+        "monster girl",
+        "scales",
+        "multiple heads",
+        "black sclera"
+      ],
+      "reasonKo": "나가/종족 신체 형상 미정(Caption-only). Canon 조각에 넣지 않는다."
+    },
+    {
+      "tokens": [
+        "korean text",
+        "english text",
+        "speech bubble",
+        "character sheet",
+        "reference sheet",
+        "annotations"
+      ],
+      "reasonKo": "텍스트·UI 아티팩트. 네거티브로만 차단."
+    },
+    {
+      "tokens": [
+        "kendo",
+        "east asian martial arts",
+        "indian style",
+        "east asian architecture",
+        "angkor wat inspired",
+        "wayang",
+        "fine art parody"
+      ],
+      "reasonKo": "외부 문화명·패러디. 프롬프트 본문에 실명 사용 금지(네거티브 참조는 허용)."
+    }
+  ],
+  "templates": [
+    {
+      "templateId": "tp-architecture",
+      "phase": 1,
+      "category": "architecture",
+      "coreElementPool": [
+        "arch-common-axes-base",
+        "arch-common-palette-motifs",
+        "arch-common-garden-pond",
+        "arch-harat-massing",
+        "arch-harat-tower-geometry",
+        "arch-harat-naga-pair",
+        "arch-harat-lotus-entry",
+        "arch-welora-massing",
+        "arch-welora-timber-exterior",
+        "house-stilt-proposal"
+      ],
+      "compositionElement": "shot-arch-single-exterior",
+      "noteKo": "scene 통과 전 단독 테스트. 원형화·나가 수량·타 문화 지붕 양식을 failureTags로 기록."
+    },
+    {
+      "templateId": "tp-item",
+      "phase": 1,
+      "category": "item",
+      "coreElementPool": [
+        "crown-royal-canon",
+        "trident-king-gold-canon",
+        "wataha-fish-spear-proposal",
+        "instr-surala-wood",
+        "instr-sutari-metal",
+        "instr-temaru-flute",
+        "instr-moka-garun-drum",
+        "instr-takataka-clappers",
+        "instr-kunga-gong",
+        "instr-ohi-garun-lowwind",
+        "fan-cloud-hand-caption-only"
+      ],
+      "compositionElement": "shot-object-single-isolated",
+      "noteKo": "단독 대상 우선. fan은 caption-only."
+    },
+    {
+      "templateId": "tp-pattern",
+      "phase": 1,
+      "category": "pattern",
+      "coreElementPool": [
+        "motif-sena-bula-sheet",
+        "motif-lotus-sheet",
+        "motif-naga-sheet",
+        "motif-bead-border-proposal"
+      ],
+      "compositionElement": "shot-pattern-flat-sheet",
+      "noteKo": "bead-border는 Proposal, 기본 비활성."
+    },
+    {
+      "templateId": "tp-person",
+      "phase": 1,
+      "category": "person",
+      "coreElementPool": [
+        "female-commoner-daily-canon",
+        "male-sarong-short-canon",
+        "male-sarong-long-noble",
+        "female-noble-long-skirt",
+        "crown-royal-canon",
+        "trident-king-gold-canon",
+        "dancer-formal-costume-proposal",
+        "genderless-outfit-proposal",
+        "male-bare-torso",
+        "male-diagonal-shoulder-cloth",
+        "female-diagonal-drape",
+        "female-flower-bun-hair",
+        "male-headband-commoner",
+        "male-headband-noble",
+        "jewelry-male-canon",
+        "female-jewelry-canon",
+        "male-belt-sandals",
+        "female-cloth-palette",
+        "male-cloth-palette",
+        "color-identity-palette"
+      ],
+      "compositionElement": "shot-solo-full-front-plain",
+      "noteKo": "어깨천 생략(평민 여) 등 \"없음\" 조항은 긍정문 제거가 아니라 네거티브로 처리."
+    },
+    {
+      "templateId": "tp-scene",
+      "phase": 2,
+      "category": "scene",
+      "coreElementPool": [],
+      "compositionElement": null,
+      "noteKo": "단독 범주들이 통과한 뒤에만 구성. 이 파일에서는 조합 예시를 만들지 않는다."
+    }
+  ],
+  "exampleResolved": {
+    "templateId": "tp-person",
+    "exampleLabelKo": "평민 여성(기본 예시)",
+    "triggerModeForExample": "nyekora",
+    "elementIds": [
+      "shot-solo-full-front-plain",
+      "female-commoner-daily-canon",
+      "female-jewelry-canon",
+      "female-cloth-palette"
+    ],
+    "infoGrade": "canon",
+    "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+    "resolvedPrompts": {
+      "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details"
+    },
+    "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background, diagonal shoulder cloth, diagonal shoulder sash, long train skirt, heavy layered ceremonial overskirt",
+    "promptSha256ByMode": {
+      "nyekora": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+      "nyekora_style": "46bea9557a0905b3aa825ccdb1c589a69f42160dd64d8a99abb7cbb27fba5293"
+    }
+  }
+}

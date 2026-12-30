@@ -1,0 +1,102 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "FLUX.2-Klein-Base - 9B.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "lora_name": "기존 로라.safetensors",
+      "strength_model": 0,
+      "strength_clip": 0,
+      "model": [
+        "1",
+        0
+      ],
+      "clip": [
+        "1",
+        1
+      ]
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "clip": [
+        "2",
+        1
+      ]
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background, diagonal shoulder cloth, diagonal shoulder sash, long train skirt, heavy layered ceremonial overskirt",
+      "clip": [
+        "2",
+        1
+      ]
+    }
+  },
+  "5": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    }
+  },
+  "6": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": 11023,
+      "steps": 25,
+      "cfg": 4.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0,
+      "model": [
+        "2",
+        0
+      ],
+      "positive": [
+        "3",
+        0
+      ],
+      "negative": [
+        "4",
+        0
+      ],
+      "latent_image": [
+        "5",
+        0
+      ]
+    }
+  },
+  "7": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "6",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ]
+    }
+  },
+  "8": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "7",
+        0
+      ],
+      "filename_prefix": "nyekora-logs/person/notrigger-woman-commoner__s0__seed11023"
+    }
+  }
+}

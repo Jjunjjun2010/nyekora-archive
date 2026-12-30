@@ -15,9 +15,13 @@ export const DEFAULT_OLLAMA_MODEL = "glm-5.3-flash";
 
 export type OllamaRole = "system" | "user" | "assistant";
 
+export type OllamaContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 export type OllamaMessage = {
   role: OllamaRole;
-  content: string;
+  content: string | OllamaContentPart[];
 };
 
 export type OllamaChatOptions = {

@@ -1,0 +1,559 @@
+{
+  "testId": "test-matrix.trigger-check",
+  "draftStatus": "unreviewed-draft",
+  "schemaVersion": "0.1.0-draft",
+  "generatedAt": "2026-12-29",
+  "titleKo": "트리거 문구·순수 기준선 비교",
+  "category": "mixed",
+  "purposeKo": "nyekora vs nyekora_style 트리거 문구 차이와 LoRA=0 순수 기준선을 같은 시드로 비교한다(3 대상).",
+  "loraFile": "C:\\Users\\user\\Downloads\\기존 로라.safetensors",
+  "checkpointRequirement": {
+    "name": "FLUX.2-Klein-Base - 9B",
+    "tensorArtModelId": "954688092487332680",
+    "url": "https://tensor.art/models/954688092487332680",
+    "baseTypeTag": "FLUX_2_KLEIN_9B_BASE",
+    "checkpointFamilyGroup": "FLUX.2 Klein 9B Base (non-distilled)",
+    "distinctionWarningKo": "FLUX.2 Klein 9B에는 Base(비증류, FLUX_2_KLEIN_9B_BASE)와 Distilled(4스텝 증류, 4~10 steps / cfg 1~1.5 권장)가 따로 있다. 이 LoRA는 ss_sd_model_name=flux-2-klein-base-9b.safetensors, base version=flux_2_klein_9b로 Base에서 학습됐으므로 1순위는 Base 계열이다. 4스텝 Distilled 체크포인트나 Klein 4B, FLUX.1, SDXL/SD1.5에 얹어 강도만 바꾼 비교는 무효(invalid-incompatible-base)로 처리한다."
+  },
+  "defaultGenerationSettings": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 4.0,
+    "sampler": "Euler",
+    "scheduler": "simple",
+    "hiresFixEnabled": false,
+    "upscalerEnabled": false,
+    "adetailerEnabled": false,
+    "guidanceEmbedDistilledOnly": "해당 없음 (Base 모델 사용, CFG>1에서 negative prompt 작동)"
+  },
+  "triggerModeDefault": "nyekora",
+  "triggerModeOptions": [
+    "nyekora",
+    "nyekora_style"
+  ],
+  "triggerPolicy": "각 variant는 resolvedPrompts[triggerMode](triggerMode가 none인 기준선 variant는 promptUsed)를 통째로 쓴다. 강도 비교 묶음(sweepGroupId가 같은 그룹) 안에서는 loraStrength만 0 / 0.8 / 0.9 / 1.0으로 바꾸고, 프롬프트 문자열·네거티브·시드·steps·CFG·샘플러·해상도는 그대로 고정한다. loraStrength=0에서도 프롬프트는 바꾸지 않는 것이 기본(keep-trigger-in-prompt)이다. strip-trigger-at-zero(강도 0일 때 트리거만 삭제)는 프롬프트가 바뀌므로 같은 sweepGroupId에 섞지 말고 별도 그룹으로만 기록하는 대안이다.",
+  "zeroStrengthPromptPolicy": {
+    "default": "keep-trigger-in-prompt",
+    "alternatives": {
+      "strip-trigger-at-zero": "강도 0일 때 프롬프트 앞 트리거 문자염만 제거하는 대안. 강도 0에서 프롬프트 문자열이 달라지므로 같은 묶음 내 강도 효과 비교가 섞이지 않게 별도 sweepGroupId를 부여해야 한다."
+    }
+  },
+  "loraStrengthControlNoteKo": "이 LoRA는 별도 CLIP/텍스트 인코더 텐서 없이 DiT 내부 lora_unet_* 모듈 112개에만 걸려 있다. TensorArt UI에서 LoRA weight(모델 강도) 하나만 0 / 0.8 / 0.9 / 1.0으로 바꾸고 나머지 설정은 고정한다. LoRA 가중치 0과 동일하게 LoRA를 목록에서 끈 상태도 strength=0 기준선으로 기록하되 같은 묶음 내 방식을 통일한다.",
+  "seedPairingRuleKo": "같은 seeds 배열(기본 11023, 11024, 11025, 11026)을 모든 loraStrength 조건에 동일하게 적용해 짝지어 비교한다.",
+  "compatibilityGateKo": "체크포인트 base 타입이 FLUX_2_KLEIN_9B_BASE(FLUX.2 Klein 9B Base 비증류 계열)인지 먼저 확인한다. 비호환이면 생성해도 결과 compatibilityStatus를 invalid-incompatible-base로 기록하고 평균 점수 집계에서 제외한다.",
+  "matrixSpec": {
+    "expansionRuleKo": "각 variant마다 len(loraStrengths) × len(seeds) 장을 생성한다. 기본 비용 합계는 enabledByDefault=true인 variant만 센다."
+  },
+  "triggerModesCompared": [
+    "nyekora",
+    "nyekora_style",
+    "none"
+  ],
+  "triggerCheckNoteKo": "캡션 학습값과 사용자 지정값(nyekora)이 다르다. 두 문구 모두 @0.9에서 비교하고, 결과가 비슷하면 사용자 지정값을 기본으로 확정한다. 최종 확정은 사용자 확인 후 status-ladder로 기록한다.",
+  "variants": [
+    {
+      "variantId": "trigger-woman-commoner-nyekora",
+      "labelKo": "트리거: nyekora @0.9",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "female-commoner-daily-canon",
+        "female-jewelry-canon",
+        "female-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-female"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-female": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background, diagonal shoulder cloth, diagonal shoulder sash, long train skirt, heavy layered ceremonial overskirt",
+      "promptSha256ByMode": {
+        "nyekora": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+        "nyekora_style": "46bea9557a0905b3aa825ccdb1c589a69f42160dd64d8a99abb7cbb27fba5293"
+      },
+      "loraStrengths": [
+        0.9
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-woman-commoner",
+      "triggerIncluded": true,
+      "prompt": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "promptSha256": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+      "promptSha256Used": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+      "sweepGroupId": "trigger-woman-commoner-nyekora@trigger=nyekora"
+    },
+    {
+      "variantId": "trigger-woman-commoner-nyekora_style",
+      "labelKo": "트리거: nyekora_style @0.9",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "female-commoner-daily-canon",
+        "female-jewelry-canon",
+        "female-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-female"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-female": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+        "nyekora_style": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background, diagonal shoulder cloth, diagonal shoulder sash, long train skirt, heavy layered ceremonial overskirt",
+      "promptSha256ByMode": {
+        "nyekora": "cda65e69544516e2a02d4fe1ef6852cea1dcfc71b775e7bb9d08f41a0073314d",
+        "nyekora_style": "46bea9557a0905b3aa825ccdb1c589a69f42160dd64d8a99abb7cbb27fba5293"
+      },
+      "loraStrengths": [
+        0.9
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora_style",
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-woman-commoner",
+      "triggerIncluded": true,
+      "prompt": "nyekora_style, one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "promptSha256": "46bea9557a0905b3aa825ccdb1c589a69f42160dd64d8a99abb7cbb27fba5293",
+      "promptSha256Used": "46bea9557a0905b3aa825ccdb1c589a69f42160dd64d8a99abb7cbb27fba5293",
+      "sweepGroupId": "trigger-woman-commoner-nyekora_style@trigger=nyekora_style"
+    },
+    {
+      "variantId": "notrigger-woman-commoner",
+      "labelKo": "트리거 없음(LoRA 미적용 기준선) @0",
+      "category": "person",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-solo-full-front-plain",
+        "female-commoner-daily-canon",
+        "female-jewelry-canon",
+        "female-cloth-palette"
+      ],
+      "relatedEntries": [
+        "cloth-female"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-female": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "promptUsed": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "prompt": "one person, solo, standing full body from head to toe, straight front view, calm upright posture, simple plain light background, clean readable silhouette, neat ivory crop top covering the chest, practical wrap skirt of moderate calf-length with clean overlapping folds and a simple waist tie, uncovered shoulders, metal earrings, a fine necklace, bracelets and anklets, metal armlets, decorative waist belt with small gemstone accents, teal and deep indigo woven skirt fabrics, gold-patterned decorative textile accents, ivory upper garment cloth, reddish-brown and gold secondary details",
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, japanese kimono, kendo uniform, japanese armor, hanbok, chinese hanfu, indian sari, european medieval plate armor, roman toga, modern suit, denim jeans, fairy, fairy wings, nature spirit, wind spirit, ethereal spirit glow, crowd, close-up portrait crop, back view, profile view, busy background, diagonal shoulder cloth, diagonal shoulder sash, long train skirt, heavy layered ceremonial overskirt",
+      "promptSha256": "f977d70685851c849618e39438530f1312bbf8e4ed92b854a06c19d358e49a2c",
+      "promptSha256Used": "f977d70685851c849618e39438530f1312bbf8e4ed92b854a06c19d358e49a2c",
+      "triggerMode": "none",
+      "triggerIncluded": false,
+      "loraStrengths": [
+        0
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-woman-commoner",
+      "sweepGroupId": "notrigger-woman-commoner@strength0",
+      "notesKo": "트리거 없는 프롬프트 + LoRA 강도 0. 체크포인트 순수 출력 기준선이다. 네거티브는 같은 대상의 trigger-* variant와 동일하다."
+    },
+    {
+      "variantId": "trigger-harat-temple-nyekora",
+      "labelKo": "트리거: nyekora @0.9",
+      "category": "architecture",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-arch-single-exterior",
+        "arch-common-axes-base",
+        "arch-harat-massing",
+        "arch-harat-naga-pair"
+      ],
+      "relatedEntries": [
+        "harat-square-axial-plan"
+      ],
+      "relatedEntryStatuses": {
+        "harat-square-axial-plan": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+        "nyekora_style": "nyekora_style, single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, japanese pagoda castle, korean hanok roof, chinese curved palace roof, indian shikhara tower, mughal onion dome, circular base building, round tower plan, modern skyscraper, glass curtain wall, european gothic cathedral, multiple different buildings collage, interior cutaway, city skyline, close-up of a single ornament only, circular stepped pyramid base, rounded rotunda building, asymmetrical crooked plan, four naga statues, multiple snakes along stairs, giant serpent towering over temple, freestanding dragon on roof peak",
+      "promptSha256ByMode": {
+        "nyekora": "065a2e542c228799099a0e7de5e593ebbf18ded794ce163c73c8ba2bab46211e",
+        "nyekora_style": "83a8dc6e2e725f1d48722e0281aa72424cf7a768fa47b9ebef259880dbfe2243"
+      },
+      "loraStrengths": [
+        0.9
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-harat-temple",
+      "triggerIncluded": true,
+      "prompt": "nyekora, single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+      "promptSha256": "065a2e542c228799099a0e7de5e593ebbf18ded794ce163c73c8ba2bab46211e",
+      "promptSha256Used": "065a2e542c228799099a0e7de5e593ebbf18ded794ce163c73c8ba2bab46211e",
+      "sweepGroupId": "trigger-harat-temple-nyekora@trigger=nyekora"
+    },
+    {
+      "variantId": "trigger-harat-temple-nyekora_style",
+      "labelKo": "트리거: nyekora_style @0.9",
+      "category": "architecture",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-arch-single-exterior",
+        "arch-common-axes-base",
+        "arch-harat-massing",
+        "arch-harat-naga-pair"
+      ],
+      "relatedEntries": [
+        "harat-square-axial-plan"
+      ],
+      "relatedEntryStatuses": {
+        "harat-square-axial-plan": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+        "nyekora_style": "nyekora_style, single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, japanese pagoda castle, korean hanok roof, chinese curved palace roof, indian shikhara tower, mughal onion dome, circular base building, round tower plan, modern skyscraper, glass curtain wall, european gothic cathedral, multiple different buildings collage, interior cutaway, city skyline, close-up of a single ornament only, circular stepped pyramid base, rounded rotunda building, asymmetrical crooked plan, four naga statues, multiple snakes along stairs, giant serpent towering over temple, freestanding dragon on roof peak",
+      "promptSha256ByMode": {
+        "nyekora": "065a2e542c228799099a0e7de5e593ebbf18ded794ce163c73c8ba2bab46211e",
+        "nyekora_style": "83a8dc6e2e725f1d48722e0281aa72424cf7a768fa47b9ebef259880dbfe2243"
+      },
+      "loraStrengths": [
+        0.9
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora_style",
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-harat-temple",
+      "triggerIncluded": true,
+      "prompt": "nyekora_style, single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+      "promptSha256": "83a8dc6e2e725f1d48722e0281aa72424cf7a768fa47b9ebef259880dbfe2243",
+      "promptSha256Used": "83a8dc6e2e725f1d48722e0281aa72424cf7a768fa47b9ebef259880dbfe2243",
+      "sweepGroupId": "trigger-harat-temple-nyekora_style@trigger=nyekora_style"
+    },
+    {
+      "variantId": "notrigger-harat-temple",
+      "labelKo": "트리거 없음(LoRA 미적용 기준선) @0",
+      "category": "architecture",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-arch-single-exterior",
+        "arch-common-axes-base",
+        "arch-harat-massing",
+        "arch-harat-naga-pair"
+      ],
+      "relatedEntries": [
+        "harat-square-axial-plan"
+      ],
+      "relatedEntryStatuses": {
+        "harat-square-axial-plan": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+      "promptUsed": "single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+      "prompt": "single architectural building complex as the sole focus, eye-level wide establishing exterior view from straight ahead along the main axis, full structure visible from base to summit, uncluttered composition, square-based stepped platform architecture organized on a strong straight central axis with strict bilateral left-right symmetry, straight axial approach, harmonious combination of natural stone masonry and timber structure, Harat temple sanctuary complex standing on a broad square stepped base, one dominant tallest central sanctuary, several smaller subordinate towers clustered around the center, wide straight monumental staircase leading to the entrance, surrounding covered galleries, multiple receding tiers narrowing toward ornate spires, one symmetrical pair of naga sculptures forming the left and right balustrades of the main entrance staircase, exactly two naga guardian figures flanking the stairs, sculpted forms flowing continuously from the stone railings, protective decorative carving subordinate in size to the sanctuary",
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, japanese pagoda castle, korean hanok roof, chinese curved palace roof, indian shikhara tower, mughal onion dome, circular base building, round tower plan, modern skyscraper, glass curtain wall, european gothic cathedral, multiple different buildings collage, interior cutaway, city skyline, close-up of a single ornament only, circular stepped pyramid base, rounded rotunda building, asymmetrical crooked plan, four naga statues, multiple snakes along stairs, giant serpent towering over temple, freestanding dragon on roof peak",
+      "promptSha256": "6e8fd5c37ce7840d2b2fc5eeaa6c8befe54ce63deae619516222899a0a313cf8",
+      "promptSha256Used": "6e8fd5c37ce7840d2b2fc5eeaa6c8befe54ce63deae619516222899a0a313cf8",
+      "triggerMode": "none",
+      "triggerIncluded": false,
+      "loraStrengths": [
+        0
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-harat-temple",
+      "sweepGroupId": "notrigger-harat-temple@strength0",
+      "notesKo": "트리거 없는 프롬프트 + LoRA 강도 0. 체크포인트 순수 출력 기준선이다. 네거티브는 같은 대상의 trigger-* variant와 동일하다."
+    },
+    {
+      "variantId": "trigger-surala-nyekora",
+      "labelKo": "트리거: nyekora @0.9",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-surala-wood"
+      ],
+      "relatedEntries": [
+        "surala-wood-bars"
+      ],
+      "relatedEntryStatuses": {
+        "surala-wood-bars": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, metal bars, steel keys, piano keyboard, modern synthesizer, musician standing in front",
+      "promptSha256ByMode": {
+        "nyekora": "1d218f8fa71a3ecf85fffeccda0ae8d96d6e45fcad006f0afae97ce04a142d04",
+        "nyekora_style": "f6e8cfaf2846a206f39be354a7343f0f21298cf1a846365436c1bd095aac216c"
+      },
+      "loraStrengths": [
+        0.9
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-surala",
+      "triggerIncluded": true,
+      "prompt": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "promptSha256": "1d218f8fa71a3ecf85fffeccda0ae8d96d6e45fcad006f0afae97ce04a142d04",
+      "promptSha256Used": "1d218f8fa71a3ecf85fffeccda0ae8d96d6e45fcad006f0afae97ce04a142d04",
+      "sweepGroupId": "trigger-surala-nyekora@trigger=nyekora"
+    },
+    {
+      "variantId": "trigger-surala-nyekora_style",
+      "labelKo": "트리거: nyekora_style @0.9",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-surala-wood"
+      ],
+      "relatedEntries": [
+        "surala-wood-bars"
+      ],
+      "relatedEntryStatuses": {
+        "surala-wood-bars": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+        "nyekora_style": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, metal bars, steel keys, piano keyboard, modern synthesizer, musician standing in front",
+      "promptSha256ByMode": {
+        "nyekora": "1d218f8fa71a3ecf85fffeccda0ae8d96d6e45fcad006f0afae97ce04a142d04",
+        "nyekora_style": "f6e8cfaf2846a206f39be354a7343f0f21298cf1a846365436c1bd095aac216c"
+      },
+      "loraStrengths": [
+        0.9
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora_style",
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-surala",
+      "triggerIncluded": true,
+      "prompt": "nyekora_style, a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "promptSha256": "f6e8cfaf2846a206f39be354a7343f0f21298cf1a846365436c1bd095aac216c",
+      "promptSha256Used": "f6e8cfaf2846a206f39be354a7343f0f21298cf1a846365436c1bd095aac216c",
+      "sweepGroupId": "trigger-surala-nyekora_style@trigger=nyekora_style"
+    },
+    {
+      "variantId": "notrigger-surala",
+      "labelKo": "트리거 없음(LoRA 미적용 기준선) @0",
+      "category": "item",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-object-single-isolated",
+        "instr-surala-wood"
+      ],
+      "relatedEntries": [
+        "surala-wood-bars"
+      ],
+      "relatedEntryStatuses": {
+        "surala-wood-bars": "Canon"
+      },
+      "contextEntryIds": [],
+      "promptBody": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "promptUsed": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "prompt": "a single isolated object centered in frame, clear three-quarter product view, entire object visible within frame margins, simple plain light background, uncluttered presentation, Surala, a wooden bar xylophone instrument with tuned wooden bars arranged in a gentle curved row, played by striking with beaters, crafted natural wood frame and warm polished wood tones, compact ceremonial instrument",
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, extra limbs, extra arms, extra legs, extra fingers, fused fingers, missing fingers, deformed hands, bad anatomy, disfigured body, duplicate person, two people, two objects, multiple items collection, hand holding object, person, metal bars, steel keys, piano keyboard, modern synthesizer, musician standing in front",
+      "promptSha256": "92c613c9fa764c6fd29915b445840716b3dd323f74c4bfb311db0f3fae2c43c1",
+      "promptSha256Used": "92c613c9fa764c6fd29915b445840716b3dd323f74c4bfb311db0f3fae2c43c1",
+      "triggerMode": "none",
+      "triggerIncluded": false,
+      "loraStrengths": [
+        0
+      ],
+      "seeds": [
+        11023,
+        11024
+      ],
+      "metaTags": [],
+      "canonFeedbackForbidden": false,
+      "triggerComparisonGroupId": "trigger-compare-surala",
+      "sweepGroupId": "notrigger-surala@strength0",
+      "notesKo": "트리거 없는 프롬프트 + LoRA 강도 0. 체크포인트 순수 출력 기준선이다. 네거티브는 같은 대상의 trigger-* variant와 동일하다."
+    }
+  ],
+  "matrixGroupNoteKo": "trigger-check는 목적이 트리거 문구 비교이므로 triggerComparisonGroupId로 3개씩 묶는다. 두 트리거 variant(nyekora / nyekora_style)는 강도 0.9·같은 시드·같은 네거티브에서 프롬프트의 트리거 접두어만 다르고, notrigger variant는 트리거 없음·LoRA 0 기준선이다.",
+  "costSummary": {
+    "defaultEnabled": {
+      "images": 18,
+      "creditsPerImage": 2.0,
+      "totalCredits": 36.0,
+      "usdEquivalentAt003": 0.108
+    },
+    "allVariantsIncludingDisabled": {
+      "images": 18,
+      "creditsPerImage": 2.0,
+      "totalCredits": 36.0,
+      "usdEquivalentAt003": 0.108
+    },
+    "disabledOnly": {
+      "images": 0,
+      "creditsPerImage": 2.0,
+      "totalCredits": 0.0,
+      "usdEquivalentAt003": 0.0
+    },
+    "variantCounts": {
+      "trigger-woman-commoner-nyekora": 2,
+      "trigger-woman-commoner-nyekora_style": 2,
+      "notrigger-woman-commoner": 2,
+      "trigger-harat-temple-nyekora": 2,
+      "trigger-harat-temple-nyekora_style": 2,
+      "notrigger-harat-temple": 2,
+      "trigger-surala-nyekora": 2,
+      "trigger-surala-nyekora_style": 2,
+      "notrigger-surala": 2
+    },
+    "defaultEnabledVariantCount": 9,
+    "totalVariantCount": 9
+  },
+  "costProfiles": {
+    "full": {
+      "images": 18,
+      "creditsPerImage": 2.0,
+      "totalCredits": 36.0,
+      "usdEquivalentAt003": 0.108,
+      "variantCount": 9,
+      "variantImages": {
+        "trigger-woman-commoner-nyekora": 2,
+        "trigger-woman-commoner-nyekora_style": 2,
+        "notrigger-woman-commoner": 2,
+        "trigger-harat-temple-nyekora": 2,
+        "trigger-harat-temple-nyekora_style": 2,
+        "notrigger-harat-temple": 2,
+        "trigger-surala-nyekora": 2,
+        "trigger-surala-nyekora_style": 2,
+        "notrigger-surala": 2
+      }
+    },
+    "lean": {
+      "images": 18,
+      "creditsPerImage": 2.0,
+      "totalCredits": 36.0,
+      "usdEquivalentAt003": 0.108,
+      "variantCount": 9,
+      "variantImages": {
+        "trigger-woman-commoner-nyekora": 2,
+        "trigger-woman-commoner-nyekora_style": 2,
+        "notrigger-woman-commoner": 2,
+        "trigger-harat-temple-nyekora": 2,
+        "trigger-harat-temple-nyekora_style": 2,
+        "notrigger-harat-temple": 2,
+        "trigger-surala-nyekora": 2,
+        "trigger-surala-nyekora_style": 2,
+        "notrigger-surala": 2
+      }
+    },
+    "fullAllIncludingDisabled": {
+      "images": 18,
+      "creditsPerImage": 2.0,
+      "totalCredits": 36.0,
+      "usdEquivalentAt003": 0.108,
+      "variantCount": 9,
+      "variantImages": {
+        "trigger-woman-commoner-nyekora": 2,
+        "trigger-woman-commoner-nyekora_style": 2,
+        "notrigger-woman-commoner": 2,
+        "trigger-harat-temple-nyekora": 2,
+        "trigger-harat-temple-nyekora_style": 2,
+        "notrigger-harat-temple": 2,
+        "trigger-surala-nyekora": 2,
+        "trigger-surala-nyekora_style": 2,
+        "notrigger-surala": 2
+      }
+    },
+    "leanAllIncludingDisabled": {
+      "images": 18,
+      "creditsPerImage": 2.0,
+      "totalCredits": 36.0,
+      "usdEquivalentAt003": 0.108,
+      "variantCount": 9,
+      "variantImages": {
+        "trigger-woman-commoner-nyekora": 2,
+        "trigger-woman-commoner-nyekora_style": 2,
+        "notrigger-woman-commoner": 2,
+        "trigger-harat-temple-nyekora": 2,
+        "trigger-harat-temple-nyekora_style": 2,
+        "notrigger-harat-temple": 2,
+        "trigger-surala-nyekora": 2,
+        "trigger-surala-nyekora_style": 2,
+        "notrigger-surala": 2
+      }
+    }
+  },
+  "costProfileDefinitions": {
+    "full": "enabledByDefault=true인 variant 전부 × 각 variant의 전체 seeds(기본 4개) × 전체 loraStrengths",
+    "lean": "enabledByDefault=true인 variant 전부 × 각 variant seeds의 앞 2개 × 전체 loraStrengths (가면 무용수는 강도 4단계 전부 유지)",
+    "disabledVariantsNote": "enabledByDefault=false인 variant(가면 무용수 controlled 트랙·주택·Ohi-garun·구슬 테두리)는 full·lean 모두에 포함하지 않는다."
+  }
+}

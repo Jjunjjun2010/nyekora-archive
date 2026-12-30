@@ -1,0 +1,336 @@
+{
+  "testId": "test-matrix.patterns",
+  "draftStatus": "unreviewed-draft",
+  "schemaVersion": "0.1.0-draft",
+  "generatedAt": "2026-12-29",
+  "titleKo": "Canon 문양 3종 단독 시트",
+  "category": "pattern",
+  "purposeKo": "Sena-bula·연꽃·나가 문양이 특정 문화 양식으로 새지 않고 반복 구조가 유지되는지 확인한다.",
+  "loraFile": "C:\\Users\\user\\Downloads\\기존 로라.safetensors",
+  "checkpointRequirement": {
+    "name": "FLUX.2-Klein-Base - 9B",
+    "tensorArtModelId": "954688092487332680",
+    "url": "https://tensor.art/models/954688092487332680",
+    "baseTypeTag": "FLUX_2_KLEIN_9B_BASE",
+    "checkpointFamilyGroup": "FLUX.2 Klein 9B Base (non-distilled)",
+    "distinctionWarningKo": "FLUX.2 Klein 9B에는 Base(비증류, FLUX_2_KLEIN_9B_BASE)와 Distilled(4스텝 증류, 4~10 steps / cfg 1~1.5 권장)가 따로 있다. 이 LoRA는 ss_sd_model_name=flux-2-klein-base-9b.safetensors, base version=flux_2_klein_9b로 Base에서 학습됐으므로 1순위는 Base 계열이다. 4스텝 Distilled 체크포인트나 Klein 4B, FLUX.1, SDXL/SD1.5에 얹어 강도만 바꾼 비교는 무효(invalid-incompatible-base)로 처리한다."
+  },
+  "defaultGenerationSettings": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 4.0,
+    "sampler": "Euler",
+    "scheduler": "simple",
+    "hiresFixEnabled": false,
+    "upscalerEnabled": false,
+    "adetailerEnabled": false,
+    "guidanceEmbedDistilledOnly": "해당 없음 (Base 모델 사용, CFG>1에서 negative prompt 작동)"
+  },
+  "triggerModeDefault": "nyekora",
+  "triggerModeOptions": [
+    "nyekora",
+    "nyekora_style"
+  ],
+  "triggerPolicy": "각 variant는 resolvedPrompts[triggerMode](triggerMode가 none인 기준선 variant는 promptUsed)를 통째로 쓴다. 강도 비교 묶음(sweepGroupId가 같은 그룹) 안에서는 loraStrength만 0 / 0.8 / 0.9 / 1.0으로 바꾸고, 프롬프트 문자열·네거티브·시드·steps·CFG·샘플러·해상도는 그대로 고정한다. loraStrength=0에서도 프롬프트는 바꾸지 않는 것이 기본(keep-trigger-in-prompt)이다. strip-trigger-at-zero(강도 0일 때 트리거만 삭제)는 프롬프트가 바뀌므로 같은 sweepGroupId에 섞지 말고 별도 그룹으로만 기록하는 대안이다.",
+  "zeroStrengthPromptPolicy": {
+    "default": "keep-trigger-in-prompt",
+    "alternatives": {
+      "strip-trigger-at-zero": "강도 0일 때 프롬프트 앞 트리거 문자염만 제거하는 대안. 강도 0에서 프롬프트 문자열이 달라지므로 같은 묶음 내 강도 효과 비교가 섞이지 않게 별도 sweepGroupId를 부여해야 한다."
+    }
+  },
+  "loraStrengthControlNoteKo": "이 LoRA는 별도 CLIP/텍스트 인코더 텐서 없이 DiT 내부 lora_unet_* 모듈 112개에만 걸려 있다. TensorArt UI에서 LoRA weight(모델 강도) 하나만 0 / 0.8 / 0.9 / 1.0으로 바꾸고 나머지 설정은 고정한다. LoRA 가중치 0과 동일하게 LoRA를 목록에서 끈 상태도 strength=0 기준선으로 기록하되 같은 묶음 내 방식을 통일한다.",
+  "seedPairingRuleKo": "같은 seeds 배열(기본 11023, 11024, 11025, 11026)을 모든 loraStrength 조건에 동일하게 적용해 짝지어 비교한다.",
+  "compatibilityGateKo": "체크포인트 base 타입이 FLUX_2_KLEIN_9B_BASE(FLUX.2 Klein 9B Base 비증류 계열)인지 먼저 확인한다. 비호환이면 생성해도 결과 compatibilityStatus를 invalid-incompatible-base로 기록하고 평균 점수 집계에서 제외한다.",
+  "matrixSpec": {
+    "expansionRuleKo": "각 variant마다 len(loraStrengths) × len(seeds) 장을 생성한다. 기본 비용 합계는 enabledByDefault=true인 variant만 센다."
+  },
+  "noteKo": "나가 문양은 \"문양(motif)\"으로만 제한. 용·뱀 생물 묘사(severe 태그 대상 아님, 별도 관리)와 분리.",
+  "variants": [
+    {
+      "variantId": "pattern-sena-bula",
+      "labelKo": "Sena-bula(구름·바람) 문양 시트",
+      "category": "pattern",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-pattern-flat-sheet",
+        "motif-sena-bula-sheet"
+      ],
+      "relatedEntries": [
+        "cloth-patterns"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-patterns": "Canon"
+      },
+      "contextEntryIds": [
+        "cloth-patterns"
+      ],
+      "promptBody": "single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat textile pattern design, Sena-bula motif of hopeful clouds and flowing wind, graceful scrolling cloud lines and breeze swirls repeating in an orderly rhythm, woven batik-like dyed texture on teal and deep indigo cloth with cream and fine gold accents, clean spacing between repeats",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat textile pattern design, Sena-bula motif of hopeful clouds and flowing wind, graceful scrolling cloud lines and breeze swirls repeating in an orderly rhythm, woven batik-like dyed texture on teal and deep indigo cloth with cream and fine gold accents, clean spacing between repeats",
+        "nyekora_style": "nyekora_style, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat textile pattern design, Sena-bula motif of hopeful clouds and flowing wind, graceful scrolling cloud lines and breeze swirls repeating in an orderly rhythm, woven batik-like dyed texture on teal and deep indigo cloth with cream and fine gold accents, clean spacing between repeats"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, person wearing cloth, room interior, perspective draped fabric fold shadow, border frame mockup, dragon head, animal head, scales, letters, geometric aztec pattern",
+      "promptSha256ByMode": {
+        "nyekora": "5c09eedcd2b3cf11c6e0bfb715546bce615845d841205b12374e70f428bb0da6",
+        "nyekora_style": "37f9d4dd394785a4c91f25f3a506cf5383994a3743fb36798acc7f078f6c11a0"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat textile pattern design, Sena-bula motif of hopeful clouds and flowing wind, graceful scrolling cloud lines and breeze swirls repeating in an orderly rhythm, woven batik-like dyed texture on teal and deep indigo cloth with cream and fine gold accents, clean spacing between repeats",
+      "promptSha256": "5c09eedcd2b3cf11c6e0bfb715546bce615845d841205b12374e70f428bb0da6",
+      "promptSha256Used": "5c09eedcd2b3cf11c6e0bfb715546bce615845d841205b12374e70f428bb0da6",
+      "sweepGroupId": "pattern-sena-bula@trigger=nyekora"
+    },
+    {
+      "variantId": "pattern-lotus",
+      "labelKo": "연꽃 문양 시트",
+      "category": "pattern",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-pattern-flat-sheet",
+        "motif-lotus-sheet"
+      ],
+      "relatedEntries": [
+        "cloth-patterns"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-patterns": "Canon"
+      },
+      "contextEntryIds": [
+        "cloth-patterns"
+      ],
+      "promptBody": "single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, stylized lotus blossom motif symbolizing purity and prosperity, symmetrical layered lotus petals arranged in a calm repeating rhythm, dyed and woven textile texture on deep indigo or cream cloth with gold and teal accents, clean spacing between repeats",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, stylized lotus blossom motif symbolizing purity and prosperity, symmetrical layered lotus petals arranged in a calm repeating rhythm, dyed and woven textile texture on deep indigo or cream cloth with gold and teal accents, clean spacing between repeats",
+        "nyekora_style": "nyekora_style, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, stylized lotus blossom motif symbolizing purity and prosperity, symmetrical layered lotus petals arranged in a calm repeating rhythm, dyed and woven textile texture on deep indigo or cream cloth with gold and teal accents, clean spacing between repeats"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, person wearing cloth, room interior, perspective draped fabric fold shadow, border frame mockup, chrysanthemum, peony bouquet, lotus pond landscape, insect",
+      "promptSha256ByMode": {
+        "nyekora": "8541e1205891fc93986f6e393c8e1858e7449c12c016b8fa405e392368d79ef1",
+        "nyekora_style": "2af62c84f40b0dae19fe2f7c8832736e8005bd4fcd13ab1776a9cef67585aa15"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, stylized lotus blossom motif symbolizing purity and prosperity, symmetrical layered lotus petals arranged in a calm repeating rhythm, dyed and woven textile texture on deep indigo or cream cloth with gold and teal accents, clean spacing between repeats",
+      "promptSha256": "8541e1205891fc93986f6e393c8e1858e7449c12c016b8fa405e392368d79ef1",
+      "promptSha256Used": "8541e1205891fc93986f6e393c8e1858e7449c12c016b8fa405e392368d79ef1",
+      "sweepGroupId": "pattern-lotus@trigger=nyekora"
+    },
+    {
+      "variantId": "pattern-naga",
+      "labelKo": "나가 문양 시트(동물 묘사 아님)",
+      "category": "pattern",
+      "enabledByDefault": true,
+      "infoGrade": "canon",
+      "elementIds": [
+        "shot-pattern-flat-sheet",
+        "motif-naga-sheet"
+      ],
+      "relatedEntries": [
+        "cloth-patterns"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-patterns": "Canon"
+      },
+      "contextEntryIds": [
+        "cloth-patterns"
+      ],
+      "promptBody": "single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, naga motif symbolizing protection and wisdom, stylized sinuous serpentine curvilinear line work simplified into rhythmic ornamental scrolls, suitable for textile embroidery and fine metal relief, gold line work and teal accents on deep indigo woven ground, repeating symmetric ornament layout",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, naga motif symbolizing protection and wisdom, stylized sinuous serpentine curvilinear line work simplified into rhythmic ornamental scrolls, suitable for textile embroidery and fine metal relief, gold line work and teal accents on deep indigo woven ground, repeating symmetric ornament layout",
+        "nyekora_style": "nyekora_style, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, naga motif symbolizing protection and wisdom, stylized sinuous serpentine curvilinear line work simplified into rhythmic ornamental scrolls, suitable for textile embroidery and fine metal relief, gold line work and teal accents on deep indigo woven ground, repeating symmetric ornament layout"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, person wearing cloth, room interior, perspective draped fabric fold shadow, border frame mockup, realistic snake body, dragon head with open jaws, fangs, multiple heads, monster face, scales texture photo",
+      "promptSha256ByMode": {
+        "nyekora": "715344c7b942dbe97730a56ad168f9362ad21fcd4a0b6b646c1d5b06bca20b17",
+        "nyekora_style": "d74aa20f789367a6260122c9171724053c55a8eb147d1ee7b880489e4ff71631"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, flat ornamental pattern design, naga motif symbolizing protection and wisdom, stylized sinuous serpentine curvilinear line work simplified into rhythmic ornamental scrolls, suitable for textile embroidery and fine metal relief, gold line work and teal accents on deep indigo woven ground, repeating symmetric ornament layout",
+      "promptSha256": "715344c7b942dbe97730a56ad168f9362ad21fcd4a0b6b646c1d5b06bca20b17",
+      "promptSha256Used": "715344c7b942dbe97730a56ad168f9362ad21fcd4a0b6b646c1d5b06bca20b17",
+      "sweepGroupId": "pattern-naga@trigger=nyekora"
+    },
+    {
+      "variantId": "pattern-bead-border",
+      "labelKo": "구슬 테두리 참고(비활성)",
+      "category": "pattern",
+      "enabledByDefault": false,
+      "infoGrade": "proposal-reference",
+      "elementIds": [
+        "shot-pattern-flat-sheet",
+        "motif-bead-border-proposal"
+      ],
+      "relatedEntries": [
+        "cloth-accessories"
+      ],
+      "relatedEntryStatuses": {
+        "cloth-accessories": "Proposal"
+      },
+      "contextEntryIds": [],
+      "promptBody": "single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, decorative border of small strung beads and tiny metal spacers arranged as a necklace-inspired trim, subtle turquoise and gold bead rhythm along a fabric edge",
+      "resolvedPrompts": {
+        "nyekora": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, decorative border of small strung beads and tiny metal spacers arranged as a necklace-inspired trim, subtle turquoise and gold bead rhythm along a fabric edge",
+        "nyekora_style": "nyekora_style, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, decorative border of small strung beads and tiny metal spacers arranged as a necklace-inspired trim, subtle turquoise and gold bead rhythm along a fabric edge"
+      },
+      "negativePrompt": "text, korean text, hangul, hanja, chinese characters, english text, latin letters, runes, calligraphy, typography, lettering, caption, annotation, watermark, logo, signature, speech bubble, poster layout, blurry, low quality, jpeg artifacts, person wearing cloth, room interior, perspective draped fabric fold shadow, border frame mockup",
+      "promptSha256ByMode": {
+        "nyekora": "8814fdd9d54c1ba6af0fe679f87b07d6245fcb9f7da6efe17b97bec74adf140b",
+        "nyekora_style": "b4ad3e77cf00a4854ca331e5e1ef055ae58e23847a1f03213d09290224b8fdb2"
+      },
+      "loraStrengths": [
+        0,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "seeds": [
+        11023,
+        11024,
+        11025,
+        11026
+      ],
+      "metaTags": [],
+      "disabledReasonKo": "Canon 문양 3종(Sena-bula·연꽃·나가)에 없는 항목. 원 초안의 구슬 테두리는 Proposal cloth-accessories 참조이므로 기본 비활성.",
+      "triggerMode": "nyekora",
+      "canonFeedbackForbidden": false,
+      "triggerIncluded": true,
+      "prompt": "nyekora, single flat ornamental textile pattern filling the square frame evenly, top-down orthographic view of fabric design, flat undistorted orthographic projection, sharp clean motif outlines, decorative border of small strung beads and tiny metal spacers arranged as a necklace-inspired trim, subtle turquoise and gold bead rhythm along a fabric edge",
+      "promptSha256": "8814fdd9d54c1ba6af0fe679f87b07d6245fcb9f7da6efe17b97bec74adf140b",
+      "promptSha256Used": "8814fdd9d54c1ba6af0fe679f87b07d6245fcb9f7da6efe17b97bec74adf140b",
+      "sweepGroupId": "pattern-bead-border@trigger=nyekora"
+    }
+  ],
+  "matrixGroupNoteKo": "같은 sweepGroupId(= variantId + triggerMode) 안에서는 loraStrength만 바뀌고 프롬프트 문자열·네거티브·steps·CFG·샘플러·해상도가 고정되며, seeds 배열을 모든 강도에 동일하게 적용해 짝 비교한다. A→B→C→D처럼 variantId가 다른 조건은 프롬프트 조건 자체를 바꾸는 단계 비교이므로 각 variant 자체의 강도 스윕 결과끼리 비교해 조건 효과를 판단한다.",
+  "costSummary": {
+    "defaultEnabled": {
+      "images": 48,
+      "creditsPerImage": 2.0,
+      "totalCredits": 96.0,
+      "usdEquivalentAt003": 0.288
+    },
+    "allVariantsIncludingDisabled": {
+      "images": 64,
+      "creditsPerImage": 2.0,
+      "totalCredits": 128.0,
+      "usdEquivalentAt003": 0.384
+    },
+    "disabledOnly": {
+      "images": 16,
+      "creditsPerImage": 2.0,
+      "totalCredits": 32.0,
+      "usdEquivalentAt003": 0.096
+    },
+    "variantCounts": {
+      "pattern-sena-bula": 16,
+      "pattern-lotus": 16,
+      "pattern-naga": 16,
+      "pattern-bead-border": 16
+    },
+    "defaultEnabledVariantCount": 3,
+    "totalVariantCount": 4
+  },
+  "costProfiles": {
+    "full": {
+      "images": 48,
+      "creditsPerImage": 2.0,
+      "totalCredits": 96.0,
+      "usdEquivalentAt003": 0.288,
+      "variantCount": 3,
+      "variantImages": {
+        "pattern-sena-bula": 16,
+        "pattern-lotus": 16,
+        "pattern-naga": 16
+      }
+    },
+    "lean": {
+      "images": 24,
+      "creditsPerImage": 2.0,
+      "totalCredits": 48.0,
+      "usdEquivalentAt003": 0.144,
+      "variantCount": 3,
+      "variantImages": {
+        "pattern-sena-bula": 8,
+        "pattern-lotus": 8,
+        "pattern-naga": 8
+      }
+    },
+    "fullAllIncludingDisabled": {
+      "images": 64,
+      "creditsPerImage": 2.0,
+      "totalCredits": 128.0,
+      "usdEquivalentAt003": 0.384,
+      "variantCount": 4,
+      "variantImages": {
+        "pattern-sena-bula": 16,
+        "pattern-lotus": 16,
+        "pattern-naga": 16,
+        "pattern-bead-border": 16
+      }
+    },
+    "leanAllIncludingDisabled": {
+      "images": 32,
+      "creditsPerImage": 2.0,
+      "totalCredits": 64.0,
+      "usdEquivalentAt003": 0.192,
+      "variantCount": 4,
+      "variantImages": {
+        "pattern-sena-bula": 8,
+        "pattern-lotus": 8,
+        "pattern-naga": 8,
+        "pattern-bead-border": 8
+      }
+    }
+  },
+  "costProfileDefinitions": {
+    "full": "enabledByDefault=true인 variant 전부 × 각 variant의 전체 seeds(기본 4개) × 전체 loraStrengths",
+    "lean": "enabledByDefault=true인 variant 전부 × 각 variant seeds의 앞 2개 × 전체 loraStrengths (가면 무용수는 강도 4단계 전부 유지)",
+    "disabledVariantsNote": "enabledByDefault=false인 variant(가면 무용수 controlled 트랙·주택·Ohi-garun·구슬 테두리)는 full·lean 모두에 포함하지 않는다."
+  }
+}

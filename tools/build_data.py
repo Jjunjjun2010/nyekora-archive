@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""data/*.json 기준 파일을 검사한 뒤 nyekora-data.js 와 priority-reference.js 를 다시 만든다.
+"""data/*.json 기준으로 일관성 검증한 뒤 nyekora-data.js 와 priority-reference.js 를 다시 만든다.
 
 사용법:
     python tools/build_data.py
@@ -8,9 +8,9 @@
 - data/entries.json   : 항목 배열 (id, t, c, s, v, claim, src, tags ...)
 - data/sources.json   : 출처 배열
 - data/categories.json: 분야(id, name, note)
-- data/priority-ref-*.json 이 있으면 priority-reference.js 도 갱신한다.
+- data/priority-ref-*.json → 우선순위 priority-reference.js 도 갱신한다.
 
-검사에서 문제가 생기면 파일을 바꾸지 않고 종료한다(중복 id 등).
+검증에서 문제가 생기면 파일을 바꾸지 않고 종료한다(중복 id 등).
 """
 import json, io, os, sys
 
@@ -28,6 +28,15 @@ def save(path, text):
 def j(o):
     return json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 
+ENTITY_TYPES = {"concept", "person", "place", "event", "item", "language", "organization"}
+IMPL_LEVELS = {"none", "visual", "rules", "simulation", "verified"}
+ERA_VALUES = {"pre", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "modern", "post", "unknown"}
+IMPORTANCE = {"core", "normal", "minor"}
+RELATION_TYPES = {"related", "prerequisite", "conflict", "uses", "mentions"}
+
+def is_nonempty_string(v):
+    return isinstance(v, str) and v.strip() != ""
+
 def main():
     entries = load("entries.json")
     sources = load("sources.json")
@@ -40,6 +49,12 @@ def main():
 
     problems = []
     seen = set()
+    entry_ids = set()
+    for e in entries:
+        eid = e.get("id")
+        if is_nonempty_string(eid):
+            entry_ids.add(eid)
+
     for e in entries:
         eid = e.get("id") or "(id 없음)"
         if eid == "(id 없음)":
@@ -64,8 +79,67 @@ def main():
         if not isinstance(e.get("tags"), list):
             problems.append(eid + ": tags는 배열")
 
+        # Optional metadata (P1-1). Validate only when present.
+        if "entityType" in e and e["entityType"] not in ENTITY_TYPES:
+            problems.append(eid + ": entityType 값이 올바르지 않음 " + str(e.get("entityType")))
+        if "impl" in e and e["impl"] not in IMPL_LEVELS:
+            problems.append(eid + ": impl 값이 올바르지 않음 " + str(e.get("impl")))
+        if "importance" in e and e["importance"] not in IMPORTANCE:
+            problems.append(eid + ": importance 값이 올바르지 않음 " + str(e.get("importance")))
+        if "era" in e:
+            era = e["era"]
+            if not isinstance(era, list):
+                problems.append(eid + ": era는 배열")
+            else:
+                seen_era = set()
+                for ev in era:
+                    if ev not in ERA_VALUES:
+                        problems.append(eid + ": era 값이 올바르지 않음 " + str(ev))
+                    if ev in seen_era:
+                        problems.append(eid + ": era 중복 " + str(ev))
+                    seen_era.add(ev)
+        if "aliases" in e:
+            aliases = e["aliases"]
+            if not isinstance(aliases, list):
+                problems.append(eid + ": aliases는 배열")
+            else:
+                seen_alias = set()
+                for a in aliases:
+                    if not is_nonempty_string(a):
+                        problems.append(eid + ": aliases 항목은 비어 있지 않은 문자열")
+                        continue
+                    key = a.strip()
+                    if key in seen_alias:
+                        problems.append(eid + ": aliases 중복 " + str(a))
+                    seen_alias.add(key)
+        if "relations" in e:
+            rels = e["relations"]
+            if not isinstance(rels, list):
+                problems.append(eid + ": relations는 배열")
+            else:
+                for i, r in enumerate(rels):
+                    if not isinstance(r, dict):
+                        problems.append(eid + ": relations[" + str(i) + "]는 객체")
+                        continue
+                    rtype = r.get("type")
+                    target = r.get("target")
+                    if rtype not in RELATION_TYPES:
+                        problems.append(eid + ": relations[" + str(i) + "].type 값이 올바르지 않음 " + str(rtype))
+                    if not is_nonempty_string(target):
+                        problems.append(eid + ": relations[" + str(i) + "].target이 비어 있음")
+                    else:
+                        if target == e.get("id"):
+                            problems.append(eid + ": relations[" + str(i) + "] 자기참조")
+                        elif target not in entry_ids:
+                            problems.append(eid + ": relations[" + str(i) + "].target이 존재하지 않는 id " + str(target))
+                    if "note" in r and not isinstance(r["note"], str):
+                        problems.append(eid + ": relations[" + str(i) + "].note는 문자열")
+                    extra = set(r.keys()) - {"type", "target", "note"}
+                    if extra:
+                        problems.append(eid + ": relations[" + str(i) + "] 알 수 없는 키 " + ",".join(sorted(extra)))
+
     if problems:
-        print("검사 실패 — 파일을 바꾸지 않고 종료합니다.")
+        print("검증 실패 — 파일을 바꾸지 않고 종료합니다.")
         for p in problems:
             print("  - " + p)
         sys.exit(1)
@@ -87,8 +161,8 @@ def main():
     if newest:
         ref = load(newest)
         save(os.path.join(ROOT, "priority-reference.js"),
-             "// 검토 우선순위 '정리 기준' 데이터 (" + str(ref.get("date", "")) + ") — priority-analyzer.js 의 #priority 화면 상단에 표시\n"
-             "// 원본: data/" + newest + " · 데이터를 바꾸려면 이 파일과 " + newest + " 을 함께 갱신\n"
+             "// 검토 우선순위 '정리 기준' 데이터 (" + str(ref.get("date", "")) + ") — priority-analyzer.js 의 #priority 화면 하단에 표시\n"
+             "// 원본: data/" + newest + " · 데이터가 바뀌면 이 파일도 " + newest + " 과 함께 갱신\n"
              "window.NYEKORA_PRIORITY_REF=" + j(ref) + ";\n")
         print("priority-reference.js 갱신 (" + newest + ")")
 
