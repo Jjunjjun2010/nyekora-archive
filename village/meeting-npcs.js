@@ -15,6 +15,8 @@
 
   var baseRuwata = {
     id: "ruwata",
+    archiveId: null,
+    villageOnly: { reason: "NPC 회의 시뮬레이션용 임시 인물 프로필. 기록관 인물(person) Canon 항목 없음" },
     name: "Ruwata",
     koName: "루와타",
     displayName: "Ruwata (루와타)",
@@ -37,6 +39,8 @@
     baseRuwata,
     {
       id: "meira",
+    archiveId: null,
+    villageOnly: { reason: "NPC 회의 시뮬레이션용 임시 인물 프로필. 기록관 인물(person) Canon 항목 없음" },
       name: "Meira",
       koName: "메이라",
       displayName: "Meira (메이라)",
@@ -56,6 +60,8 @@
     },
     {
       id: "tarun",
+    archiveId: null,
+    villageOnly: { reason: "NPC 회의 시뮬레이션용 임시 인물 프로필. 기록관 인물(person) Canon 항목 없음" },
       name: "Tarun",
       koName: "타룬",
       displayName: "Tarun (타룬)",
@@ -75,6 +81,8 @@
     },
     {
       id: "raweran",
+    archiveId: null,
+    villageOnly: { reason: "NPC 회의 시뮬레이션용 임시 인물 프로필. 기록관 인물(person) Canon 항목 없음" },
       name: "Raweran",
       koName: "라웨란",
       displayName: "Raweran (라웨란)",

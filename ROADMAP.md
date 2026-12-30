@@ -216,7 +216,7 @@ v1.0의 원칙을 모두 유지하고, 2026-12-28 진단에서 나온 원칙을 
 
 **목표:** 기록관과 마을이 같은 ID를 쓰고, 설정-구현 격차를 한 장면으로 수습한다.
 
-- **P2-1 마을 객체 레지스트리** `[미착수]`
+- **P2-1 마을 객체 레지스트리** `[진행 중 2026-12-30]` — `village/village-world.js` + `village/meeting-npcs.js`의 광장·건물·주택·지형·이동 경로·경작지·NPC 42객체 전부에 `archiveId` 또는 `villageOnly:{reason}` 부여 (기록관 연결 1건: building-harat → arch-harat-name, 나머지는 근거 링크를 사유에 명시). 나무·식물·장식 타입은 렌더링 자산으로 제외(객체 아님). 조회 헬퍼 `getRegistry()/getById()/getWorldObjectById()` 추가 (P2-2 배지에서 사용 예정)
   - `village-world.js`의 모든 건물·주택·지형·NPC·장소에 `archiveId` 또는 `villageOnly:{reason}` 부여. 예: `building-harat → arch-harat-name`, `npc-raweran → (인물 Proposal)`.
 - **P2-2 상태 배지 툴팁** `[미착수]`
   - 마을 클릭 정보에 Canon/Proposal/Unknown 배지과 근거 링크. Unknown이면 "미확정"으로 표시하고 AI·규칙이 임의로 채우지 않음.

@@ -57,6 +57,8 @@
         */
         {
           id: "mountain-range-north",
+          archiveId: null,
+          villageOnly: { reason: "마을 북쪽 산맥 시각 배치. 기록관 전용 지형 항목 없음(세계관 자연/지형은 일부 언급되나 이 객체 전용 아님)" },
           type: "mountain",
           layer: 0,
           elevation: "far",
@@ -77,6 +79,8 @@
         */
         {
           id: "hill-west",
+          archiveId: null,
+          villageOnly: { reason: "마을 서쪽 언덕 시각 배치. 전용 기록관 지형 항목 없음" },
           type: "hill",
           layer: 1,
           elevation: "high",
@@ -95,6 +99,8 @@
         */
         {
           id: "hill-east",
+          archiveId: null,
+          villageOnly: { reason: "마을 동쪽 언덕 시각 배치. 전용 기록관 지형 항목 없음" },
           type: "hill",
           layer: 1,
           elevation: "high",
@@ -122,6 +128,8 @@
         */
         {
           id: "river-test",
+          archiveId: null,
+          villageOnly: { reason: "마을 강 시각 배치(테스트/데모 지형). 전용 기록관 지형 항목 없음" },
           type: "river",
           layer: 2,
           elevation: "low",
@@ -149,6 +157,8 @@
         */
         {
           id: "pond-test",
+          archiveId: null,
+          villageOnly: { reason: "연못 시각 배치(테스트/데모 지형). 전용 기록관 지형 항목 없음" },
           type: "lake",
           layer: 2,
           elevation: "low",
@@ -163,6 +173,8 @@
         */
         {
           id: "wetland-test",
+          archiveId: null,
+          villageOnly: { reason: "습지 시각 배치(테스트/데모 지형). 전용 기록관 지형 항목 없음" },
           type: "wetland",
           layer: 2,
           elevation: "low",
@@ -186,19 +198,31 @@
     // 흙길 (외형은 CSS의 .path 규칙, 위치/크기는 이 데이터가 우선한다)
     // path-foot: 생활 공간(공터·밭·경작지)을 잇는 가는 작은 길(주길과 교차 가능).
     paths: [
-      { id: "path-h", className: "path path-h", x: 300, y: 410, w: 650, h: 60 },
-      { id: "path-v", className: "path path-v", x: 610, y: 140, w: 60, h: 300 },
+      { id: "path-h",
+        archiveId: null,
+        villageOnly: { reason: "마을 이동 경로 시각화 객체(게임플레이 배치)" }, className: "path path-h", x: 300, y: 410, w: 650, h: 60 },
+      { id: "path-v",
+        archiveId: null,
+        villageOnly: { reason: "마을 이동 경로 시각화 객체(게임플레이 배치)" }, className: "path path-v", x: 610, y: 140, w: 60, h: 300 },
       /* 시장 앞 공터 ↔ 연못 동쪽 밭(주길과 교차하는 세로 골목길) */
-      { id: "path-foot-1", className: "path path-foot", x: 508, y: 404, w: 12, h: 72 },
+      { id: "path-foot-1",
+        archiveId: null,
+        villageOnly: { reason: "마을 이동 경로 시각화 객체(게임플레이 배치)" }, className: "path path-foot", x: 508, y: 404, w: 12, h: 72 },
       /* 광장 동쪽 ↔ 강북 경작지(작업장 남쪽) */
-      { id: "path-foot-2", className: "path path-foot", x: 742, y: 500, w: 60, h: 12 },
+      { id: "path-foot-2",
+        archiveId: null,
+        villageOnly: { reason: "마을 이동 경로 시각화 객체(게임플레이 배치)" }, className: "path path-foot", x: 742, y: 500, w: 60, h: 12 },
       /* 연못 동쪽 밭 ↔ 강가(Tarun 곁) 걷는 길 */
-      { id: "path-foot-3", className: "path path-foot", x: 424, y: 548, w: 106, h: 12 }
+      { id: "path-foot-3",
+        archiveId: null,
+        villageOnly: { reason: "마을 이동 경로 시각화 객체(게임플레이 배치)" }, className: "path path-foot", x: 424, y: 548, w: 106, h: 12 }
     ],
 
     // 중앙 광장 (Kalawa)
     plaza: {
       id: "kalawa",
+      archiveId: null,
+      villageOnly: { reason: "마을 중앙 광장(칼라와) 배치 객체. 관련 기록관 항목: n-mxpdu0te(광장 역할 제안, Proposal), vocab-technical(용어) — 광장 자체 전용 Canon 항목 없음" },
       kind: "plaza",
       name: "칼라와 (Kalawa, 중앙 광장)",
       desc: "마을 사람들이 모여 이야기를 나누고 작은 축제가 열리는 열린 광장입니다. 배치는 아직 임시이며, 방향이나 건축 양식은 확정된 것이 아닙니다.",
@@ -209,6 +233,8 @@
     buildings: [
       {
         id: "building-archive",
+        archiveId: null,
+        villageOnly: { reason: "마을 UI의 기록관 건물 배치(메타 시설). 세계관 건축 Canon 항목과 별개" },
         kind: "archive",
         name: "니에코라 기록관",
         desc: "마을의 역사와 구전 이야기를 모아 기록하고 보관하는 건물입니다. 야자잎 지붕과 목재 기둥으로 지어졌습니다.",
@@ -216,6 +242,8 @@
       },
       {
         id: "building-market",
+        archiveId: null,
+        villageOnly: { reason: "마을 시장 건물 배치. 관련 기록관 항목: selome-market(시장 용어, Canon), n-mxpdu0te(광장/시장 제안) — 건물 자체 전용 항목 없음" },
         kind: "market",
         name: "작은 시장",
         desc: "아침마다 열리는 소규모 시장입니다. 열대 과일과 생활용품을 파는 좌판이 늘어서 있습니다.",
@@ -223,6 +251,8 @@
       },
       {
         id: "building-workshop",
+        archiveId: null,
+        villageOnly: { reason: "마을 악기 작업장 건물 배치. 제작/악기 관련 기록관 항목은 있으나 이 건물 객체 전용 항목 없음" },
         kind: "workshop",
         name: "루와타의 악기 작업장",
         desc: "장인 루와타가 전통 타악기와 현악기를 만드는 작업장입니다. 나무를 깎고 다듬는 소리가 끊이지 않습니다.",
@@ -231,6 +261,7 @@
       {
         /* 배치·크기는 Proposal. 건축 원칙(사각 기단·직선 축·대칭·나가 한 쌍)은 확정 설정. */
         id: "building-harat",
+        archiveId: "arch-harat-name",
         kind: "harat",
         name: "하랏 (Harat)",
         desc: "니에코라식 사원입니다. 사각 기단 위에 중앙 성소와 작은 탑이 좌우대칭으로 서 있고, 주 계단 난간을 나가 한 쌍이 지킵니다. (마을 내 위치는 Proposal)",
@@ -265,6 +296,8 @@
     houses: [
       {
         id: "house-northridge",
+        archiveId: null,
+        villageOnly: { reason: "마을 주택 3채 배치 객체. 관련 기록관 항목: house-design-proposal-2026-12-24(주택 디자인 개선안, Proposal) — 개별 주택의 Canon 항목 없음" },
         kind: "house",
         model: "house-a",
         name: "능선 주택 (북쪽)",
@@ -275,6 +308,8 @@
       },
       {
         id: "house-westgrove",
+        archiveId: null,
+        villageOnly: { reason: "마을 주택 3채 배치 객체. 관련 기록관 항목: house-design-proposal-2026-12-24(주택 디자인 개선안, Proposal) — 개별 주택의 Canon 항목 없음" },
         kind: "house",
         model: "house-b",
         name: "나무가 주택 (서쪽)",
@@ -285,6 +320,8 @@
       },
       {
         id: "house-eastglade",
+        archiveId: null,
+        villageOnly: { reason: "마을 주택 3채 배치 객체. 관련 기록관 항목: house-design-proposal-2026-12-24(주택 디자인 개선안, Proposal) — 개별 주택의 Canon 항목 없음" },
         kind: "house",
         model: "house-c",
         name: "빈터 주택 (동쪽)",
@@ -303,14 +340,22 @@
       riverbank는 신규 주민(kalor·niluna·yarima)의 생활 거점이다.
     */
     places: {
-      kalawa:   { id: "kalawa",   label: "kalawa 광장",   x: 611, y: 526 },
-      workshop: { id: "workshop", label: "악기 작업장", x: 930, y: 510 },
-      "house-northridge": { id: "house-northridge", label: "능선 주택", x: 830, y: 202 },
-      "house-westgrove":  { id: "house-westgrove",  label: "나무가 주택", x: 144, y: 288 },
-      "house-eastglade":  { id: "house-eastglade",  label: "빈터 주택", x: 996, y: 199 },
-      "field-north":   { id: "field-north",   label: "마을 북동 밭", x: 770, y: 420 },
-      "market-front":  { id: "market-front",  label: "시장 앞 좌판", x: 460, y: 340 },
-      "riverbank":     { id: "riverbank",     label: "연못 물가",    x: 300, y: 420 }
+      kalawa:   { id: "kalawa",
+        villageOnly: { reason: "이동 목적지 마커(칼라와 광장). 광장 자체 전용 Canon 항목 없음" }, archiveId: null,   label: "kalawa 광장",   x: 611, y: 526 },
+      workshop: { id: "workshop",
+        villageOnly: { reason: "이동 목적지 마커(작업장). 건물 객체 전용 Canon 항목 없음" }, archiveId: null, label: "악기 작업장", x: 930, y: 510 },
+      "house-northridge": { id: "house-northridge",
+        villageOnly: { reason: "이동 목적지 마커(주택). house-design-proposal-2026-12-24 관련" }, archiveId: null, label: "능선 주택", x: 830, y: 202 },
+      "house-westgrove":  { id: "house-westgrove",
+        villageOnly: { reason: "이동 목적지 마커(주택). house-design-proposal-2026-12-24 관련" }, archiveId: null,  label: "나무가 주택", x: 144, y: 288 },
+      "house-eastglade":  { id: "house-eastglade",
+        villageOnly: { reason: "이동 목적지 마커(주택). house-design-proposal-2026-12-24 관련" }, archiveId: null,  label: "빈터 주택", x: 996, y: 199 },
+      "field-north":   { id: "field-north",
+        villageOnly: { reason: "이동 목적지 마커(마을 북동 논). 지형/농지 전용 Canon 항목 없음" }, archiveId: null,   label: "마을 북동 밭", x: 770, y: 420 },
+      "market-front":  { id: "market-front",
+        villageOnly: { reason: "이동 목적지 마커(시장 앞). 건물 자체 전용 Canon 항목 없음" }, archiveId: null,  label: "시장 앞 좌판", x: 460, y: 340 },
+      "riverbank":     { id: "riverbank",
+        villageOnly: { reason: "이동 목적지 마커(연못 물가). 지형 전용 Canon 항목 없음" }, archiveId: null,     label: "연못 물가",    x: 300, y: 420 }
     },
 
     // 야자수 장식: 기존 treeSpots 12곳을 그대로 유지한다(그림은 SVG 스프라이트).
@@ -466,16 +511,30 @@
     */
     grounds: [
       /* 강·습지 주변 경작지 */
-      { id: "farm-wetland-north", kind: "farm",   label: "습지 북쪽 경작지", x: 566, y: 548, w: 182, h: 38 },
-      { id: "farm-river-east",    kind: "farm",   label: "강북 경작지",      x: 802, y: 500, w: 116, h: 84 },
+      { id: "farm-wetland-north",
+        archiveId: null,
+        villageOnly: { reason: "마을 경작지 배치 객체. 농경/일상생활 관련 기록관 항목은 있으나 이 장소 전용 항목 없음(soc-daily-open 등 관련)" }, kind: "farm",   label: "습지 북쪽 경작지", x: 566, y: 548, w: 182, h: 38 },
+      { id: "farm-river-east",
+        archiveId: null,
+        villageOnly: { reason: "마을 경작지 배치 객체. 농경/일상생활 관련 기록관 항목은 있으나 이 장소 전용 항목 없음(soc-daily-open 등 관련)" },    kind: "farm",   label: "강북 경작지",      x: 802, y: 500, w: 116, h: 84 },
       /* 작은 밭 */
-      { id: "garden-west-pond",   kind: "garden", label: "연못 동쪽 밭",     x: 424, y: 476, w: 106, h: 72 },
-      { id: "garden-northeast",   kind: "garden", label: "마을 북동 밭",     x: 746, y: 262, w: 114, h: 136 },
+      { id: "garden-west-pond",
+        archiveId: null,
+        villageOnly: { reason: "마을 정원 배치 객체. 자연/연꽃 조화 관련 항목(arch-lotus-nature 등)은 있으나 이 장소 전용 항목 없음" },   kind: "garden", label: "연못 동쪽 밭",     x: 424, y: 476, w: 106, h: 72 },
+      { id: "garden-northeast",
+        archiveId: null,
+        villageOnly: { reason: "마을 정원 배치 객체. 자연/연꽃 조화 관련 항목(arch-lotus-nature 등)은 있으나 이 장소 전용 항목 없음" },   kind: "garden", label: "마을 북동 밭",     x: 746, y: 262, w: 114, h: 136 },
       /* 과수원 지대 (위에 fruit 과수 배치) */
-      { id: "orchard-east-ground", kind: "orchard", label: "동쪽 과수원",     x: 1038, y: 540, w: 138, h: 90 },
-      { id: "orchard-west-ground", kind: "orchard", label: "서쪽 과수원",     x: 128, y: 574, w: 132, h: 62 },
+      { id: "orchard-east-ground",
+        archiveId: null,
+        villageOnly: { reason: "마을 과수원 배치 객체. 전용 기록관 항목 없음" }, kind: "orchard", label: "동쪽 과수원",     x: 1038, y: 540, w: 138, h: 90 },
+      { id: "orchard-west-ground",
+        archiveId: null,
+        villageOnly: { reason: "마을 과수원 배치 객체. 전용 기록관 항목 없음" }, kind: "orchard", label: "서쪽 과수원",     x: 128, y: 574, w: 132, h: 62 },
       /* 공터 */
-      { id: "yard-market-north",  kind: "yard",   label: "시장 앞 공터",     x: 414, y: 300, w: 120, h: 104 },
+      { id: "yard-market-north",
+        archiveId: null,
+        villageOnly: { reason: "마을 공터 배치 객체. 전용 기록관 항목 없음" },  kind: "yard",   label: "시장 앞 공터",     x: 414, y: 300, w: 120, h: 104 },
       { id: "yard-east-bank",     kind: "yard",   label: "동쪽 강둑 공터",   x: 1230, y: 572, w: 50, h: 54 }
     ],
 
@@ -500,6 +559,8 @@
     npcs: [
       {
         id: "ruwata",
+        archiveId: null,
+        villageOnly: { reason: "마을/NPC 회의 시뮬레이션용 인물 프로필. 기록관 인물(person) Canon 항목 없음(회의용 임시 정보)" },
         name: "Ruwata",
         cssClass: "",
         x: 930, y: 510,
@@ -516,6 +577,8 @@
       },
       {
         id: "meira",
+        archiveId: null,
+        villageOnly: { reason: "마을/NPC 회의 시뮬레이션용 인물 프로필. 기록관 인물(person) Canon 항목 없음(회의용 임시 정보)" },
         name: "Meira",
         cssClass: "npc-meira",
         x: 300, y: 300,
@@ -532,6 +595,8 @@
       },
       {
         id: "tarun",
+        archiveId: null,
+        villageOnly: { reason: "마을/NPC 회의 시뮬레이션용 인물 프로필. 기록관 인물(person) Canon 항목 없음(회의용 임시 정보)" },
         name: "Tarun",
         cssClass: "npc-tarun",
         x: 500, y: 560,
@@ -548,6 +613,8 @@
       },
       {
         id: "raweran",
+        archiveId: null,
+        villageOnly: { reason: "마을/NPC 회의 시뮬레이션용 인물 프로필. 기록관 인물(person) Canon 항목 없음(회의용 임시 정보)" },
         name: "Raweran",
         cssClass: "npc-raweran",
         x: 730, y: 170,
@@ -564,6 +631,8 @@
       /* ---------- 신규 일반 주민 (주거 연결, AI 대화 미연결) ---------- */
       {
         id: "kalor",
+        archiveId: null,
+        villageOnly: { reason: "마을 시뮬레이션용 주민 프로필. 기록관 인물(person) Canon 항목 없음(마을 전용 임시 정보)" },
         name: "Kalor",
         cssClass: "npc-kalor",
         x: 888, y: 110,
@@ -578,6 +647,8 @@
       },
       {
         id: "yarima",
+        archiveId: null,
+        villageOnly: { reason: "마을 시뮬레이션용 주민 프로필. 기록관 인물(person) Canon 항목 없음(마을 전용 임시 정보)" },
         name: "Yarima",
         cssClass: "npc-yarima",
         x: 486, y: 255,
@@ -592,6 +663,8 @@
       },
       {
         id: "niluna",
+        archiveId: null,
+        villageOnly: { reason: "마을 시뮬레이션용 주민 프로필. 기록관 인물(person) Canon 항목 없음(마을 전용 임시 정보)" },
         name: "Niluna",
         cssClass: "npc-niluna",
         x: 424, y: 320,
@@ -606,6 +679,8 @@
       },
       {
         id: "talu",
+        archiveId: null,
+        villageOnly: { reason: "마을 시뮬레이션용 주민 프로필. 기록관 인물(person) Canon 항목 없음(마을 전용 임시 정보)" },
         name: "Talu",
         cssClass: "npc-talu",
         x: 686, y: 300,
@@ -921,6 +996,49 @@
         }
       ]
     }
+  };
+
+  // P2-1: 객체 레지스트리 (archiveId / villageOnly 메타 조회)
+  function collectRegistry() {
+    var list = [];
+    function add(obj, kind) {
+      if (!obj || !obj.id) return;
+      if (obj.archiveId === undefined && !obj.villageOnly) return;
+      list.push({
+        id: obj.id,
+        kind: kind,
+        name: obj.name || obj.label || obj.id,
+        archiveId: obj.archiveId || null,
+        villageOnly: obj.villageOnly || null
+      });
+    }
+    if (world.plaza) add(world.plaza, 'plaza');
+    (world.buildings || []).forEach(function (b) { add(b, 'building'); });
+    (world.houses || []).forEach(function (h) { add(h, 'house'); });
+    Object.keys(world.places || {}).forEach(function (k) { add(world.places[k], 'place-marker'); });
+    ((world.terrain && world.terrain.features) || []).forEach(function (f) { add(f, 'terrain'); });
+    (world.paths || []).forEach(function (p) { add(p, 'path'); });
+    (world.grounds || []).forEach(function (s) { add(s, 'ground'); });
+    (world.npcs || []).forEach(function (n) { add(n, 'npc'); });
+    return list;
+  }
+
+  var _registryCache = null;
+  world.getRegistry = function () {
+    if (!_registryCache) _registryCache = collectRegistry();
+    return _registryCache.slice();
+  };
+  world.getById = function (id) {
+    var reg = world.getRegistry();
+    for (var i = 0; i < reg.length; i++) if (reg[i].id === id) return reg[i];
+    return null;
+  };
+  world.getWorldObjectById = function (id) {
+    if (world.plaza && world.plaza.id === id) return world.plaza;
+    var pools = [].concat(world.buildings || [], world.houses || [], world.paths || [], world.grounds || [], world.npcs || [], ((world.terrain && world.terrain.features) || []));
+    for (var i = 0; i < pools.length; i++) if (pools[i] && pools[i].id === id) return pools[i];
+    if (world.places && world.places[id]) return world.places[id];
+    return null;
   };
 
   var api = world;
