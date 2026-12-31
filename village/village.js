@@ -26,7 +26,22 @@
   var outboxSend = document.getElementById("outbox-send");
   var outboxRite = document.getElementById("outbox-rite");
   var outboxStatus = document.getElementById("outbox-status");
+  var proposalHud = document.getElementById("proposal-hud");
+  var proposalHudCount = document.getElementById("proposal-hud-count");
   var currentSelectedObjectId = null;
+
+  function refreshProposalHud() {
+    if (!proposalHud || !proposalHudCount) return;
+    var inbox = window.NyekoraProposalInbox;
+    var n = inbox && inbox.pending ? inbox.pending() : 0;
+    proposalHudCount.textContent = String(n);
+    if (n > 0) proposalHud.classList.remove("hidden");
+    else proposalHud.classList.add("hidden");
+  }
+  refreshProposalHud();
+  if (window.NyekoraProposalInbox && window.NyekoraProposalInbox.onChange) {
+    window.NyekoraProposalInbox.onChange(refreshProposalHud);
+  }
   // ...outbox handlers are attached further down once DOM is ready; see registration block.
 
   // P2-3 / P2-4: 관찰 메모 & 수직 슬라이스 → 기록관 Proposal 수신함
@@ -60,7 +75,7 @@
       var oid = currentSelectedObjectId;
       var worldObject = oid && WORLD.getWorldObjectById ? WORLD.getWorldObjectById(oid) : null;
       var objName = (worldObject && worldObject.name) || oid || "(알 수 없는 객체)";
-      var item = window.NyekoraProposalInbox.send({
+      var res = window.NyekoraProposalInbox.send({
         objectId: oid || "",
         objectKind: worldObject ? (worldObject.kind || "") : "",
         objectName: objName,
@@ -70,46 +85,28 @@
         titleSuggest: "[마을 관찰] " + objName,
         memo: memo
       });
+      if (!res || !res.ok) { outboxToast("전송 실패: " + ((res && res.error) || "저장 오류")); return; }
       if (outboxMemo) outboxMemo.value = "";
-      var title = (item && item.objectName) ? item.objectName : objName;
-      outboxToast("Proposal 1건 전송 (" + window.NyekoraProposalInbox.pending() + "건 대기) — " + title);
+      var title = (res.item && res.item.objectName) ? res.item.objectName : objName;
+      if (res.deduped) {
+        outboxToast("이미 대기 중인 같은 제안이 있어 갱신했습니다 (" + window.NyekoraProposalInbox.pending() + "건 대기) — " + title);
+      } else {
+        outboxToast("Proposal 1건 전송 (" + window.NyekoraProposalInbox.pending() + "건 대기) — " + title);
+      }
+      refreshProposalHud();
     });
   }
 
+  // P2-4: 정보 패널의 의례 버튼은 정적 메모를 즉시 보내지 않고 '성인 의례 하루' 연출 패널을 연다.
+  // Proposal 전송은 연출 패널의 'Proposal로 보내기' 버튼(사용자 클릭)으로만 이뤄진다.
   if (outboxRite) {
     outboxRite.addEventListener("click", function () {
-      if (!window.NyekoraProposalInbox) { outboxToast("수신함 모듈이 로드되지 않았습니다."); return; }
-      var extra = ((outboxMemo ? outboxMemo.value : "") || "").trim();
-      var memo = "코라-루와 성인 의례(수직 슬라이스) 관찰.\nCanon 앵커: soc-kora-ruwa-rite(성인 의례·빨간 과일), soc-lifespan(200년 수명), arch-harat-name, house-design-proposal-2026-12-24, instr-surala-sutari, arch-harat-structure.\n참여(제안): 성인 대상자 + 가족 + Raweran(장소) + Ruwata(의례 음악) + Meira(의복).\n미확정(Unknown/Proposal 유지): 참석 범위, 진행 순서, 의례 음식, 의복 격식.";
-      if (extra) memo += "\n\n창작자 메모: " + extra;
-      try {
-        var key = "nyekora-village:events:v1";
-        var raw = window.localStorage ? window.localStorage.getItem(key) : null;
-        var d = raw ? JSON.parse(raw) : { v: 1, events: [] };
-        if (!d || !Array.isArray(d.events)) d = { v: 1, events: [] };
-        d.events.unshift({
-          topic: "코라-루와 성인 의례 하루 (수직 슬라이스)",
-          createdAt: new Date().toISOString(),
-          anchors: ["soc-kora-ruwa-rite","soc-lifespan","arch-harat-name","house-design-proposal-2026-12-24","instr-surala-sutari","arch-harat-structure"],
-          participants: ["성인 대상자","가족","Raweran","Ruwata","Meira"],
-          note: extra
-        });
-        if (d.events.length > 50) d.events = d.events.slice(0, 50);
-        window.localStorage.setItem(key, JSON.stringify(d));
-      } catch (e) { /* 이벤트 로그 실패는 Proposal 전송을 막지 않는다. */ }
-      var item = window.NyekoraProposalInbox.send({
-        objectId: "rite-slice:kora-ruwa",
-        objectKind: "rite-slice",
-        objectName: "코라-루와 성인 의례",
-        archiveId: "soc-kora-ruwa-rite",
-        archiveStatus: archiveStatusFor("soc-kora-ruwa-rite"),
-        category: "society",
-        titleSuggest: "코라-루와 성인 의례의 하루 (관찰·제안)",
-        memo: memo,
-        anchors: ["soc-kora-ruwa-rite","soc-lifespan","arch-harat-name","house-design-proposal-2026-12-24","instr-surala-sutari","arch-harat-structure"]
-      });
-      if (outboxMemo) outboxMemo.value = "";
-      outboxToast("성인 의례 수직 슬라이스 1건 전송 (" + window.NyekoraProposalInbox.pending() + "건 대기). 기록관에서 Proposal로 검토하세요.");
+      if (window.NyekoraRiteSlice && window.NyekoraRiteSlice.openPanel) {
+        window.NyekoraRiteSlice.openPanel();
+        outboxToast("오른쪽 '성인 의례 하루' 패널에서 연출을 재생한 뒤 Proposal로 보낼 수 있습니다.");
+      } else {
+        outboxToast("의례 연출 모듈(rite-slice.js)이 로드되지 않았습니다.");
+      }
     });
   }
 
@@ -939,6 +936,12 @@
   */
   var npcMoveTimers = {};
 
+  /*
+    P2-4 연출(rite-slice.js)이 일시적으로 이동 제어권을 가진 NPC 맵.
+    여기 있는 NPC는 자동 일과(moveNpc source="auto", applyScheduleIfNeeded)가 밀어내지 않는다.
+  */
+  var choreographyControlled = {};
+
   // 게임 내부 시간: 06:00부터 시작
   var gameMinutes = 6 * 60;
 
@@ -1030,8 +1033,8 @@
       status = ruwataState.status;
     } else {
       status = npcButton.dataset.status || "";
-      // 자동 행동이 켜져 있고 해당 NPC에 일정이 있으면 일정 상태를 우선 표시
-      if (isAutoBehaviorOn && npcSchedules[npcButton.dataset.npcId]) {
+      // 자동 행동이 켜져 있고 해당 NPC에 일정이 있으면 일정 상태를 우선 표시 (연출 제어 중은 제외)
+      if (isAutoBehaviorOn && npcSchedules[npcButton.dataset.npcId] && !choreographyControlled[npcButton.dataset.npcId]) {
         var current = getCurrentSchedule(npcButton.dataset.npcId);
         if (current && current.status) {
           status = current.status;
@@ -1081,7 +1084,9 @@
       return job + " · 현재 상태: " + (status || "");
     }
 
-    var modeText = isAutoBehaviorOn ? "자동 일과 진행 중" : "수동 이동 모드";
+    var modeText = choreographyControlled[npcButton.dataset.npcId]
+      ? "성인 의례 연출 참여 중 (배역 Proposal)"
+      : (isAutoBehaviorOn ? "자동 일과 진행 중" : "수동 이동 모드");
     return job + " · " + modeText + " · 현재 상태: " + (status || "");
   }
 
@@ -1098,6 +1103,9 @@
     신규 주민(kalor·yarima·niluna·talu)은 dataset.status만 갱신한다.
   */
   function moveNpc(npcId, destinationName, source, statusText) {
+    if (source === "auto" && choreographyControlled[npcId]) {
+      return;
+    }
     var npcEl = document.getElementById(npcId);
     var destination = destinations[destinationName];
 
@@ -1311,6 +1319,9 @@
       신규 주민은 dataset.status만 갱신된다.
     */
     Object.keys(npcSchedules || {}).forEach(function (npcId) {
+      if (choreographyControlled[npcId]) {
+        return;
+      }
       var schedule = getCurrentSchedule(npcId);
 
       if (!schedule) {
@@ -1409,6 +1420,132 @@
         activity: schedule ? schedule.description : ""
       };
     }
+  };
+
+  /*
+    P2-4 연출 브리지 (village/rite-slice.js에서 사용).
+    - WORLD.places에 없는 임의 좌표(Harat 앞 등)로 NPC를 부드럽게 이동시키되,
+      1800ms 뒤 도착 상태 문구를 일정 상태로 덮어쓰지 않는다.
+    - 제어 해제 시 자동 행동이 켜져 있으면 즉시 현재 시각 일과로 복귀한다.
+    - Canon 데이터나 WORLD.npcs 배열은 변경하지 않고 DOM 위치·dataset.status만 다룬다.
+  */
+  function setNpcStatusForChoreography(npcId, npcEl, statusText) {
+    if (npcId === "ruwata") {
+      if (statusText) setRuwataStatus(statusText);
+      ruwataState.destination = "choreography";
+      ruwataState.mode = "rite";
+      return;
+    }
+    if (statusText) npcEl.dataset.status = statusText;
+    if (!infoPanel.classList.contains("hidden") &&
+        !npcDetails.classList.contains("hidden") &&
+        infoTitle.textContent === (npcEl.dataset.name || "")) {
+      if (npcCurrentStatus) npcCurrentStatus.textContent = npcEl.dataset.status || "";
+      if (ruwataStatusEl) ruwataStatusEl.textContent = npcEl.dataset.status || "";
+      if (npcStatusLabel) npcStatusLabel.textContent = (npcEl.dataset.name || "NPC") + " 상태";
+      infoDesc.textContent = getNpcInfoDescription(npcEl, npcEl.dataset.status || "");
+    }
+  }
+
+  function moveNpcToPoint(npcId, x, y, statusText) {
+    var npcEl = document.getElementById(npcId);
+    x = Number(x);
+    y = Number(y);
+    if (!npcEl || !isFinite(x) || !isFinite(y)) return false;
+
+    var curX = parseFloat(npcEl.style.left);
+    var curY = parseFloat(npcEl.style.top);
+    var moved = !isFinite(curX) || !isFinite(curY) || Math.abs(curX - x) > 0.5 || Math.abs(curY - y) > 0.5;
+
+    if (npcMoveTimers[npcId]) {
+      window.clearTimeout(npcMoveTimers[npcId]);
+      npcMoveTimers[npcId] = null;
+    }
+
+    npcEl.style.left = x + "px";
+    npcEl.style.top = y + "px";
+
+    if (moved) {
+      npcEl.classList.add("is-moving");
+      npcMoveTimers[npcId] = window.setTimeout(function () {
+        npcEl.classList.remove("is-moving");
+        npcMoveTimers[npcId] = null;
+      }, 1800);
+    } else {
+      npcEl.classList.remove("is-moving");
+    }
+
+    setNpcStatusForChoreography(npcId, npcEl, statusText || "");
+    return true;
+  }
+
+  function captureNpcOrigins(npcIds) {
+    var out = {};
+    (npcIds || []).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var x = parseFloat(el.style.left);
+      var y = parseFloat(el.style.top);
+      if (!isFinite(x) || !isFinite(y)) {
+        for (var i = 0; i < (WORLD.npcs || []).length; i++) {
+          if (WORLD.npcs[i].id === id) {
+            x = WORLD.npcs[i].x;
+            y = WORLD.npcs[i].y;
+            break;
+          }
+        }
+      }
+      out[id] = {
+        x: isFinite(x) ? x : 0,
+        y: isFinite(y) ? y : 0,
+        status: id === "ruwata" ? ruwataState.status : (el.dataset.status || "")
+      };
+    });
+    return out;
+  }
+
+  function restoreNpcOrigins(origins) {
+    if (!origins || typeof origins !== "object") return;
+    Object.keys(origins).forEach(function (id) {
+      var p = origins[id];
+      if (p && isFinite(p.x) && isFinite(p.y)) {
+        moveNpcToPoint(id, p.x, p.y, p.status || "");
+      }
+    });
+  }
+
+  function setChoreographyControl(npcIds, controlled) {
+    var ids = Array.isArray(npcIds) ? npcIds : [];
+    var released = false;
+    ids.forEach(function (id) {
+      if (controlled) {
+        choreographyControlled[id] = true;
+        if (npcMoveTimers[id]) {
+          window.clearTimeout(npcMoveTimers[id]);
+          npcMoveTimers[id] = null;
+        }
+        var el = document.getElementById(id);
+        if (el) el.classList.remove("is-moving");
+      } else {
+        if (choreographyControlled[id]) released = true;
+        delete choreographyControlled[id];
+        delete lastAppliedScheduleIds[id];
+      }
+    });
+    if (!controlled && released && isAutoBehaviorOn) {
+      applyScheduleIfNeeded();
+    }
+  }
+
+  window.NyekoraVillageChoreography = {
+    moveNpcToPoint: moveNpcToPoint,
+    captureNpcOrigins: captureNpcOrigins,
+    restoreNpcOrigins: restoreNpcOrigins,
+    setChoreographyControl: setChoreographyControl,
+    isChoreographyControlled: function (npcId) { return !!choreographyControlled[npcId]; },
+    getGameMinutes: function () { return gameMinutes; },
+    isTimePaused: function () { return isTimePaused; },
+    isAutoBehaviorOn: function () { return isAutoBehaviorOn; }
   };
 })();
 

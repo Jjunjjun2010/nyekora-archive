@@ -1171,3 +1171,328 @@ html, body {
 .object-registry .badge-sub {
   color: #7a7d85;
 }
+
+/* ===== P2-3: Proposal 수신함 HUD / outbox ===== */
+.proposal-hud-row { margin-top: 4px; }
+.proposal-hud {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
+  color: #2f3b22;
+  background: #eef5df;
+  border: 1px solid #c9d8a8;
+}
+.proposal-hud:hover { background: #e3efc8; }
+.proposal-hud strong { color: #4f6a1a; }
+#outbox-panel { margin-top: 10px; border-top: 1px solid #d8dbe2; padding-top: 10px; }
+#outbox-panel.hidden { display: none; }
+.outbox-hint { margin: 0 0 6px; font-size: 12px; line-height: 1.5; color: #666; }
+.outbox-memo {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 8px;
+  border: 1px solid #cfd5df;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  background: #fff;
+  color: #2b2d31;
+}
+.outbox-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.outbox-row .btn2 { font-size: 12px; padding: 6px 8px; }
+.outbox-link { margin: 6px 0 0; font-size: 12px; }
+#outbox-status { font-size: 12px; color: #5a6a3a; }
+
+/* 어두운 청록색 #info-panel 위에서도 배지·outbox 텍스트가 읽히도록 색 보정 */
+#info-panel .object-registry .badge-chip.status-canon { color: #7fe3d5; }
+#info-panel .object-registry .badge-chip.status-proposal,
+#info-panel .object-registry .badge-chip.status-unknown { color: #f4d27a; }
+#info-panel .object-registry .badge-chip.status-conflict { color: #f3a3a3; }
+#info-panel .object-registry .badge-chip.village-only { color: #d0d4dc; }
+#info-panel .object-registry .badge-note { color: rgba(243, 233, 210, 0.86); }
+#info-panel .object-registry .badge-link,
+#info-panel .object-registry .badge-related-title { color: rgba(243, 233, 210, 0.9); }
+#info-panel .object-registry a { color: #9fe8dc; }
+#info-panel .object-registry .badge-sub { color: rgba(243, 233, 210, 0.7); }
+#info-panel .outbox-hint { color: rgba(243, 233, 210, 0.8); }
+#info-panel .outbox-link { color: rgba(243, 233, 210, 0.78); }
+#info-panel .outbox-link a { color: #9fe8dc; }
+#info-panel #outbox-status { color: #b9e8a9; }
+#info-panel #outbox-panel { border-top-color: rgba(85, 170, 158, 0.45); }
+.btn2 {
+  min-height: 31px;
+  border: 1px solid #55aa9e;
+  border-radius: 7px;
+  background: #17635c;
+  color: #fff7df;
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.btn2:hover { background: #228076; }
+.btn2:focus-visible { outline: 2px solid #ffe9a8; outline-offset: 2px; }
+
+/* =========================================================
+   P2-4: 코라-루와 성인 의례의 하루 (역할 마커 + 연출 패널)
+   - .rite-marker는 인물 NPC(.npc)가 아닌 지도 위 역할 표지이다.
+   ========================================================= */
+.rite-marker {
+  position: absolute;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 4px 9px;
+  border: 2px dashed #ffd978;
+  border-radius: 999px;
+  background: rgba(38, 28, 10, 0.9);
+  color: #ffe9a8;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 14;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  transition:
+    left 5.5s ease-in-out,
+    top 5.5s ease-in-out,
+    background 0.15s ease;
+}
+.rite-marker.hidden { display: none; }
+.rite-marker:hover,
+.rite-marker:focus-visible {
+  background: rgba(64, 46, 14, 0.95);
+  outline: 2px solid #fff2c2;
+  outline-offset: 2px;
+}
+.rite-marker-tag {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d9a43b;
+  color: #241804;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rite-panel {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  width: 390px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 2px solid var(--teal-light);
+  border-radius: 12px;
+  background: rgba(10, 40, 38, 0.95);
+  color: var(--cream);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  z-index: 18;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rite-panel.hidden { display: none; }
+.rite-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.rite-header h2 { margin: 0; font-size: 17px; color: #ffe9b0; }
+.rite-close {
+  flex: none;
+  border: 1px solid rgba(85, 170, 158, 0.7);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cream);
+  cursor: pointer;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+.rite-close:hover { background: rgba(85, 170, 158, 0.2); }
+.rite-intro {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 217, 120, 0.08);
+  border: 1px solid rgba(255, 217, 120, 0.28);
+  font-size: 12px;
+  color: rgba(243, 233, 210, 0.92);
+}
+.rite-intro b { color: #ffd978; }
+.rite-sub { color: rgba(243, 233, 210, 0.72); font-size: 11.5px; font-weight: 400; }
+.rite-stage-box {
+  padding: 10px 11px;
+  border: 1px solid rgba(85, 170, 158, 0.45);
+  border-radius: 10px;
+  background: rgba(8, 50, 47, 0.55);
+  margin-bottom: 10px;
+}
+.rite-stage-label { font-size: 15px; font-weight: 700; color: #fff4cf; margin-bottom: 5px; }
+.rite-sub-badge { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 7px; }
+.rite-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+.rite-badge-canon { background: rgba(127, 227, 213, 0.16); border-color: rgba(127, 227, 213, 0.6); color: #8ff0e2; }
+.rite-badge-proposal { background: rgba(255, 217, 120, 0.16); border-color: rgba(255, 217, 120, 0.6); color: #ffd978; }
+.rite-badge-unknown { background: rgba(220, 200, 190, 0.14); border-color: rgba(240, 180, 150, 0.55); color: #f5cbb6; }
+.rite-run-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(91, 163, 107, 0.28);
+  color: #c6f2c9;
+  font-size: 11px;
+}
+.rite-run-paused { background: rgba(255, 217, 120, 0.2); color: #ffe9a8; }
+.rite-progress {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+.rite-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3cc1b3, #ffd978);
+  transition: width 0.4s linear;
+}
+.rite-note { margin: 0; font-size: 12px; color: rgba(243, 233, 210, 0.9); word-break: keep-all; }
+
+.rite-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.rite-controls button,
+.rite-send-btn {
+  min-height: 33px;
+  padding: 6px 10px;
+  border: 1px solid #55aa9e;
+  border-radius: 7px;
+  background: #17635c;
+  color: #fff7df;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rite-controls button:hover:not(:disabled),
+.rite-send-btn:hover { background: #228076; }
+.rite-controls button:disabled { opacity: 0.42; cursor: not-allowed; }
+.rite-controls button:focus-visible,
+.rite-send-btn:focus-visible { outline: 2px solid #ffe9a8; outline-offset: 2px; }
+
+.rite-clock-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: rgba(243, 233, 210, 0.9);
+  cursor: pointer;
+  word-break: keep-all;
+}
+.rite-clock-label input { margin-top: 3px; flex: none; }
+
+.rite-h3 {
+  margin: 10px 0 5px;
+  font-size: 12.5px;
+  color: #a9dcd2;
+}
+.rite-list {
+  margin: 0;
+  padding-left: 17px;
+  font-size: 12px;
+}
+.rite-list li { margin-bottom: 4px; }
+.rite-list a { color: #9fe8dc; text-decoration: none; }
+.rite-list a:hover { text-decoration: underline; }
+.rite-unresolved {
+  max-height: 165px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.rite-mini-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.rite-mini-proposal { background: rgba(255, 217, 120, 0.2); color: #ffd978; }
+.rite-mini-unknown { background: rgba(245, 203, 182, 0.18); color: #f5cbb6; }
+.rite-anchor-status { font-size: 11px; margin-left: 4px; }
+.rite-anchor-canon { color: #8ff0e2; }
+.rite-anchor-proposal { color: #ffd978; }
+.rite-anchor-unknown { color: #f5cbb6; }
+
+.rite-trail { font-size: 12px; }
+.rite-trail-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.rite-trail-item {
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(243, 233, 210, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 11px;
+}
+.rite-trail-canon { border-color: rgba(127, 227, 213, 0.55); color: #aef5eb; }
+.rite-trail-proposal { border-color: rgba(255, 217, 120, 0.5); color: #ffe6a3; }
+.rite-trail-unknown { border-color: rgba(245, 203, 182, 0.5); color: #f5cbb6; }
+
+.rite-proposal-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(85, 170, 158, 0.45);
+}
+.rite-send-btn {
+  width: 100%;
+  background: #2f6b43;
+  border-color: #6fcf8b;
+  color: #f4ffe9;
+}
+.rite-send-btn:hover { background: #3c8d58; }
+.rite-proposal-status {
+  margin: 7px 0 4px;
+  font-size: 12px;
+  color: #b9e8a9;
+  word-break: keep-all;
+}
+.rite-inbox-link { margin: 4px 0 0; }
+.rite-inbox-link a { color: #9fe8dc; }
+
+@media (max-width: 760px), (max-height: 620px) {
+  .rite-panel {
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    max-height: 56vh;
+  }
+}

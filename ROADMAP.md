@@ -216,13 +216,13 @@ v1.0의 원칙을 모두 유지하고, 2026-12-28 진단에서 나온 원칙을 
 
 **목표:** 기록관과 마을이 같은 ID를 쓰고, 설정-구현 격차를 한 장면으로 수습한다.
 
-- **P2-1 마을 객체 레지스트리** `[진행 중 2026-12-30]` — `village/village-world.js` + `village/meeting-npcs.js`의 광장·건물·주택·지형·이동 경로·경작지·NPC 42객체 전부에 `archiveId` 또는 `villageOnly:{reason}` 부여 (기록관 연결 1건: building-harat → arch-harat-name, 나머지는 근거 링크를 사유에 명시). 나무·식물·장식 타입은 렌더링 자산으로 제외(객체 아님). 조회 헬퍼 `getRegistry()/getById()/getWorldObjectById()` 추가 (P2-2 배지에서 사용 예정)
+- **P2-1 마을 객체 레지스트리** `[완료 2026-12-30]` — `village/village-world.js` + `village/meeting-npcs.js`의 광장·건물·주택·지형·이동 경로·경작지·NPC 42객체 전부에 `archiveId` 또는 `villageOnly:{reason}` 부여 (기록관 연결 1건: building-harat → arch-harat-name, 나머지는 근거 링크를 사유에 명시). 나무·식물·장식 타입은 렌더링 자산으로 제외(객체 아님). 조회 헬퍼 `getRegistry()/getById()/getWorldObjectById()` 추가 (P2-2 배지에서 사용 예정)
   - `village-world.js`의 모든 건물·주택·지형·NPC·장소에 `archiveId` 또는 `villageOnly:{reason}` 부여. 예: `building-harat → arch-harat-name`, `npc-raweran → (인물 Proposal)`.
 - **P2-2 상태 배지 툴팁** `[완료 2026-12-31]` — 마을 클릭 정보 패널에 기록관 연결 상태 배지 + 근거 링크를 표시(`village/object-badges.js` 신규, 클릭 가능한 객체 전체: 광장·건물 4·주택 3·NPC 8). 기록관 데이터는 npc-lore `getEntries()`로 읽기만 함. Unknown/Proposal 배지에는 "미확정 — 임의로 채우지 않음" 원칙 문구 포함, villageOnly 사유에 적힌 기록관 id 중 실제 존재하는 항목만 관련 기록 링크로 노출(없는 id 자동 제외), HTML 이스케이프 검증 테스트 8건 통과. 경작지·경로 등 클릭 불가 객체는 P2-1 레지스트리 기록으로만 관리
   - 마을 클릭 정보에 Canon/Proposal/Unknown 배지과 근거 링크. Unknown이면 "미확정"으로 표시하고 AI·규칙이 임의로 채우지 않음.
 - **P2-3 마을 → 기록관 Proposal 수신함** `[완료 2026-12-31]` — `proposal-inbox.js` 신규, 마을 클릭 객체의 관찰 메모를 마을 `localStorage` 수신함에 Proposal 후보로 보내고,기록관 `#village-proposals`에서 목록/가져오기/무시. Canon 무수정 보장, 가져오기는 `commit(create...)`로 Proposal 항목 등록, adopted 상태로 동기화
   - 마을에서 발견한 임시 설정(위치·디자인·행동)을 Proposal로 보내는 버튼. Canon 자동 변경 금지.
-- **P2-4 수직 슬라이스: "코라-루와 성인 의례의 하루"** `[완료 2026-12-31 (관찰→Proposal 수신함 프로토타입)]` — 마을 정보 패널의 '성인 의례 하루 → Proposal' 버튼으로 Canon 앵커·참여자·미확정 항목을 한 건의 Proposal로 수신함에 보내고, 이벤트 로그(`nyekora-village:events:v1`) 기록. 실제 NPC 일과 choreography까지 연결된 full harness는 이후 단계
+- **P2-4 수직 슬라이스: "코라-루와 성인 의례의 하루"** `[완료 2026-12-31]` — `village/rite-slice-core.js`(순수 상태머신: 아침 준비→Harat 이동→의례 4개 하위 단계→산회, localStorage 일시정지 복원, 시계 08:00 트리거 옵션) + `village/rite-slice.js`(연출 패널·DOM 컨트롤러) 신규. `village.js`에 `NyekoraVillageChoreography` 브리지를 추가해 기존 villageOnly NPC Raweran·Ruwata·Meira만 이동시키고 연출 중에는 자동 일과와 충돌하지 않게 함. 성인 대상자·가족은 인물 NPC 대신 `.rite-marker` 역할 마커(Unknown)로만 표시하며 person Canon으로 만들지 않음. 각 단계에 Canon/Proposal/Unknown 배지와 기록관 근거 링크를 표시하고, Proposal 수신함 전송은 패널의 전송 버튼 클릭 시에만 발생(자동 전송 없음). `info-panel`에 누락됐던 `#object-registry` 컨테이너 추가, 정보 패널의 의례 버튼은 정적 즉시 전송 대신 연출 패널 열기로 변경. 코어 테스트 3건 포함 전체 160건 통과
   - Canon 앵커: `soc-kora-ruwa-rite`(성인 의례, 빨간 과일), `soc-lifespan`(200년 수명), 음악 장르, 의복 문양, Harat.
   - 참여: 성인 대상자 + 가족 + Raweran(장소) + Ruwata(의례 음악) + Meira(의복).
   - 확정되지 않은 것(참석 범위·순서·음식·의복 격식)은 AI 회의가 Proposal로 제안 → 창작자 결정.
