@@ -289,10 +289,83 @@ function ensureSulora(cb){
   };
   next();
 }
+// ===== P2-3: 마을 Proposal 수신함 =====
+function villageCategoryFor(item){
+  var c = item && item.category ? item.category : "society";
+  if(["language","music","history","clothing","society","architecture"].indexOf(c)<0) c="society";
+  // kind-based refinement for known ids
+  if(item && item.objectKind){
+    if(item.objectKind==="building"||item.objectKind==="plaza"||item.objectKind==="house"||item.objectKind==="rite-slice") c="architecture";
+  }
+  return c;
+}
+function vpStatusBadge(s){
+  var map={"pending":"대기","adopted":"가져옴","dismissed":"무시"};
+  return map[s]||s;
+}
+function villageProposalsView(){
+  var inbox = window.NyekoraProposalInbox;
+  var items = (inbox && inbox.list) ? inbox.list() : [];
+  var html = '<main><div class="crumb"><a href="#">처음</a> / 마을 Proposal 수신함</div><h2>마을 Proposal 수신함</h2>';
+  html += '<p class="note">마을에서 보낸 "임시 설정" 후보 목록입니다. 모두 <b>Proposal</b>로만 가져오며 Canon은 자동 변경되지 않습니다. 총 '+items.length+'건, 대기 '+ (inbox?inbox.pending():0) +'건.</p>';
+  if(!items.length){
+    html += '<div class="box"><p class="lc">아직 마을에서 보낸 제안이 없습니다. 마을 화면에서 객체를 클릭한 뒤 "기록관에 Proposal로 보내기"를 사용하세요.</p></div></main>';
+    return html;
+  }
+  var body = '';
+  items.forEach(function(it){
+    var st = vpStatusBadge(it.status);
+    var title = esc(it.titleSuggest||it.objectName||"(무제)");
+    var memo = esc(it.memo||"");
+    var anchors = Array.isArray(it.anchors) ? it.anchors : [];
+    var anchorHtml = anchors.length ? ('<p class="lc">앵커(근거): '+anchors.map(function(a){return '<a href="#'+esc(a)+'">'+esc(a)+'</a>';}).join(" · ")+'</p>') : '';
+    var statusLine = '<p class="lc">상태: <b>'+esc(st)+'</b> · 보낸 시각: '+esc(it.createdAt||"")+(it.objectName?' · 객체: '+esc(it.objectName):'')+(it.archiveId?' · archiveId: '+esc(it.archiveId)+(it.archiveStatus? ' ('+esc(it.archiveStatus)+')':''):'')+'</p>';
+    var btns = '';
+    if(!isRO() && it.status==='pending'){
+      btns = '<div class="bar"><button class="btn" onclick="vpImport(\''+esc(it.id)+'\')">기록관에 Proposal로 가져오기</button>'+ ' <button class="btn2" onclick="vpDismiss(\''+esc(it.id)+'\')">무시 (dismissed)</button></div>';
+    } else if(it.status==='adopted'){
+      btns = '<p class="lc">가져온 기록관 항목: <a href="#'+esc(it.adoptedId)+'">'+esc(it.adoptedId)+'</a></p>';
+    }
+    body += '<div class="box" style="margin-top:10px"><h3>'+title+'</h3>'+statusLine+'<pre class="big" style="white-space:pre-wrap;min-height:60px">'+memo+'</pre>'+anchorHtml+btns+'</div>';
+  });
+  html = html.replace('</main>','');
+  html += body + '</main>';
+  return html;
+}
+function vpImport(id){
+  if(isRO()){FL="읽기 전용입니다. 가져오기는 소유자만 할 수 있습니다.";route();return}
+  var inbox = window.NyekoraProposalInbox;
+  if(!inbox) return;
+  var item = inbox.list().find(function(x){return x.id===id;});
+  if(!item || item.status!=='pending') return;
+  var newId = "prop-village-"+Date.now().toString(36);
+  var entry = {
+    v:2, c:villageCategoryFor(item), s:"Proposal", t:"[마을 제안] "+(item.objectName||item.id),
+    id:newId, lg:"ko", dec:"", claim:(item.memo||item.titleSuggest||""), ex:"",
+    src:[["custom:마을 Proposal 수신함", item.createdAt||now()]],
+    tags:["village-proposal","proposal-only"].concat(Array.isArray(item.anchors)?item.anchors:[]),
+    entityType: item.objectKind==="rite-slice"?"event":(item.objectKind==="npc"?"person":"place"),
+    impl:"none", localOnly:false, relations:[]
+  };
+  commit("create",newId,null,entry,"마을 제안 "+item.id+"을 가져와 Proposal로 보관", "마을 제안을 가져와 Proposal("+newId+")로 보관했습니다.");
+  if(window.NyekoraProposalInbox) window.NyekoraProposalInbox.updateStatus(id,"adopted",newId);
+  FL="마을 제안을 가져와 Proposal("+newId+")로 보관했습니다.";
+  route();
+}
+function vpDismiss(id){
+  if(isRO()) return;
+  var inbox = window.NyekoraProposalInbox;
+  if(!inbox) return;
+  inbox.updateStatus(id,"dismissed");
+  route();
+}
+// ensure route knows the function is global (onclick attr access)
+window.vpImport = vpImport; window.vpDismiss = vpDismiss;
+
 function route(){
-const h=location.hash.slice(1);let html;$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#dict" ${h==="dict"?'aria-current="page"':""}>📖 사전</a><a href="#timeline" ${h==="timeline"?'aria-current="page"':""}>🕰 연표</a><a href="#index" ${h==="index"?'aria-current="page"':""}>🧭 색인</a><a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#prompt" ${h==="prompt"?'aria-current="page"':""}>✨ 프롬프트 변환기</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#impl" ${h==="impl"?'aria-current="page"':""}>🧩 구현</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
+const h=location.hash.slice(1);let html;$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#dict" ${h==="dict"?'aria-current="page"':""}>📖 사전</a><a href="#timeline" ${h==="timeline"?'aria-current="page"':""}>🕰 연표</a><a href="#index" ${h==="index"?'aria-current="page"':""}>🧭 색인</a><a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#prompt" ${h==="prompt"?'aria-current="page"':""}>✨ 프롬프트 변환기</a><a href="#village-proposals" ${h==="village-proposals"?'aria-current="page"':""}>📥 마을 수신함</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#impl" ${h==="impl"?'aria-current="page"':""}>🧩 구현</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
 const e=E.find(x=>x.id===h),ee=h.startsWith("edit-")?E.find(x=>x.id===h.slice(5)):null;
-const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora","notify","meetings","dict","timeline","index","impl","prompt"].includes(h)||!!CATS[h]||h==="";
+const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora","notify","meetings","dict","timeline","index","impl","prompt","village-proposals"].includes(h)||!!CATS[h]||h==="";
 if(h==="new")html=formView(null);
 else if(ee)html=formView(ee);
 else if(h==="manage")html=manage();
@@ -302,13 +375,7 @@ else if(h==="index")html=indexView();
 else if(h==="impl")html=implView();
 else if(h==="priority")html=window.NyekoraPriority?NyekoraPriority.renderView(E,{sourceLabel:"현재 기록관 데이터"}):'<main><p class="note err">우선순위 분석기를 불러오지 못했습니다. archive.html의 priority-analyzer.js 스크립트를 확인해 주세요.</p></main>';
 else if(h==="cloud")html=window.cloudView?cloudView():home();
-else if(h==="sulora"){
-  if(window.NyekoraSulora)html=NyekoraSulora.renderView();
-  else{
-    html='<main><div class="crumb"><a href="#">처음</a> / 술로라 변환기</div><h2>술로라 변환기</h2><p class="note">변환기 스크립트를 다시 불러오는 중입니다… 잠시 후 자동으로 표시됩니다. 계속 나오면 Ctrl+Shift+R로 새로고침해 주세요.</p></main>';
-    ensureSulora(function(){if(location.hash.slice(1)==="sulora")route();});
-  }
-}
+else if(h==="village-proposals")html=villageProposalsView();
 else if(h==="prompt")html=window.NyekoraPromptEnhancer?NyekoraPromptEnhancer.renderView():'<main><div class="crumb"><a href="#">처음</a> / 프롬프트 변환기</div><h2>니에코라 프롬프트 변환기</h2><p class="note err">프롬프트 변환기 스크립트를 불러오지 못했습니다. archive.html의 prompt-enhancer.js를 확인해 주세요.</p></main>';
 else if(h==="notify")html=notifyView(E);
 else if(h==="meetings")html=window.NyekoraMeetingArchive?NyekoraMeetingArchive.renderView():'<main><div class="crumb"><a href="#">처음</a> / NPC 회의록</div><h2>NPC 회의록</h2><p class="note">회의록 화면을 불러오지 못했습니다. archive.html의 meeting-archive.js 스크립트를 확인해 주세요.</p><p class="note"><a href="village/village.html#meeting">마을에서 회의 열기</a></p></main>';

@@ -51,7 +51,17 @@
     <button id="info-close" aria-label="닫기">✕</button>
     <h2 id="info-title"></h2>
     <p id="info-desc"></p>
-  <dl id="object-registry" class="object-registry hidden" aria-label="기록관 연결 상태"></dl>
+    <!-- 마을 → 기록관 Proposal 수신함 (P2-3) -->
+    <div id="outbox-panel" class="hidden">
+      <p class="outbox-hint">관찰 메모를 기록관 Proposal로 보냅니다. Canon은 자동 변경되지 않습니다.</p>
+      <textarea id="outbox-memo" class="outbox-memo" rows="3" placeholder="예: 광장에서 연주되는 Surala의 음색, 의례 참여자, 의복·재료 신호 등"></textarea>
+      <div class="outbox-row">
+        <button type="button" id="outbox-send" class="btn2">기록관에 Proposal로 보내기</button>
+        <button type="button" id="outbox-rite" class="btn2">성인 의례 하루 → Proposal</button>
+        <span id="outbox-status" class="lc"></span>
+      </div>
+      <p class="lc outbox-link">기록관에서 확인: <a href="../archive.html#village-proposals" target="_blank" rel="noopener">마을 Proposal 수신함 ↗</a></p>
+    </div>
 <!-- NPC를 클릭했을 때만 나타나는 상세 정보 -->
 <dl id="npc-details" class="npc-details hidden" aria-label="NPC 상세 정보">
   <div>
@@ -190,6 +200,7 @@
   <script src="../priority-analyzer.js"></script>
   <script src="npc-lore.js"></script>
   <script src="object-badges.js"></script>
+  <script src="proposal-inbox.js"></script>
   <script src="chat-store.js"></script>
   <script src="chat-sync.js"></script>
   <script src="meeting-npcs.js"></script>

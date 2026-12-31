@@ -20,6 +20,98 @@
   var infoClose = document.getElementById("info-close");
   // P2-2: 기록관 연결 상태 배지 영역 (object-badges.js로 채운다)
   var objectRegistry = document.getElementById("object-registry");
+  // P2-3: 마을 → 기록관 Proposal 수신함 UI
+  var outboxPanel = document.getElementById("outbox-panel");
+  var outboxMemo = document.getElementById("outbox-memo");
+  var outboxSend = document.getElementById("outbox-send");
+  var outboxRite = document.getElementById("outbox-rite");
+  var outboxStatus = document.getElementById("outbox-status");
+  var currentSelectedObjectId = null;
+  // ...outbox handlers are attached further down once DOM is ready; see registration block.
+
+  // P2-3 / P2-4: 관찰 메모 & 수직 슬라이스 → 기록관 Proposal 수신함
+  function outboxCategoryFor(kind, id) {
+    if (kind === "building" || kind === "plaza" || kind === "house" || kind === "ground" || kind === "path" || kind === "terrain") {
+      if (id === "building-harat") return "architecture";
+      return "architecture";
+    }
+    return "society";
+  }
+
+  function archiveStatusFor(archiveId) {
+    if (!archiveId || !window.NyekoraObjectBadge) return "";
+    try {
+      var byId = window.NyekoraObjectBadge._byId();
+      var entry = byId && byId[archiveId];
+      return entry ? (entry.s || "") : "";
+    } catch (e) { return ""; }
+  }
+
+  function outboxToast(text) {
+    if (!outboxStatus) return;
+    outboxStatus.textContent = text;
+  }
+
+  if (outboxSend) {
+    outboxSend.addEventListener("click", function () {
+      if (!window.NyekoraProposalInbox) { outboxToast("수신함 모듈이 로드되지 않았습니다."); return; }
+      var memo = (outboxMemo ? outboxMemo.value : "").trim();
+      if (!memo) { outboxToast("메모를 입력해 주세요."); return; }
+      var oid = currentSelectedObjectId;
+      var worldObject = oid && WORLD.getWorldObjectById ? WORLD.getWorldObjectById(oid) : null;
+      var objName = (worldObject && worldObject.name) || oid || "(알 수 없는 객체)";
+      var item = window.NyekoraProposalInbox.send({
+        objectId: oid || "",
+        objectKind: worldObject ? (worldObject.kind || "") : "",
+        objectName: objName,
+        archiveId: worldObject ? (worldObject.archiveId || "") : "",
+        archiveStatus: archiveStatusFor(worldObject ? worldObject.archiveId : ""),
+        category: outboxCategoryFor(worldObject ? worldObject.kind : "", oid || ""),
+        titleSuggest: "[마을 관찰] " + objName,
+        memo: memo
+      });
+      if (outboxMemo) outboxMemo.value = "";
+      var title = (item && item.objectName) ? item.objectName : objName;
+      outboxToast("Proposal 1건 전송 (" + window.NyekoraProposalInbox.pending() + "건 대기) — " + title);
+    });
+  }
+
+  if (outboxRite) {
+    outboxRite.addEventListener("click", function () {
+      if (!window.NyekoraProposalInbox) { outboxToast("수신함 모듈이 로드되지 않았습니다."); return; }
+      var extra = ((outboxMemo ? outboxMemo.value : "") || "").trim();
+      var memo = "코라-루와 성인 의례(수직 슬라이스) 관찰.\nCanon 앵커: soc-kora-ruwa-rite(성인 의례·빨간 과일), soc-lifespan(200년 수명), arch-harat-name, house-design-proposal-2026-12-24, instr-surala-sutari, arch-harat-structure.\n참여(제안): 성인 대상자 + 가족 + Raweran(장소) + Ruwata(의례 음악) + Meira(의복).\n미확정(Unknown/Proposal 유지): 참석 범위, 진행 순서, 의례 음식, 의복 격식.";
+      if (extra) memo += "\n\n창작자 메모: " + extra;
+      try {
+        var key = "nyekora-village:events:v1";
+        var raw = window.localStorage ? window.localStorage.getItem(key) : null;
+        var d = raw ? JSON.parse(raw) : { v: 1, events: [] };
+        if (!d || !Array.isArray(d.events)) d = { v: 1, events: [] };
+        d.events.unshift({
+          topic: "코라-루와 성인 의례 하루 (수직 슬라이스)",
+          createdAt: new Date().toISOString(),
+          anchors: ["soc-kora-ruwa-rite","soc-lifespan","arch-harat-name","house-design-proposal-2026-12-24","instr-surala-sutari","arch-harat-structure"],
+          participants: ["성인 대상자","가족","Raweran","Ruwata","Meira"],
+          note: extra
+        });
+        if (d.events.length > 50) d.events = d.events.slice(0, 50);
+        window.localStorage.setItem(key, JSON.stringify(d));
+      } catch (e) { /* 이벤트 로그 실패는 Proposal 전송을 막지 않는다. */ }
+      var item = window.NyekoraProposalInbox.send({
+        objectId: "rite-slice:kora-ruwa",
+        objectKind: "rite-slice",
+        objectName: "코라-루와 성인 의례",
+        archiveId: "soc-kora-ruwa-rite",
+        archiveStatus: archiveStatusFor("soc-kora-ruwa-rite"),
+        category: "society",
+        titleSuggest: "코라-루와 성인 의례의 하루 (관찰·제안)",
+        memo: memo,
+        anchors: ["soc-kora-ruwa-rite","soc-lifespan","arch-harat-name","house-design-proposal-2026-12-24","instr-surala-sutari","arch-harat-structure"]
+      });
+      if (outboxMemo) outboxMemo.value = "";
+      outboxToast("성인 의례 수직 슬라이스 1건 전송 (" + window.NyekoraProposalInbox.pending() + "건 대기). 기록관에서 Proposal로 검토하세요.");
+    });
+  }
 
   function paintObjectBadge(objectId) {
     if (!objectRegistry) return;
@@ -919,6 +1011,11 @@
     // P2-2: 클릭한 객체가 기록관 연결(archiveId)이거나 마을 전용(villageOnly)이면 배지 표시
     if (objectId) paintObjectBadge(objectId); else clearObjectBadge();
 
+    // P2-3: 관찰 메모 수신함 UI 표시 (Canon 자동 변경 없음)
+    currentSelectedObjectId = objectId || null;
+    if (outboxPanel) outboxPanel.classList.remove("hidden");
+    if (outboxStatus) outboxStatus.textContent = "";
+
     npcDetails.classList.add("hidden");
     npcActions.classList.add("hidden");
 
@@ -972,6 +1069,9 @@
     }
     // P2-2: NPC도 마을 객체이므로 기록관 연결/마을 전용 배지를 함께 표시한다.
     paintObjectBadge(npcButton.dataset.npcId);
+    currentSelectedObjectId = npcButton.dataset.npcId || null;
+    if (outboxPanel) outboxPanel.classList.remove("hidden");
+    if (outboxStatus) outboxStatus.textContent = "";
     infoPanel.classList.remove("hidden");
   }
 
@@ -1124,6 +1224,9 @@
   infoClose.addEventListener("click", function () {
     infoPanel.classList.add("hidden");
     clearObjectBadge();
+    if (outboxPanel) outboxPanel.classList.add("hidden");
+    if (outboxMemo) outboxMemo.value = "";
+    currentSelectedObjectId = null;
   });
 
   /*
