@@ -1107,3 +1107,67 @@ html, body {
 #ruwata.chat-open .ruwata-speech-bubble {
   display: block;
 }
+
+
+/* ===== P2-2: 기록관 연결 상태 배지 (object-badges.js) ===== */
+.object-registry {
+  margin: 8px 0 10px;
+  padding: 0;
+}
+.object-registry.hidden {
+  display: none;
+}
+.object-registry .badge-line {
+  margin: 0 0 4px;
+}
+.object-registry .badge-chip {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  line-height: 1.4;
+}
+.object-registry .badge-chip.status-canon {
+  background: rgba(60, 193, 179, 0.16);
+  border-color: rgba(60, 193, 179, 0.55);
+  color: #1f7a6d;
+}
+.object-registry .badge-chip.status-proposal,
+.object-registry .badge-chip.status-unknown {
+  background: rgba(214, 178, 94, 0.16);
+  border-color: rgba(214, 178, 94, 0.6);
+  color: #8a6a1f;
+}
+.object-registry .badge-chip.status-conflict {
+  background: rgba(196, 84, 84, 0.14);
+  border-color: rgba(196, 84, 84, 0.5);
+  color: #8f3434;
+}
+.object-registry .badge-chip.village-only {
+  background: rgba(120, 120, 130, 0.14);
+  border-color: rgba(120, 120, 130, 0.5);
+  color: #5c5f6b;
+}
+.object-registry .badge-note {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #55585f;
+  word-break: keep-all;
+}
+.object-registry .badge-link,
+.object-registry .badge-related-title {
+  margin: 4px 0 2px;
+  font-size: 13px;
+}
+.object-registry .badge-related {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.object-registry .badge-sub {
+  color: #7a7d85;
+}

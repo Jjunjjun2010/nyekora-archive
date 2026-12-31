@@ -18,6 +18,31 @@
   var infoTitle = document.getElementById("info-title");
   var infoDesc = document.getElementById("info-desc");
   var infoClose = document.getElementById("info-close");
+  // P2-2: 기록관 연결 상태 배지 영역 (object-badges.js로 채운다)
+  var objectRegistry = document.getElementById("object-registry");
+
+  function paintObjectBadge(objectId) {
+    if (!objectRegistry) return;
+    var info = null;
+    try {
+      var worldObject = WORLD.getWorldObjectById ? WORLD.getWorldObjectById(objectId) : null;
+      if (worldObject && (worldObject.archiveId || worldObject.villageOnly) && window.NyekoraObjectBadge) {
+        info = window.NyekoraObjectBadge.getBadgeInfo(worldObject.archiveId, worldObject.villageOnly);
+      }
+    } catch (error) { /* 배지 실패는 정보 패널 전체를 막지 않는다 */ }
+    if (info) {
+      objectRegistry.innerHTML = window.NyekoraObjectBadge.renderHtml(info);
+      objectRegistry.classList.remove("hidden");
+    } else {
+      clearObjectBadge();
+    }
+  }
+
+  function clearObjectBadge() {
+    if (!objectRegistry) return;
+    objectRegistry.innerHTML = "";
+    objectRegistry.classList.add("hidden");
+  }
 
   /*
     세계 데이터를 #stage 안에 생성한다.
@@ -883,13 +908,16 @@
     el.appendChild(label);
 
     el.addEventListener("click", function () {
-      showPlaceInfo(el.dataset.name, el.dataset.desc);
+      showPlaceInfo(el.dataset.name, el.dataset.desc, el.id);
     });
   });
 
-  function showPlaceInfo(name, desc) {
+  function showPlaceInfo(name, desc, objectId) {
     infoTitle.textContent = name || "";
     infoDesc.textContent = desc || "";
+
+    // P2-2: 클릭한 객체가 기록관 연결(archiveId)이거나 마을 전용(villageOnly)이면 배지 표시
+    if (objectId) paintObjectBadge(objectId); else clearObjectBadge();
 
     npcDetails.classList.add("hidden");
     npcActions.classList.add("hidden");
@@ -942,6 +970,8 @@
     } else {
       npcActions.classList.add("hidden");
     }
+    // P2-2: NPC도 마을 객체이므로 기록관 연결/마을 전용 배지를 함께 표시한다.
+    paintObjectBadge(npcButton.dataset.npcId);
     infoPanel.classList.remove("hidden");
   }
 
@@ -1093,6 +1123,7 @@
 
   infoClose.addEventListener("click", function () {
     infoPanel.classList.add("hidden");
+    clearObjectBadge();
   });
 
   /*

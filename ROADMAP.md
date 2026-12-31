@@ -218,7 +218,7 @@ v1.0의 원칙을 모두 유지하고, 2026-12-28 진단에서 나온 원칙을 
 
 - **P2-1 마을 객체 레지스트리** `[진행 중 2026-12-30]` — `village/village-world.js` + `village/meeting-npcs.js`의 광장·건물·주택·지형·이동 경로·경작지·NPC 42객체 전부에 `archiveId` 또는 `villageOnly:{reason}` 부여 (기록관 연결 1건: building-harat → arch-harat-name, 나머지는 근거 링크를 사유에 명시). 나무·식물·장식 타입은 렌더링 자산으로 제외(객체 아님). 조회 헬퍼 `getRegistry()/getById()/getWorldObjectById()` 추가 (P2-2 배지에서 사용 예정)
   - `village-world.js`의 모든 건물·주택·지형·NPC·장소에 `archiveId` 또는 `villageOnly:{reason}` 부여. 예: `building-harat → arch-harat-name`, `npc-raweran → (인물 Proposal)`.
-- **P2-2 상태 배지 툴팁** `[미착수]`
+- **P2-2 상태 배지 툴팁** `[완료 2026-12-31]` — 마을 클릭 정보 패널에 기록관 연결 상태 배지 + 근거 링크를 표시(`village/object-badges.js` 신규, 클릭 가능한 객체 전체: 광장·건물 4·주택 3·NPC 8). 기록관 데이터는 npc-lore `getEntries()`로 읽기만 함. Unknown/Proposal 배지에는 "미확정 — 임의로 채우지 않음" 원칙 문구 포함, villageOnly 사유에 적힌 기록관 id 중 실제 존재하는 항목만 관련 기록 링크로 노출(없는 id 자동 제외), HTML 이스케이프 검증 테스트 8건 통과. 경작지·경로 등 클릭 불가 객체는 P2-1 레지스트리 기록으로만 관리
   - 마을 클릭 정보에 Canon/Proposal/Unknown 배지과 근거 링크. Unknown이면 "미확정"으로 표시하고 AI·규칙이 임의로 채우지 않음.
 - **P2-3 마을 → 기록관 Proposal 수신함** `[미착수]`
   - 마을에서 발견한 임시 설정(위치·디자인·행동)을 Proposal로 보내는 버튼. Canon 자동 변경 금지.
