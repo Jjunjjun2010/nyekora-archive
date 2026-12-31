@@ -361,9 +361,23 @@ function vpDismiss(id){
 }
 // ensure route knows the function is global (onclick attr access)
 window.vpImport = vpImport; window.vpDismiss = vpDismiss;
+// nav-vp-updater: 수신함 변경 시 내비 배지/현재 뷰 갱신
+if (window.NyekoraProposalInbox && window.NyekoraProposalInbox.onChange) {
+  window.NyekoraProposalInbox.onChange(function(){
+    try {
+      var el = document.getElementById('nav-vp');
+      if (el) {
+        var n = window.NyekoraProposalInbox.pending();
+        el.innerHTML = '📥 마을 수신함' + (n>0 ? ' <span class="badge" style="background:#7a5a00">대기 '+n+'</span>' : '');
+      }
+      if (location.hash.slice(1) === 'village-proposals') route();
+    } catch(e) {}
+  });
+}
+
 
 function route(){
-const h=location.hash.slice(1);let html;$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#dict" ${h==="dict"?'aria-current="page"':""}>📖 사전</a><a href="#timeline" ${h==="timeline"?'aria-current="page"':""}>🕰 연표</a><a href="#index" ${h==="index"?'aria-current="page"':""}>🧭 색인</a><a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#prompt" ${h==="prompt"?'aria-current="page"':""}>✨ 프롬프트 변환기</a><a href="#village-proposals" ${h==="village-proposals"?'aria-current="page"':""}>📥 마을 수신함</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#impl" ${h==="impl"?'aria-current="page"':""}>🧩 구현</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
+const h=location.hash.slice(1);let html;$("#nav").innerHTML=`<a href="#all" ${h==="all"?'aria-current="page"':""}>전체</a>`+Object.keys(CATS).map(k=>`<a href="#${k}" ${h===k?'aria-current="page"':""}>${CATS[k]}</a>`).join("")+`<a href="#dict" ${h==="dict"?'aria-current="page"':""}>📖 사전</a><a href="#timeline" ${h==="timeline"?'aria-current="page"':""}>🕰 연표</a><a href="#index" ${h==="index"?'aria-current="page"':""}>🧭 색인</a><a href="#new" ${h==="new"?'aria-current="page"':""}>＋ 새 설정</a><a href="#priority" ${h==="priority"?'aria-current="page"':""}>📊 우선순위</a><a href="#sulora" ${h==="sulora"?'aria-current="page"':""}>✍ 술로라 변환기</a><a href="#prompt" ${h==="prompt"?'aria-current="page"':""}>✨ 프롬프트 변환기</a><a href="#village-proposals" id="nav-vp" ${h==="village-proposals"?'aria-current="page"':""}>📥 마을 수신함${(()=>{try{var n=(window.NyekoraProposalInbox&&window.NyekoraProposalInbox.pending)?window.NyekoraProposalInbox.pending():0;return n>0?' <span class="badge" style="background:#7a5a00">대기 '+n+'</span>':'';}catch(e){return '';}})()}</a><a href="#meetings" ${h==="meetings"?'aria-current="page"':""}>🗣 회의록</a><a href="#impl" ${h==="impl"?'aria-current="page"':""}>🧩 구현</a><a href="#manage" ${h==="manage"?'aria-current="page"':""}>관리</a><a href="#cloud" id="cloud-nav" ${h==="cloud"?'aria-current="page"':""}>${window.cloudNavLabel?cloudNavLabel():"☁"}</a>`;
 const e=E.find(x=>x.id===h),ee=h.startsWith("edit-")?E.find(x=>x.id===h.slice(5)):null;
 const known=!!e||!!ee||["new","manage","cloud","search","all","priority","sulora","notify","meetings","dict","timeline","index","impl","prompt","village-proposals"].includes(h)||!!CATS[h]||h==="";
 if(h==="new")html=formView(null);

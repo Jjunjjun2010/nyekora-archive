@@ -11,6 +11,8 @@
   "use strict";
 
   var KEY = "nyekora-village:proposal-inbox:v1";
+  var MAX_MEMO = 2000;
+  var MAX_ITEMS = 200;
 
   function loadRaw() {
     try {
@@ -27,14 +29,18 @@
   function saveRaw(data) {
     try {
       if (global.localStorage) global.localStorage.setItem(KEY, JSON.stringify(data));
-      return true;
+      return { ok: true };
     } catch (e) {
-      return false;
+      return { ok: false, error: String((e && e.message) || e || "save_failed") };
     }
   }
 
   function genId() {
     return "vp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function normalizeMemo(memo) {
+    return String(memo || "").trim().slice(0, MAX_MEMO);
   }
 
   function newPending(props) {
@@ -51,9 +57,9 @@
       archiveId: d.archiveId || "",
       archiveStatus: d.archiveStatus || "",
       category: d.category || "society",
-      titleSuggest: d.titleSuggest || "",
-      memo: String(d.memo || ""),
-      anchors: Array.isArray(d.anchors) ? d.anchors.slice() : []
+      titleSuggest: String(d.titleSuggest || "").trim().slice(0, 120),
+      memo: normalizeMemo(d.memo),
+      anchors: Array.isArray(d.anchors) ? d.anchors.slice(0, 30) : []
     };
   }
 
@@ -67,19 +73,45 @@
     return list().filter(function (it) { return it.status === "pending"; }).length;
   }
 
-  function push(item) {
-    var data = loadRaw();
-    data.items.unshift(item);
-    if (data.items.length > 200) data.items = data.items.slice(0, 200);
-    saveRaw(data);
-    return item;
+  // 같은 객체 + 같은 메모의 pending이 이미 있으면 중복으로 본다.
+  function findDuplicate(data, item) {
+    var oid = item.objectId || "";
+    var memo = item.memo || "";
+    for (var i = 0; i < data.items.length; i++) {
+      var it = data.items[i];
+      if (it.status !== "pending") continue;
+      if ((it.objectId || "") !== oid) continue;
+      if (String(it.memo || "").trim() === memo) return it;
+    }
+    return null;
   }
 
+  function push(item) {
+    var data = loadRaw();
+    var dup = findDuplicate(data, item);
+    if (dup) {
+      // 기존 pending의 타임스탬프/제목만 최신으로 갱신(스팸 방지)
+      dup.createdAt = new Date().toISOString();
+      if (item.titleSuggest) dup.titleSuggest = item.titleSuggest;
+      if (item.archiveId) dup.archiveId = item.archiveId;
+      if (item.archiveStatus) dup.archiveStatus = item.archiveStatus;
+      if (item.category) dup.category = item.category;
+      if (Array.isArray(item.anchors) && item.anchors.length) dup.anchors = item.anchors.slice(0, 30);
+      var saved = saveRaw(data);
+      return { item: dup, ok: saved.ok, deduped: true, error: saved.ok ? "" : saved.error };
+    }
+    data.items.unshift(item);
+    if (data.items.length > MAX_ITEMS) data.items = data.items.slice(0, MAX_ITEMS);
+    var saved2 = saveRaw(data);
+    return { item: item, ok: saved2.ok, deduped: false, error: saved2.ok ? "" : saved2.error };
+  }
+
+  // 반환: { item, ok, deduped, error }
   function send(props) {
     var item = newPending(props);
-    push(item);
-    notifyChange();
-    return item;
+    var res = push(item);
+    if (res.ok) notifyChange();
+    return res;
   }
 
   function updateStatus(id, status, adoptedId) {
@@ -93,41 +125,51 @@
         changed = true;
       }
     });
-    if (changed) { saveRaw(data); notifyChange(); }
-    return changed;
+    if (changed) {
+      var saved = saveRaw(data);
+      if (saved.ok) notifyChange();
+      return { ok: saved.ok, changed: true, error: saved.ok ? "" : saved.error };
+    }
+    return { ok: true, changed: false, error: "" };
   }
 
   var channels = [];
+  var storageBound = false;
+  function ensureStorageListener() {
+    if (storageBound) return;
+    storageBound = true;
+    try {
+      global.addEventListener("storage", function (e) {
+        if (!e || e.key === KEY) notifyChange();
+      });
+    } catch (e) { /* no window? */ }
+  }
+
   function onChange(cb) {
     if (typeof cb !== "function") return function () {};
     channels.push(cb);
-    function handler() {
-      cb();
-    }
-    try { global.addEventListener("storage", handler); } catch (e) { /* no window? */ }
+    ensureStorageListener();
     return function () {
       channels = channels.filter(function (c) { return c !== cb; });
     };
   }
 
   function notifyChange() {
-    channels.forEach(function (cb) {
+    // 복사본 순회 (콜백 중 해제 안전)
+    channels.slice().forEach(function (cb) {
       try { cb(); } catch (e) { /* ignore */ }
     });
-    // storage 이벤트는 자동 발생하지 않으므로 수동 발생
-    try {
-      var ev = global.document ? new Event("nyekora-proposal-inbox") : null;
-      if (ev) global.dispatchEvent(ev);
-    } catch (e) { /* ignore */ }
   }
 
   function clear() {
-    saveRaw({ v: 1, items: [] });
-    notifyChange();
+    var saved = saveRaw({ v: 1, items: [] });
+    if (saved.ok) notifyChange();
+    return saved;
   }
 
   var api = {
     KEY: KEY,
+    MAX_MEMO: MAX_MEMO,
     list: list,
     pending: pending,
     send: send,
