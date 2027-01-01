@@ -947,6 +947,14 @@
   var npcMoveTimers = {};
 
   /*
+    P3-2 Tier 3: waypoint walking state, current seat (destination id) per NPC,
+    and the deterministic per-schedule target points (arrival slots).
+  */
+  var npcPathStates = {};
+  var npcSeats = {};
+  var scheduledTargets = {};
+
+  /*
     P2-4 연출(rite-slice.js)이 일시적으로 이동 제어권을 가진 NPC 맵.
     여기 있는 NPC는 자동 일과(moveNpc source="auto", applyScheduleIfNeeded)가 밀어내지 않는다.
   */
@@ -1161,56 +1169,186 @@
     루와타의 기존 동작(setRuwataStatus HUD 연동, ruwataState 기록)은 그대로 유지하며,
     신규 주민(kalor·yarima·niluna·talu)은 dataset.status만 갱신한다.
   */
-  function moveNpc(npcId, destinationName, source, statusText) {
-    if (source === "auto" && choreographyControlled[npcId]) {
-      return;
-    }
-    var npcEl = document.getElementById(npcId);
+  /*
+    P3-2 Tier 3: 목적지 좌표에 도착 슬롯(여러 주민이 같은 곳에 겹치지 않게
+    결정론적으로 분리하는 좌표)을 적용해 최종 목적지를 계산한다.
+  */
+  function resolveSeatPoint(npcId, destinationName) {
     var destination = destinations[destinationName];
+    if (!destination) return null;
 
-    if (!npcEl || !destination) {
-      return;
+    if (!worldLoop || typeof worldLoop.assignArrivalSlots !== "function") {
+      return { x: destination.x, y: destination.y, label: destination.label };
     }
 
+    var assignments = [{ npcId: npcId, destinationId: destinationName }];
+    Object.keys(npcSeats).forEach(function (id) {
+      if (id !== npcId && npcSeats[id] === destinationName) {
+        assignments.push({ npcId: id, destinationId: destinationName });
+      }
+    });
+
+    var slots = worldLoop.assignArrivalSlots(assignments, WORLD) || {};
+    var slot = slots[npcId];
+    if (slot && slot.ok) {
+      return { x: slot.x, y: slot.y, label: slot.label || destination.label };
+    }
+    return { x: destination.x, y: destination.y, label: destination.label };
+  }
+
+  function cancelNpcPath(npcId) {
     if (npcMoveTimers[npcId]) {
       window.clearTimeout(npcMoveTimers[npcId]);
+      npcMoveTimers[npcId] = null;
+    }
+    delete npcPathStates[npcId];
+    var el = document.getElementById(npcId);
+    if (el) {
+      el.classList.remove("is-moving");
+      el.style.transitionDuration = "";
+    }
+  }
+
+  function finishNpcMove(npcId, npcEl, options) {
+    npcEl.classList.remove("is-moving");
+    npcEl.style.transitionDuration = "";
+
+    if (npcId === "ruwata") {
+      if (options.source === "auto") {
+        var ruwataSchedule = getCurrentSchedule("ruwata");
+        if (ruwataSchedule) setRuwataStatus(ruwataSchedule.status);
+      } else {
+        setRuwataStatus(options.label + "에 도착함");
+      }
+      return;
+    }
+
+    var npcSchedule = getCurrentSchedule(npcId);
+    npcEl.dataset.status =
+      (options.source === "auto" && npcSchedule)
+        ? npcSchedule.status
+        : (options.label + "에 도착함");
+
+    // 이 주민의 정보 패널이 열려 있으면 상태를 즉시 갱신한다.
+    if (!infoPanel.classList.contains("hidden") &&
+        !npcDetails.classList.contains("hidden") &&
+        infoTitle.textContent === (npcEl.dataset.name || "")) {
+      infoDesc.textContent = getNpcInfoDescription(npcEl, npcEl.dataset.status);
+      ruwataStatusEl.textContent = npcEl.dataset.status;
+      npcStatusLabel.textContent = npcEl.dataset.name + " 상태";
+    }
+  }
+
+  function stepNpcPath(npcId) {
+    var state = npcPathStates[npcId];
+    if (!state) return;
+
+    var segment = state.segments[state.index];
+    if (!segment) {
+      delete npcPathStates[npcId];
+      finishNpcMove(npcId, state.npcEl, state.options);
+      return;
+    }
+
+    // Per-segment duration so long routes do not spend 1.8s on tiny steps.
+    // The CSS transition list is: left, top, filter.
+    var ms = Math.max(120, Math.round(state.totalMs * (segment.len / state.total)));
+    state.npcEl.style.transitionDuration = ms + "ms, " + ms + "ms, 150ms";
+    state.npcEl.style.left = segment.to.x + "px";
+    state.npcEl.style.top = segment.to.y + "px";
+
+    npcMoveTimers[npcId] = window.setTimeout(function () {
+      npcMoveTimers[npcId] = null;
+      var current = npcPathStates[npcId];
+      if (current !== state) return;
+      current.index += 1;
+      if (current.index >= current.segments.length) {
+        delete npcPathStates[npcId];
+        finishNpcMove(npcId, current.npcEl, current.options);
+      } else {
+        stepNpcPath(npcId);
+      }
+    }, ms);
+  }
+
+  function walkNpcPath(npcId, npcEl, path, options) {
+    cancelNpcPath(npcId);
+
+    var points = (path || []).map(function (p) {
+      return { x: Number(p && p.x), y: Number(p && p.y) };
+    }).filter(function (p) {
+      return isFinite(p.x) && isFinite(p.y);
+    });
+    if (!points.length) return false;
+
+    var segments = [];
+    var total = 0;
+    for (var i = 1; i < points.length; i += 1) {
+      var len = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+      if (len < 0.5) continue;
+      segments.push({ from: points[i - 1], to: points[i], len: len });
+      total += len;
+    }
+
+    if (!segments.length) {
+      var goal = points[points.length - 1];
+      npcEl.style.left = goal.x + "px";
+      npcEl.style.top = goal.y + "px";
+      finishNpcMove(npcId, npcEl, options);
+      return true;
     }
 
     npcEl.classList.add("is-moving");
-    npcEl.style.left = destination.x + "px";
-    npcEl.style.top = destination.y + "px";
+    npcPathStates[npcId] = {
+      segments: segments,
+      index: 0,
+      total: total,
+      totalMs: Math.max(600, Math.min(1800, total * 3.2)),
+      options: options,
+      npcEl: npcEl
+    };
+    stepNpcPath(npcId);
+    return true;
+  }
+
+  function moveNpcToDestination(npcId, destinationName, point, source, statusText) {
+    if (source === "auto" && choreographyControlled[npcId]) {
+      return false;
+    }
+
+    var npcEl = document.getElementById(npcId);
+    var destination = destinations[destinationName];
+
+    if (!npcEl || !destination || !point) {
+      return false;
+    }
+
+    var start = {
+      x: parseFloat(npcEl.style.left),
+      y: parseFloat(npcEl.style.top)
+    };
+    if (!isFinite(start.x) || !isFinite(start.y)) {
+      var npcData = null;
+      (WORLD.npcs || []).forEach(function (n) {
+        if (n.id === npcId) npcData = n;
+      });
+      start = {
+        x: Number(npcData && npcData.x) || 0,
+        y: Number(npcData && npcData.y) || 0
+      };
+    }
+
+    var goal = { x: Number(point.x) || 0, y: Number(point.y) || 0 };
+
+    // P3-2 Tier 3: deterministic waypoint route; falls back to a direct move.
+    var path = worldLoop && typeof worldLoop.routePath === "function"
+      ? worldLoop.routePath(start, goal, WORLD)
+      : [goal];
 
     if (npcId === "ruwata") {
-      if (statusText) {
-        setRuwataStatus(statusText);
-      } else {
-        setRuwataStatus(destination.label + "으로 이동 중");
-      }
-
+      setRuwataStatus(statusText || (destination.label + "으로 이동 중"));
       ruwataState.destination = destinationName;
       ruwataState.mode = source || "manual";
-
-      /*
-        이동 중에도 캐릭터 버튼은 계속 클릭 가능하다.
-        CSS transition으로 위치만 바뀌므로 click 이벤트는 유지된다.
-      */
-      npcMoveTimers[npcId] = window.setTimeout(function () {
-        ruwata.classList.remove("is-moving");
-
-        // 자동 행동 중이라면 일정 상태를 유지하고,
-        // 수동 이동이라면 도착 상태를 알려 준다.
-        if (source === "auto") {
-          var ruwataSchedule = getCurrentSchedule("ruwata");
-
-          if (ruwataSchedule) {
-            setRuwataStatus(ruwataSchedule.status);
-          }
-        } else {
-          setRuwataStatus(destination.label + "에 도착함");
-        }
-
-        npcMoveTimers[npcId] = null;
-      }, 1800);
     } else {
       npcEl.dataset.status = statusText || (destination.label + "으로 이동 중");
 
@@ -1220,29 +1358,21 @@
         ruwataStatusEl.textContent = npcEl.dataset.status;
         npcStatusLabel.textContent = npcEl.dataset.name + " 상태";
       }
-
-      npcMoveTimers[npcId] = window.setTimeout(function () {
-        npcEl.classList.remove("is-moving");
-
-        var npcSchedule = getCurrentSchedule(npcId);
-
-        npcEl.dataset.status =
-          (source === "auto" && npcSchedule)
-            ? npcSchedule.status
-            : (destination.label + "에 도착함");
-
-        // 이 주민의 정보 패널이 열려 있으면 상태를 즉시 갱신한다.
-        if (!infoPanel.classList.contains("hidden") &&
-            !npcDetails.classList.contains("hidden") &&
-            infoTitle.textContent === (npcEl.dataset.name || "")) {
-          infoDesc.textContent = getNpcInfoDescription(npcEl, npcEl.dataset.status);
-          ruwataStatusEl.textContent = npcEl.dataset.status;
-          npcStatusLabel.textContent = npcEl.dataset.name + " 상태";
-        }
-
-        npcMoveTimers[npcId] = null;
-      }, 1800);
     }
+
+    npcSeats[npcId] = destinationName;
+    return walkNpcPath(npcId, npcEl, path, {
+      npcId: npcId,
+      destinationName: destinationName,
+      label: destination.label,
+      source: source || "manual"
+    });
+  }
+
+  function moveNpc(npcId, destinationName, source, statusText) {
+    var point = resolveSeatPoint(npcId, destinationName);
+    if (!point) return;
+    moveNpcToDestination(npcId, destinationName, point, source, statusText);
   }
 
   /*
@@ -1376,6 +1506,33 @@
     return list[0];
   }
 
+  /*
+    P3-2 Tier 3: 현재 시각의 모든 일과 목적지를 한 번에 계산해
+    같은 목적지에 여러 주민이 몰릴 때 도착 슬롯을 결정론적으로 분리한다.
+  */
+  function refreshScheduledTargets() {
+    var assignments = [];
+
+    Object.keys(npcSchedules || {}).forEach(function (npcId) {
+      var schedule = getCurrentSchedule(npcId);
+      if (!schedule || !destinations[schedule.destination]) return;
+      assignments.push({ npcId: npcId, destinationId: schedule.destination });
+    });
+
+    var slots = worldLoop && typeof worldLoop.assignArrivalSlots === "function"
+      ? (worldLoop.assignArrivalSlots(assignments, WORLD) || {})
+      : null;
+
+    assignments.forEach(function (assignment) {
+      var slot = slots && slots[assignment.npcId];
+      var destination = destinations[assignment.destinationId];
+      scheduledTargets[assignment.npcId] = slot && slot.ok
+        ? { x: slot.x, y: slot.y, label: slot.label || destination.label }
+        : (destination ? { x: destination.x, y: destination.y, label: destination.label } : null);
+      npcSeats[assignment.npcId] = assignment.destinationId;
+    });
+  }
+
   function applyScheduleIfNeeded() {
     /*
       자동 행동이 켜져 있으면 schedules에 일정이 있는 모든 주민
@@ -1383,6 +1540,8 @@
       루와타의 HUD·패널 동작은 기존과 동일하게 유지되고,
       신규 주민은 dataset.status만 갱신된다.
     */
+    refreshScheduledTargets();
+
     Object.keys(npcSchedules || {}).forEach(function (npcId) {
       if (choreographyControlled[npcId]) {
         return;
@@ -1412,7 +1571,10 @@
         ruwataState.mode = "auto";
       }
 
-      moveNpc(npcId, schedule.destination, "auto", schedule.status);
+      var target = scheduledTargets[npcId] || resolveSeatPoint(npcId, schedule.destination);
+      if (!target) return;
+
+      moveNpcToDestination(npcId, schedule.destination, target, "auto", schedule.status);
 
       // 루와타 패널이 열려 있을 때 상태 설명을 최신화한다 (기존 동작 유지).
       if (npcId === "ruwata" &&
@@ -1554,10 +1716,9 @@
     var curY = parseFloat(npcEl.style.top);
     var moved = !isFinite(curX) || !isFinite(curY) || Math.abs(curX - x) > 0.5 || Math.abs(curY - y) > 0.5;
 
-    if (npcMoveTimers[npcId]) {
-      window.clearTimeout(npcMoveTimers[npcId]);
-      npcMoveTimers[npcId] = null;
-    }
+    // P3-2 Tier 3: 연출 이동은 진행 중인 경로 이동을 취소하고 제어권을 가져온다.
+    cancelNpcPath(npcId);
+    delete npcSeats[npcId];
 
     npcEl.style.left = x + "px";
     npcEl.style.top = y + "px";
@@ -1617,16 +1778,13 @@
     ids.forEach(function (id) {
       if (controlled) {
         choreographyControlled[id] = true;
-        if (npcMoveTimers[id]) {
-          window.clearTimeout(npcMoveTimers[id]);
-          npcMoveTimers[id] = null;
-        }
-        var el = document.getElementById(id);
-        if (el) el.classList.remove("is-moving");
+        cancelNpcPath(id);
+        delete npcSeats[id];
       } else {
         if (choreographyControlled[id]) released = true;
         delete choreographyControlled[id];
         delete lastAppliedScheduleIds[id];
+        delete npcSeats[id];
       }
     });
     if (!controlled && released && isAutoBehaviorOn) {
@@ -1649,6 +1807,20 @@
     getTimeSyncStatus: function () { return "unbiased-world"; },
     getResources: function () { return JSON.parse(JSON.stringify(getCurrentResources())); },
     getDestinations: function () { return JSON.parse(JSON.stringify(destinations)); },
+    getSeats: function () { return JSON.parse(JSON.stringify(npcSeats)); },
+    getNpcPaths: function () {
+      var out = {};
+      Object.keys(npcPathStates).forEach(function (id) {
+        var st = npcPathStates[id];
+        out[id] = { index: st.index, segments: st.segments.length, total: st.total, totalMs: st.totalMs };
+      });
+      return out;
+    },
+    getRoutePreview: function (from, to) {
+      return worldLoop && typeof worldLoop.routePath === "function"
+        ? worldLoop.routePath(from, to, WORLD)
+        : [];
+    },
     advanceDays: function (n) {
       DEBUG_OFFSET_MIN += Math.max(0, Math.floor(Number(n) || 1)) * 1440;
       try { localStorage.setItem("nyekora-village:debug-offset:min", String(DEBUG_OFFSET_MIN)); } catch (e) {}

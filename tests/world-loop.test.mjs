@@ -81,3 +81,66 @@ test("P3-2 Tier 2: entrance offset pushes points out of building footprints", ()
   assert.equal(res.entranceOffset, true);
   assert.ok(res.y > 400 || res.x < 388 || res.x > 512 || res.y < 284);
 });
+
+function segmentsClear(route) {
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1];
+    const b = route[i];
+    const steps = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 4));
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      if (!Loop.isWalkablePoint(p, WORLD)) return false;
+    }
+  }
+  return true;
+}
+
+test("P3-2 Tier 3: every place pair routes without falling back and stays walkable", () => {
+  const ids = Object.keys(WORLD.places);
+  for (const fromId of ids) {
+    for (const toId of ids) {
+      if (fromId === toId) continue;
+      const from = Loop.validateDestination(fromId, WORLD);
+      const to = Loop.validateDestination(toId, WORLD);
+      const route = Loop.routePath(from, to, WORLD);
+      const last = route[route.length - 1];
+      assert.ok(last, `${fromId}->${toId} route exists`);
+      assert.ok(Math.abs(last.x - to.x) < 0.001 && Math.abs(last.y - to.y) < 0.001,
+        `${fromId}->${toId} ends at goal`);
+      if (Math.hypot(from.x - to.x, from.y - to.y) > 1) {
+        assert.ok(route.length > 1, `${fromId}->${toId} is not a direct fallback`);
+      }
+      assert.equal(segmentsClear(route), true, `${fromId}->${toId} avoids blocked cells`);
+    }
+  }
+});
+
+test("P3-2 Tier 3: routing is deterministic and start==goal is a single point", () => {
+  const from = Loop.validateDestination("house-northridge", WORLD);
+  const to = Loop.validateDestination("field-north", WORLD);
+  assert.deepEqual(Loop.routePath(from, to, WORLD), Loop.routePath(from, to, WORLD));
+  assert.deepEqual(Loop.routePath(from, from, WORLD), [{ x: from.x, y: from.y }]);
+});
+
+test("P3-2 Tier 3: shared destinations get distinct walkable arrival slots", () => {
+  const npcIds = WORLD.npcs.map((n) => n.id);
+  for (const destId of Object.keys(WORLD.places)) {
+    const assignments = npcIds.map((npcId) => ({ npcId, destinationId: destId }));
+    const first = Loop.assignArrivalSlots(assignments, WORLD);
+    const second = Loop.assignArrivalSlots(assignments, WORLD);
+    assert.deepEqual(first, second, `${destId} slots are deterministic`);
+
+    const points = Object.values(first);
+    for (const p of points) {
+      assert.equal(p.ok, true, `${p.npcId}@${destId} resolves`);
+      assert.equal(Loop.isWalkablePoint(p, WORLD), true, `${p.npcId}@${destId} is walkable`);
+    }
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) >= Loop.SLOT_MIN_GAP - 0.001,
+          `${points[i].npcId}/${points[j].npcId}@${destId} do not overlap`);
+      }
+    }
+  }
+});
