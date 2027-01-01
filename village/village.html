@@ -21,6 +21,13 @@
     <span id="village-period">아침</span>
   </div>
 
+  <div class="time-row time-row-world" aria-label="세계 시간 정보">
+    <span id="village-day">Day 1</span>
+    <span id="village-season">1계절</span>
+    <span id="village-weather">맑음</span>
+    <span id="village-time-sync" class="time-sync" title="시간 동기화 상태">sync:…</span>
+  </div>
+
   <div class="time-row">
     <span id="npc-status-label">Ruwata 상태</span>
     <strong id="ruwata-status">악기 제작 중</strong>
@@ -31,6 +38,7 @@
     <button id="behavior-toggle" type="button">자동 행동: 꺼짐</button>
     <button id="meeting-toggle" type="button">NPC 회의</button>
     <button id="rite-toggle" type="button" aria-controls="rite-panel" aria-expanded="false">성인 의례 하루</button>
+    <button id="time-next-day" type="button" class="btn-debug" title="디버그: 하루 넘기기">다음 날</button>
   </div>
 
   <div class="time-row proposal-hud-row">
@@ -270,8 +278,12 @@
   <script src="chat-store.js"></script>
   <script src="chat-sync.js"></script>
   <script src="meeting-npcs.js"></script>
+  <script src="../cloud-config.js"></script>
+  <script src="../vendor/supabase.js"></script>
   <script src="village-world.js"></script>
   <script src="rite-slice-core.js"></script>
+  <script src="time-system.js"></script>
+  <script src="time-sync.js"></script>
   <script src="village.js"></script>
   <script src="rite-slice.js"></script>
   <script src="meeting-engine.js"></script>

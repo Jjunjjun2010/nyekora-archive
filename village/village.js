@@ -892,6 +892,11 @@
   // 시간 HUD 관련 요소
   var villageTimeEl = document.getElementById("village-time");
   var villagePeriodEl = document.getElementById("village-period");
+  var villageDayEl = document.getElementById("village-day");
+  var villageSeasonEl = document.getElementById("village-season");
+  var villageWeatherEl = document.getElementById("village-weather");
+  var villageTimeSyncEl = document.getElementById("village-time-sync");
+  var timeNextDayBtn = document.getElementById("time-next-day");
   var ruwataStatusEl = document.getElementById("ruwata-status");
   var npcStatusLabel = document.getElementById("npc-status-label");
   var timeToggle = document.getElementById("time-toggle");
@@ -942,20 +947,77 @@
   */
   var choreographyControlled = {};
 
-  // 게임 내부 시간: 06:00부터 시작
-  var gameMinutes = 6 * 60;
+  // P3-1: time system (deterministic). Falls back to legacy defaults if module missing.
+  var TIME_STORAGE_KEY = "nyekora-village:time:v1";
+  var timeSystem = window.NyekoraVillageTime || null;
+  var timeSync = window.NyekoraVillageTimeSync || null;
+  var timeSyncClient = null;
+  var timeSyncStatus = "local"; // local | supabase | none
+  var timeState = timeSystem
+    ? timeSystem.restore((function () { try { return localStorage.getItem(TIME_STORAGE_KEY); } catch (e) { return null; } })(), { minuteOfDay: 6 * 60, dayIndex: 0, paused: true, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30 })
+    : { minuteOfDay: 6 * 60, dayIndex: 0, paused: true, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30 };
 
-  /*
-    시간 흐름 속도.
-    1초마다 게임 시간 10분이 흐른다.
-    필요하면 나중에 이 값만 바꾸면 된다.
-  */
-  var minutesPerTick = 10;
-  var tickMs = 1000;
-
+  // Legacy aliases (kept for compatibility within this file)
+  var gameMinutes = timeState.minuteOfDay;
+  var minutesPerTick = timeState.minutesPerTick;
+  var tickMs = timeState.tickMs;
+  var isTimePaused = !!timeState.paused;
   var timeInterval = null;
-  // 마을에 접속할 때마다 시간은 일시정지 상태로 시작한다.
-  var isTimePaused = true;
+
+  function saveTimeState() {
+    if (!timeSystem) return;
+    try { localStorage.setItem(TIME_STORAGE_KEY, timeSystem.serialize(timeState)); } catch (e) {}
+  }
+
+  function syncLegacyTime() {
+    gameMinutes = timeState.minuteOfDay;
+    minutesPerTick = timeState.minutesPerTick;
+    tickMs = timeState.tickMs;
+    isTimePaused = !!timeState.paused;
+  }
+
+  function updateTimeSyncHud() {
+    if (!villageTimeSyncEl) return;
+    var status = timeSyncStatus || "local";
+    var label = "sync";
+    if (status === "supabase") label = "sync: ✅";
+    else if (status === "local") label = "sync: 💾";
+    else label = "sync: ✕";
+    villageTimeSyncEl.textContent = label;
+    villageTimeSyncEl.title = "시간 동기화 상태: " + status;
+  }
+
+  function persistTimeAnchor(running) {
+    // Always persist local snapshot first.
+    saveTimeState();
+    if (!timeSync || typeof timeSync.save !== "function") return Promise.resolve({ ok: false, source: "local" });
+    var isRunning = running != null ? !!running : !timeState.paused;
+    return timeSync.save(timeState, isRunning, timeSyncClient).then(function (res) {
+      if (res && res.client) timeSyncClient = res.client;
+      if (res && res.source) timeSyncStatus = res.source;
+      updateTimeSyncHud();
+      return res;
+    }).catch(function () {
+      timeSyncStatus = "local";
+      updateTimeSyncHud();
+      return { ok: false, source: "local" };
+    });
+  }
+
+  function applyResolvedTimeState(nextState) {
+    if (!nextState) return;
+    timeState.dayIndex = Math.max(0, Math.floor(Number(nextState.dayIndex) || 0));
+    timeState.minuteOfDay = Math.max(0, Math.floor(Number(nextState.minuteOfDay) || 0)) % 1440;
+    timeState.paused = !!nextState.paused;
+    if (nextState.minutesPerTick != null) timeState.minutesPerTick = Math.max(1, Math.floor(Number(nextState.minutesPerTick) || 10));
+    if (nextState.tickMs != null) timeState.tickMs = Math.max(50, Math.floor(Number(nextState.tickMs) || 1000));
+    if (nextState.seasonLengthDays != null) timeState.seasonLengthDays = Math.max(1, Math.floor(Number(nextState.seasonLengthDays) || 30));
+    if (timeSystem && typeof timeSystem.recalc === "function") timeState = timeSystem.recalc(timeState);
+    syncLegacyTime();
+    if (timeToggle) timeToggle.textContent = timeState.paused ? "시간 재개" : "시간 일시정지";
+    updateTimeDisplay();
+    updateTimeSyncHud();
+  }
 
   /*
     자동 행동이 켜져 있으면 시간대에 따라 일과가 정의된 모든 주민
@@ -1251,16 +1313,33 @@
     }
 
     timeInterval = window.setInterval(function () {
-      if (isTimePaused) {
+      syncLegacyTime();
+      if (timeState.paused) {
         return;
       }
 
-      gameMinutes += minutesPerTick;
-
-      if (gameMinutes >= 24 * 60) {
-        gameMinutes = gameMinutes % (24 * 60);
+      if (timeSystem) {
+        var result = timeSystem.tick(timeState);
+        timeState = result.state;
+        if (result.changedDay) {
+          saveTimeState();
+          // Persist running anchor at new day boundary (no server cron/token loop).
+          persistTimeAnchor(!timeState.paused);
+          // P3-4 hook point: day rollover event (minimal; no Canon mutation)
+          try {
+            window.dispatchEvent(new CustomEvent("nyekora:village-day-changed", { detail: { dayIndex: timeState.dayIndex } }));
+          } catch (e) {}
+        }
+      } else {
+        // Legacy fallback
+        timeState.minuteOfDay += minutesPerTick;
+        if (timeState.minuteOfDay >= 24 * 60) {
+          timeState.minuteOfDay = timeState.minuteOfDay % (24 * 60);
+          timeState.dayIndex = (timeState.dayIndex || 0) + 1;
+        }
       }
 
+      syncLegacyTime();
       updateTimeDisplay();
 
       if (isAutoBehaviorOn) {
@@ -1270,14 +1349,11 @@
   }
 
   function updateTimeDisplay() {
+    syncLegacyTime();
     var hours = Math.floor(gameMinutes / 60);
     var minutes = gameMinutes % 60;
 
-    var timeText =
-      pad2(hours) +
-      ":" +
-      pad2(minutes);
-
+    var timeText = pad2(hours) + ":" + pad2(minutes);
     var schedule = getCurrentSchedule();
 
     if (villageTimeEl) {
@@ -1286,6 +1362,20 @@
 
     if (villagePeriodEl && schedule) {
       villagePeriodEl.textContent = schedule.period;
+    }
+
+    // P3-1: day/season/weather HUD (system labels; lore naming deferred to Phase 5)
+    if (timeSystem) {
+      var label = timeSystem.getLabel(timeState);
+      if (villageDayEl) villageDayEl.textContent = label.day;
+      if (villageSeasonEl) villageSeasonEl.textContent = label.season;
+      if (villageWeatherEl) villageWeatherEl.textContent = label.weather;
+      // Use daypart when no schedule label is available
+      if (villagePeriodEl && !schedule) {
+        villagePeriodEl.textContent = label.daypart;
+      }
+    } else {
+      if (villageDayEl) villageDayEl.textContent = "Day " + ((timeState.dayIndex || 0) + 1);
     }
   }
 
@@ -1372,10 +1462,18 @@
   }
 
   if (timeToggle) {
-    timeToggle.addEventListener("click", function () {
-      isTimePaused = !isTimePaused;
+    // Initialize label from restored state
+    timeToggle.textContent = timeState.paused ? "시간 재개" : "시간 일시정지";
 
-      timeToggle.textContent = isTimePaused
+    timeToggle.addEventListener("click", function () {
+      timeState.paused = !timeState.paused;
+      if (timeSystem) timeState = timeSystem.setPaused(timeState, timeState.paused);
+      syncLegacyTime();
+      saveTimeState();
+      // Persist anchor to Supabase (or local fallback). No continuous server process.
+      persistTimeAnchor(!timeState.paused);
+
+      timeToggle.textContent = timeState.paused
         ? "시간 재개"
         : "시간 일시정지";
 
@@ -1401,7 +1499,51 @@
   // 초기 상태 반영
   setRuwataStatus("악기 제작 중");
   updateTimeDisplay();
-  startClock();
+  if (timeNextDayBtn) {
+    timeNextDayBtn.addEventListener("click", function () {
+      if (!timeSystem) return;
+      timeState = timeSystem.advanceDays(timeState, 1);
+      syncLegacyTime();
+      saveTimeState();
+      persistTimeAnchor(!timeState.paused);
+      updateTimeDisplay();
+    });
+  }
+
+  async function initVillageTime() {
+    // Load shared Nyekora time anchor (Supabase) so refresh/re-entry continues.
+    // No always-on server process: when "running", we compute elapsed time from anchor.
+    if (timeSync && typeof timeSync.load === "function") {
+      try {
+        var loaded = await timeSync.load(timeSystem);
+        if (loaded && loaded.client) timeSyncClient = loaded.client;
+        if (loaded && loaded.source) timeSyncStatus = loaded.source;
+        if (loaded && loaded.resolved && loaded.resolved.state) {
+          applyResolvedTimeState(loaded.resolved.state);
+          saveTimeState();
+        }
+      } catch (e) {
+        // local fallback already loaded
+      }
+    }
+    updateTimeSyncHud();
+    updateTimeDisplay();
+    startClock();
+  }
+
+  // Persist on leave (no periodic token-wasting writes).
+  window.addEventListener("beforeunload", function () {
+    try { saveTimeState(); } catch (e) {}
+    // Best-effort sync (may not complete on hard close, but anchor model keeps it safe)
+    persistTimeAnchor(!timeState.paused);
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") {
+      persistTimeAnchor(!timeState.paused);
+    }
+  });
+
+  initVillageTime();
 
   /*
     대화 시스템(아래 별도 IIFE)에서 현재 마을 상태를 읽을 수 있도록
@@ -1543,9 +1685,22 @@
     restoreNpcOrigins: restoreNpcOrigins,
     setChoreographyControl: setChoreographyControl,
     isChoreographyControlled: function (npcId) { return !!choreographyControlled[npcId]; },
-    getGameMinutes: function () { return gameMinutes; },
-    isTimePaused: function () { return isTimePaused; },
-    isAutoBehaviorOn: function () { return isAutoBehaviorOn; }
+    getGameMinutes: function () { return timeState.minuteOfDay; },
+    isTimePaused: function () { return !!timeState.paused; },
+    isAutoBehaviorOn: function () { return isAutoBehaviorOn; },
+    // P3-1 additions (read-only / safe controls)
+    getTimeState: function () { return JSON.parse(JSON.stringify(timeState)); },
+    getTimeLabel: function () { return timeSystem ? timeSystem.getLabel(timeState) : null; },
+    getTimeSyncStatus: function () { return timeSyncStatus; },
+    advanceDays: function (n) {
+      if (!timeSystem) return null;
+      timeState = timeSystem.advanceDays(timeState, n);
+      syncLegacyTime();
+      saveTimeState();
+      persistTimeAnchor(!timeState.paused);
+      updateTimeDisplay();
+      return JSON.parse(JSON.stringify(timeState));
+    }
   };
 })();
 
