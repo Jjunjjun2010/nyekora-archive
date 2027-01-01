@@ -110,7 +110,9 @@
         for (var i = 0; i < entries.length; i += 1) {
           var entry = entries[i];
           if (!entry || !entry.id) continue;
-          if (day === totalDays && num(entry.start, 0) > currentMinute) continue;
+          // Production accrues after entering a schedule (strict > start), so the
+          // 06:00 world start reports the initial stock rather than instant yields.
+          if (day === totalDays && num(entry.start, 0) >= currentMinute) continue;
           var delta = table[entry.id];
           if (!delta) continue;
           for (var r = 0; r < RESOURCE_IDS.length; r += 1) {
