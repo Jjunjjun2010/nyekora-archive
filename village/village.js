@@ -947,17 +947,16 @@
   */
   var choreographyControlled = {};
 
-  // P3-1: time system (deterministic). Falls back to legacy defaults if module missing.
-  var TIME_STORAGE_KEY = "nyekora-village:time:v1";
+  // P3-1 (unbiased world clock): time is a pure function of real time. No sync/poll/anchor/token waste.
   var timeSystem = window.NyekoraVillageTime || null;
-  var timeSync = window.NyekoraVillageTimeSync || null;
-  var timeSyncClient = null;
-  var timeSyncStatus = "local"; // local | supabase | none
-  var timeChannel = null;
-  try { timeChannel = new BroadcastChannel("nyekora-village-time"); } catch (e) { timeChannel = null; }
+  var WORLD_EPOCH_MS = Date.UTC(2027, 0, 1, 0, 0, 0);
+  var REAL_MS_PER_GAME_MIN = 100; // 10 game minutes per 1 real second
+  var GAME_START_MIN = 6 * 60;
+  var DEBUG_OFFSET_MIN = 0;
+  try { DEBUG_OFFSET_MIN = parseInt(localStorage.getItem("nyekora-village:debug-offset:min"), 10) || 0; } catch (e) {}
   var timeState = timeSystem
-    ? timeSystem.restore((function () { try { return localStorage.getItem(TIME_STORAGE_KEY); } catch (e) { return null; } })(), { minuteOfDay: 6 * 60, dayIndex: 0, paused: true, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30 })
-    : { minuteOfDay: 6 * 60, dayIndex: 0, paused: true, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30 };
+    ? timeSystem.createState({ dayIndex: 0, minuteOfDay: GAME_START_MIN, paused: false, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30 })
+    : { dayIndex: 0, minuteOfDay: GAME_START_MIN, paused: false, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30, seasons: [] };
 
   // Legacy aliases (kept for compatibility within this file)
   var gameMinutes = timeState.minuteOfDay;
@@ -971,6 +970,15 @@
     try { localStorage.setItem(TIME_STORAGE_KEY, timeSystem.serialize(timeState)); } catch (e) {}
   }
 
+  function computeGlobalTime() {
+    if (timeState.paused) return;
+    var tm = Math.floor((Date.now() - WORLD_EPOCH_MS) / REAL_MS_PER_GAME_MIN) + GAME_START_MIN + DEBUG_OFFSET_MIN;
+    tm = Math.max(GAME_START_MIN, tm);
+    timeState.dayIndex = Math.floor(tm / 1440);
+    timeState.minuteOfDay = ((tm % 1440) + 1440) % 1440;
+    if (timeSystem && typeof timeSystem.recalc === "function") timeState = timeSystem.recalc(timeState);
+  }
+
   function syncLegacyTime() {
     gameMinutes = timeState.minuteOfDay;
     minutesPerTick = timeState.minutesPerTick;
@@ -980,13 +988,8 @@
 
   function updateTimeSyncHud() {
     if (!villageTimeSyncEl) return;
-    var status = timeSyncStatus || "local";
-    var label = "sync";
-    if (status === "supabase") label = "sync: ✅";
-    else if (status === "local") label = "sync: 💾";
-    else label = "sync: ✕";
-    villageTimeSyncEl.textContent = label;
-    villageTimeSyncEl.title = "시간 동기화 상태: " + status;
+    villageTimeSyncEl.textContent = "세계시계";
+    villageTimeSyncEl.title = "니에코라·RealTime 기반 결정론 세계시계 (창 간 자동 동기화)";
   }
 
   function absoluteMinute(s) {
@@ -1348,6 +1351,8 @@
   */
 
   function startClock() {
+    computeGlobalTime();
+    syncLegacyTime();
     updateTimeDisplay();
     // 자동 행동이 꺼져 있으면 접속 직후 일정에 따라 이동시키지 않는다.
     if (isAutoBehaviorOn) {
@@ -1355,39 +1360,14 @@
     }
 
     timeInterval = window.setInterval(function () {
-      syncLegacyTime();
-      if (timeState.paused) {
-        return;
-      }
-
-      if (timeSystem) {
-        var result = timeSystem.tick(timeState);
-        timeState = result.state;
-        if (result.changedDay) {
-          saveTimeState();
-          // Persist running anchor at new day boundary (no server cron/token loop).
-          persistTimeAnchor(!timeState.paused);
-          // P3-4 hook point: day rollover event (minimal; no Canon mutation)
-          try {
-            window.dispatchEvent(new CustomEvent("nyekora:village-day-changed", { detail: { dayIndex: timeState.dayIndex } }));
-          } catch (e) {}
-        }
-      } else {
-        // Legacy fallback
-        timeState.minuteOfDay += minutesPerTick;
-        if (timeState.minuteOfDay >= 24 * 60) {
-          timeState.minuteOfDay = timeState.minuteOfDay % (24 * 60);
-          timeState.dayIndex = (timeState.dayIndex || 0) + 1;
-        }
-      }
-
+      computeGlobalTime();
       syncLegacyTime();
       updateTimeDisplay();
 
       if (isAutoBehaviorOn) {
         applyScheduleIfNeeded();
       }
-    }, tickMs);
+    }, 1000);
   }
 
   function updateTimeDisplay() {
@@ -1507,18 +1487,10 @@
     // Initialize label from restored state
     timeToggle.textContent = timeState.paused ? "시간 재개" : "시간 일시정지";
 
-    timeToggle.addEventListener("click", async function () {
-      var resuming = timeState.paused;
-      // On resume, adopt the latest global anchor first so all windows continue from the same time.
-      if (resuming && timeSync && typeof timeSync.pull === "function") {
-        await pullGlobalTime();
-      }
-      timeState.paused = !resuming;
+    timeToggle.addEventListener("click", function () {
+      timeState.paused = !timeState.paused;
       if (timeSystem) timeState = timeSystem.setPaused(timeState, timeState.paused);
       syncLegacyTime();
-      saveTimeState();
-      // Persist anchor to Supabase (or local fallback). No continuous server process.
-      persistTimeAnchor(!timeState.paused);
 
       timeToggle.textContent = timeState.paused
         ? "시간 재개"
@@ -1546,64 +1518,32 @@
   // 초기 상태 반영
   setRuwataStatus("악기 제작 중");
   updateTimeDisplay();
-  if (timeNextDayBtn) {
-    timeNextDayBtn.addEventListener("click", function () {
-      if (!timeSystem) return;
-      timeState = timeSystem.advanceDays(timeState, 1);
-      syncLegacyTime();
-      saveTimeState();
-      persistTimeAnchor(!timeState.paused);
-      updateTimeDisplay();
-    });
-  }
 
-  async function initVillageTime() {
-    // Load shared Nyekora time anchor (Supabase) so refresh/re-entry continues.
-    // No always-on server process: when "running", we compute elapsed time from anchor.
-    if (timeSync && typeof timeSync.load === "function") {
-      try {
-        var loaded = await timeSync.load(timeSystem);
-        if (loaded && loaded.client) timeSyncClient = loaded.client;
-        if (loaded && loaded.source) timeSyncStatus = loaded.source;
-        if (loaded && loaded.resolved && loaded.resolved.state) {
-          applyRemoteTime(loaded.resolved);
-          saveTimeState();
-        }
-      } catch (e) {
-        // local fallback already loaded
-      }
-    }
+  function startUnbiasedWorldClock() {
+    computeGlobalTime();
+    syncLegacyTime();
     updateTimeSyncHud();
     updateTimeDisplay();
     startClock();
   }
 
-  // Persist on leave (no periodic token-wasting writes).
+  // Persist pause state locally (optional, best-effort; no server anchor).
   window.addEventListener("beforeunload", function () {
     try { saveTimeState(); } catch (e) {}
-    // Best-effort sync (may not complete on hard close, but anchor model keeps it safe)
-    persistTimeAnchor(!timeState.paused);
-  });
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "hidden") {
-      persistTimeAnchor(!timeState.paused);
-    } else {
-      // Re-sync when the tab becomes visible again (other window may have changed time).
-      pullGlobalTime();
-    }
   });
 
-  // Same-browser tabs: instant notify. Cross-profile/incognito: Supabase poll below.
-  if (timeChannel) {
-    timeChannel.onmessage = function () { pullGlobalTime(); };
+  // keep new-day debug button behavior
+  if (timeNextDayBtn) {
+    timeNextDayBtn.addEventListener("click", function () {
+      DEBUG_OFFSET_MIN += 1440;
+      try { localStorage.setItem("nyekora-village:debug-offset:min", String(DEBUG_OFFSET_MIN)); } catch (e) {}
+      computeGlobalTime();
+      syncLegacyTime();
+      updateTimeDisplay();
+    });
   }
 
-  // Lightweight read-only poll (no writes, no server process). Keeps two open windows aligned.
-  var timeSyncPoll = window.setInterval(function () {
-    if (document.visibilityState !== "hidden") pullGlobalTime();
-  }, 15000);
-
-  initVillageTime();
+  startUnbiasedWorldClock();
 
   /*
     대화 시스템(아래 별도 IIFE)에서 현재 마을 상태를 읽을 수 있도록
@@ -1751,13 +1691,12 @@
     // P3-1 additions (read-only / safe controls)
     getTimeState: function () { return JSON.parse(JSON.stringify(timeState)); },
     getTimeLabel: function () { return timeSystem ? timeSystem.getLabel(timeState) : null; },
-    getTimeSyncStatus: function () { return timeSyncStatus; },
+    getTimeSyncStatus: function () { return "unbiased-world"; },
     advanceDays: function (n) {
-      if (!timeSystem) return null;
-      timeState = timeSystem.advanceDays(timeState, n);
+      DEBUG_OFFSET_MIN += Math.max(0, Math.floor(Number(n) || 1)) * 1440;
+      try { localStorage.setItem("nyekora-village:debug-offset:min", String(DEBUG_OFFSET_MIN)); } catch (e) {}
+      computeGlobalTime();
       syncLegacyTime();
-      saveTimeState();
-      persistTimeAnchor(!timeState.paused);
       updateTimeDisplay();
       return JSON.parse(JSON.stringify(timeState));
     }
