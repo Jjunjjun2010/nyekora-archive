@@ -902,6 +902,8 @@
   var npcStatusLabel = document.getElementById("npc-status-label");
   var timeToggle = document.getElementById("time-toggle");
   var behaviorToggle = document.getElementById("behavior-toggle");
+  var saveModeToggle = document.getElementById("save-mode-toggle");
+  var saveMode = window.NyekoraSaveMode || null;
 
   // 지도의 기준 해상도 (village-world.js 데이터 사용)
   var STAGE_W = WORLD.stage.width;
@@ -1659,6 +1661,28 @@
     });
   }
 
+  // P3-2 API 절약모드 토글 (L0 상시 / L1 수동 / L2 일일 한도 자동)
+  function updateSaveModeToggle(state) {
+    if (!saveModeToggle || !saveMode) return;
+    var info = state || saveMode.status();
+    var label = "절약모드: " + (info.active ? "켜짐" : "꺼짐");
+    if (info.auto && !info.enabled) label = "절약모드: 자동 (일일 한도)";
+    saveModeToggle.textContent = label;
+    saveModeToggle.setAttribute("aria-pressed", info.active ? "true" : "false");
+    saveModeToggle.title = "API 사용 " + info.dailyTokens + " / " + info.dailyLimit +
+      " 토큰 (오늘 " + info.dailyCalls + "회) · 응답 캐시·3초 쿨다운 상시 적용" +
+      (info.active ? " · 규칙 기반 응답 + 회의 2명 축소" : "");
+  }
+
+  if (saveModeToggle && saveMode) {
+    saveModeToggle.addEventListener("click", function () {
+      saveMode.toggle();
+      updateSaveModeToggle();
+    });
+    saveMode.onChange(updateSaveModeToggle);
+    updateSaveModeToggle();
+  }
+
   startUnbiasedWorldClock();
 
   /*
@@ -1676,7 +1700,9 @@
         period: schedule ? schedule.period : "",
         status: ruwataState.status,
         activity: schedule ? schedule.description : "",
-        resources: getCurrentResources()
+        resources: getCurrentResources(),
+        day: timeState.dayIndex + 1,
+        absoluteMinute: getWorldAbsoluteMinute()
       };
     }
   };
@@ -1851,6 +1877,7 @@
   var chatStore = window.NyekoraChatStore || null;
   var loreLookup = window.NyekoraLore || null;
   var chatSync = window.NyekoraChatSync || null;
+  var saveMode = window.NyekoraSaveMode || null;
 
   var chat = document.getElementById("ruwata-chat");
   var chatClose = document.getElementById("ruwata-chat-close");
@@ -2114,10 +2141,12 @@
 
   function maybeSummarizeMemory() {
     if (!CHAT_API_URL || isSummarizing || !chatSync || !chatSync.setMemory) return;
+    // L1/L2 절약모드에서는 요약 API 호출 자체를 건너뛴다.
+    if (saveMode && saveMode.active()) return;
 
     var total = conversationFor(DEFAULT_NPC_ID).length;
     var already = ruwataMemory.summarizedCount || 0;
-    if (total - already < 12) return;
+    if (total - already < (saveMode ? 18 : 12)) return;
 
     var recent = conversationFor(DEFAULT_NPC_ID).slice(-60).map(function (message) {
       var role = message.role === "assistant" || message.speaker === "npc" ? "assistant" : "user";
@@ -2315,12 +2344,36 @@
 
   function requestNpcReply(loreResult) {
     var profile = activeProfile();
+    var stateSnapshot = getVillageStateSnapshot(profile);
     var history = activeConversation().slice(-16).map(function (message) {
       return {
         role: message.role === "assistant" || message.speaker === "npc" ? "assistant" : "user",
         content: String(message.text || message.content || "").slice(0, 1000)
       };
     });
+
+    var question = "";
+    for (var i = history.length - 1; i >= 0; i -= 1) {
+      if (history[i].role === "user") {
+        question = history[i].content;
+        break;
+      }
+    }
+
+    // L0: 같은 NPC + 같은 질문 + 같은 마을 날짜 + 같은 참고 기록이면 API 없이 재사용한다.
+    var cacheKey = saveMode
+      ? saveMode.buildCacheKey(profile.id, question, stateSnapshot.day,
+          (loreResult && loreResult.refs || []).map(function (ref) { return ref.id; }))
+      : "";
+    if (cacheKey) {
+      var cached = saveMode.cacheGet(cacheKey);
+      if (cached) return Promise.resolve(cached);
+    }
+
+    // L1/L2: 규칙 기반 응답으로 전환(API 호출 0).
+    if (saveMode && saveMode.active()) {
+      return Promise.resolve(createTestResponse(question, loreResult));
+    }
 
     if (history.length) {
       var last = history[history.length - 1];
@@ -2341,8 +2394,8 @@
     }
 
     var body = {
-      messages: history,
-      state: getVillageStateSnapshot(profile),
+      messages: saveMode ? saveMode.capHistory(history) : history,
+      state: stateSnapshot,
       npc: {
         id: profile.id,
         name: profile.name,
@@ -2357,7 +2410,7 @@
       }
     };
     if (loreResult && loreResult.payload && loreResult.payload.length) {
-      body.lore = loreResult.payload;
+      body.lore = saveMode ? saveMode.capLore(loreResult.payload) : loreResult.payload;
     }
     if (profile.id === DEFAULT_NPC_ID &&
       (ruwataMemory.summary || (ruwataMemory.facts && ruwataMemory.facts.length))) {
@@ -2365,8 +2418,10 @@
         summary: ruwataMemory.summary || "",
         facts: (ruwataMemory.facts || []).slice(0, 8)
       };
+      if (saveMode) body.memory = saveMode.capMemory(body.memory) || body.memory;
     }
 
+    var estimatedTokens = saveMode ? saveMode.estimateTokens(body) : 0;
     var controller = new AbortController();
     var timeoutId = window.setTimeout(function () { controller.abort(); }, 30000);
 
@@ -2396,6 +2451,10 @@
       var reply = data && typeof data.reply === "string" ? data.reply.trim() : "";
       if (!reply) {
         throw new Error("빈 응답을 받았습니다.");
+      }
+      if (saveMode) {
+        saveMode.recordUsage(estimatedTokens + saveMode.estimateTokens(reply));
+        if (cacheKey) saveMode.cacheSet(cacheKey, reply, stateSnapshot.day);
       }
       return reply;
     });
@@ -2474,6 +2533,8 @@
 
   function finishCooldown() {
     cooldownTimer = null;
+    isSending = false;
+    setSpeechBubble("...");
     setChatDisabled(false);
     chatForm.querySelector("button").textContent = "전송";
     chatInput.focus();
@@ -2483,8 +2544,8 @@
     if (cooldownTimer !== null) return;
     isSending = false;
     setSpeechBubble("...");
-    setChatDisabled(false);
-    chatInput.focus();
+    // L0: 응답 직후짜리 연속 전송을 막아 토큰 낭비를 줄인다.
+    setCooldown(saveMode ? saveMode.cooldownMs() / 1000 : 1);
   }
 
   function addErrorMessage(text) {

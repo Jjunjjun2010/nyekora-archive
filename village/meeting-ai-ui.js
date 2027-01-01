@@ -116,6 +116,14 @@
       throw new Error("회의용 NPC 정보를 찾지 못했습니다. meeting-npcs.js 로드 여부를 확인해 주세요.");
     }
 
+    // P3-2 API 절약모드(L1/L2): 회의 의견 라운드를 줄여 AI 호출 수를 제한한다.
+    var saveMode = global.NyekoraSaveMode || null;
+    if (opts.maxNpcs != null) {
+      npcs = npcs.slice(0, Math.max(1, Number(opts.maxNpcs) || npcs.length));
+    } else if (saveMode && typeof saveMode.meetingNpcLimit === "function") {
+      npcs = npcs.slice(0, saveMode.meetingNpcLimit(npcs.length));
+    }
+
     var lore = Array.isArray(opts.lore) ? opts.lore.slice(0, 20) : [];
     var searchResult = opts.searchResult || (lore.length ? "found" : "none");
     var onChange = typeof opts.onChange === "function" ? opts.onChange : null;

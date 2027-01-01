@@ -38,6 +38,27 @@
     return hasCloudConfig() && hasSupabaseLib();
   }
 
+  function saveMode() {
+    return global.NyekoraSaveMode || null;
+  }
+
+  // L0: 회의 요청의 프롬프트/참고자료 길이를 상한으로 잘라 토큰을 절감한다.
+  function compactBody(body) {
+    var sm = saveMode();
+    if (!sm || !body || typeof body !== "object") return body || {};
+    var out = Object.assign({}, body);
+    if (typeof out.memo === "string" && out.memo.length > 1200) {
+      out.memo = out.memo.slice(0, 1200);
+    }
+    if (Array.isArray(out.lore) && out.lore.length > 6) {
+      out.lore = out.lore.slice(0, 6);
+    }
+    if (Array.isArray(out.previous) && out.previous.length > 2) {
+      out.previous = out.previous.slice(0, 2);
+    }
+    return out;
+  }
+
   function endpoint() {
     var c = cfg();
     if (!c.url) return "";
@@ -96,7 +117,7 @@
         "Authorization": "Bearer " + session.access_token,
         "apikey": cfg().anonKey
       },
-      body: JSON.stringify(body || {})
+      body: JSON.stringify(compactBody(body))
     };
 
     if (typeof global.AbortController === "function") {
@@ -150,6 +171,11 @@
 
     if (!data || data.ok === false) {
       throw makeError("AI 응답이 올바르지 않습니다.", "bad_response", response.status, "parse_error");
+    }
+
+    var sm = saveMode();
+    if (sm && typeof sm.recordUsage === "function") {
+      sm.recordUsage(sm.estimateTokens(fetchOptions.body) + sm.estimateTokens(data));
     }
 
     return data;

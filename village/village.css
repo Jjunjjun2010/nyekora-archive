@@ -840,6 +840,16 @@ html, body {
   outline-offset: 2px;
 }
 
+#save-mode-toggle[aria-pressed="true"] {
+  background: #6d5220;
+  border-color: #d7b264;
+  color: #fff3d1;
+}
+
+#save-mode-toggle[aria-pressed="true"]:hover {
+  background: #87662a;
+}
+
 /* 작은 화면에서는 시간 패널이 너무 크게 가리지 않도록 조정 */
 @media (max-width: 760px), (max-height: 620px) {
   #time-hud {
