@@ -9,11 +9,11 @@
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) {
-    module.exports = factory();
+    module.exports = factory(root);
   } else {
-    root.NyekoraVillageTimeSync = factory();
+    root.NyekoraVillageTimeSync = factory(root);
   }
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
   var TABLE = "nyekora_village_time";
