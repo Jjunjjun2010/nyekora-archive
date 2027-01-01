@@ -896,6 +896,7 @@
   var villageSeasonEl = document.getElementById("village-season");
   var villageWeatherEl = document.getElementById("village-weather");
   var villageTimeSyncEl = document.getElementById("village-time-sync");
+  var villageResourcesEl = document.getElementById("village-resources");
   var timeNextDayBtn = document.getElementById("time-next-day");
   var ruwataStatusEl = document.getElementById("ruwata-status");
   var npcStatusLabel = document.getElementById("npc-status-label");
@@ -914,14 +915,18 @@
   */
   var destinations = {};
 
+  var worldLoop = window.NyekoraVillageLoop || null;
+
   Object.keys(WORLD.places || {}).forEach(function (id) {
     var place = WORLD.places[id];
+    // P3-2 Tier 2: validate destination and apply entrance/bounds offset.
+    var resolved = worldLoop && typeof worldLoop.validateDestination === "function"
+      ? worldLoop.validateDestination(id, WORLD)
+      : null;
 
-    destinations[id] = {
-      x: place.x,
-      y: place.y,
-      label: place.label || ""
-    };
+    destinations[id] = resolved && resolved.ok
+      ? { x: resolved.x, y: resolved.y, label: resolved.label || place.label || "" }
+      : { x: place.x, y: place.y, label: place.label || "" };
   });
 
   /*
@@ -965,11 +970,6 @@
   var isTimePaused = !!timeState.paused;
   var timeInterval = null;
 
-  function saveTimeState() {
-    if (!timeSystem) return;
-    try { localStorage.setItem(TIME_STORAGE_KEY, timeSystem.serialize(timeState)); } catch (e) {}
-  }
-
   function computeGlobalTime() {
     if (timeState.paused) return;
     var tm = Math.floor((Date.now() - WORLD_EPOCH_MS) / REAL_MS_PER_GAME_MIN) + GAME_START_MIN + DEBUG_OFFSET_MIN;
@@ -992,76 +992,28 @@
     villageTimeSyncEl.title = "니에코라·RealTime 기반 결정론 세계시계 (창 간 자동 동기화)";
   }
 
-  function absoluteMinute(s) {
-    return (Math.max(0, Math.floor(Number(s.dayIndex) || 0)) * 1440) + (Math.max(0, Math.floor(Number(s.minuteOfDay) || 0)) % 1440);
+  // P3-2 Tier 1: resources are a pure function of world time (no persistence, no tokens).
+  var resourceCacheMinute = -1;
+  var currentResources = null;
+
+  function getWorldAbsoluteMinute() {
+    return (Math.max(0, Math.floor(Number(timeState.dayIndex) || 0)) * 1440) +
+           (Math.max(0, Math.floor(Number(timeState.minuteOfDay) || 0)) % 1440);
   }
 
-  // The seed row (day0 06:00 paused, no anchor) means "not initialized yet".
-  function isUninitializedRemote(resolved) {
-    var a = resolved && resolved.anchor;
-    return !!(a && a.paused && a.anchor_real_ms == null &&
-      a.day_index === 0 && a.minute_of_day === 360);
+  function getCurrentResources() {
+    var absMin = getWorldAbsoluteMinute();
+    if (resourceCacheMinute === absMin && currentResources) return currentResources;
+    resourceCacheMinute = absMin;
+    currentResources = worldLoop && typeof worldLoop.deriveResources === "function"
+      ? worldLoop.deriveResources(absMin, npcSchedules)
+      : (worldLoop ? worldLoop.INITIAL_STOCK : {});
+    return currentResources;
   }
 
-  // Remote anchor is authoritative. Exception: first migration from the untouched seed row,
-  // where a browser with more advanced local time seeds the global clock instead of resetting.
-  function applyRemoteTime(resolved) {
-    if (!resolved || !resolved.state) return false;
-    if (isUninitializedRemote(resolved) && absoluteMinute(timeState) > 360) {
-      if (timeSyncStatus === "supabase") persistTimeAnchor(!timeState.paused);
-      return false;
-    }
-    applyResolvedTimeState(resolved.state);
-    return true;
-  }
-
-  async function pullGlobalTime() {
-    if (!timeSync || typeof timeSync.pull !== "function") return false;
-    try {
-      var res = await timeSync.pull(timeSyncClient, timeSystem);
-      if (res && res.client) timeSyncClient = res.client;
-      if (res && res.source) timeSyncStatus = res.source;
-      var applied = applyRemoteTime(res && res.resolved);
-      updateTimeSyncHud();
-      return applied;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function persistTimeAnchor(running) {
-    // Always persist local snapshot first.
-    saveTimeState();
-    if (!timeSync || typeof timeSync.save !== "function") return Promise.resolve({ ok: false, source: "local" });
-    var isRunning = running != null ? !!running : !timeState.paused;
-    return timeSync.save(timeState, isRunning, timeSyncClient).then(function (res) {
-      if (res && res.client) timeSyncClient = res.client;
-      if (res && res.source) timeSyncStatus = res.source;
-      updateTimeSyncHud();
-      if (res && res.ok && timeChannel) {
-        try { timeChannel.postMessage({ type: "time-saved", t: Date.now() }); } catch (e) {}
-      }
-      return res;
-    }).catch(function () {
-      timeSyncStatus = "local";
-      updateTimeSyncHud();
-      return { ok: false, source: "local" };
-    });
-  }
-
-  function applyResolvedTimeState(nextState) {
-    if (!nextState) return;
-    timeState.dayIndex = Math.max(0, Math.floor(Number(nextState.dayIndex) || 0));
-    timeState.minuteOfDay = Math.max(0, Math.floor(Number(nextState.minuteOfDay) || 0)) % 1440;
-    timeState.paused = !!nextState.paused;
-    if (nextState.minutesPerTick != null) timeState.minutesPerTick = Math.max(1, Math.floor(Number(nextState.minutesPerTick) || 10));
-    if (nextState.tickMs != null) timeState.tickMs = Math.max(50, Math.floor(Number(nextState.tickMs) || 1000));
-    if (nextState.seasonLengthDays != null) timeState.seasonLengthDays = Math.max(1, Math.floor(Number(nextState.seasonLengthDays) || 30));
-    if (timeSystem && typeof timeSystem.recalc === "function") timeState = timeSystem.recalc(timeState);
-    syncLegacyTime();
-    if (timeToggle) timeToggle.textContent = timeState.paused ? "시간 재개" : "시간 일시정지";
-    updateTimeDisplay();
-    updateTimeSyncHud();
+  function updateResourcesHud() {
+    if (!villageResourcesEl || !worldLoop || typeof worldLoop.formatResources !== "function") return;
+    villageResourcesEl.textContent = worldLoop.formatResources(getCurrentResources());
   }
 
   /*
@@ -1399,6 +1351,7 @@
     } else {
       if (villageDayEl) villageDayEl.textContent = "Day " + ((timeState.dayIndex || 0) + 1);
     }
+    updateResourcesHud();
   }
 
   function pad2(number) {
@@ -1442,6 +1395,12 @@
 
       // 같은 일정이 계속 반복 적용되지 않도록 한다.
       if (lastAppliedScheduleIds[npcId] === schedule.id) {
+        return;
+      }
+
+      // P3-2 Tier 2: destinations missing from WORLD.places are skipped, not guessed.
+      if (!destinations[schedule.destination]) {
+        console.warn("[village-loop] unknown destination for " + npcId + ": " + schedule.destination);
         return;
       }
 
@@ -1527,11 +1486,6 @@
     startClock();
   }
 
-  // Persist pause state locally (optional, best-effort; no server anchor).
-  window.addEventListener("beforeunload", function () {
-    try { saveTimeState(); } catch (e) {}
-  });
-
   // keep new-day debug button behavior
   if (timeNextDayBtn) {
     timeNextDayBtn.addEventListener("click", function () {
@@ -1559,7 +1513,8 @@
         time: pad2(hours) + ":" + pad2(minutes),
         period: schedule ? schedule.period : "",
         status: ruwataState.status,
-        activity: schedule ? schedule.description : ""
+        activity: schedule ? schedule.description : "",
+        resources: getCurrentResources()
       };
     }
   };
@@ -1692,6 +1647,8 @@
     getTimeState: function () { return JSON.parse(JSON.stringify(timeState)); },
     getTimeLabel: function () { return timeSystem ? timeSystem.getLabel(timeState) : null; },
     getTimeSyncStatus: function () { return "unbiased-world"; },
+    getResources: function () { return JSON.parse(JSON.stringify(getCurrentResources())); },
+    getDestinations: function () { return JSON.parse(JSON.stringify(destinations)); },
     advanceDays: function (n) {
       DEBUG_OFFSET_MIN += Math.max(0, Math.floor(Number(n) || 1)) * 1440;
       try { localStorage.setItem("nyekora-village:debug-offset:min", String(DEBUG_OFFSET_MIN)); } catch (e) {}

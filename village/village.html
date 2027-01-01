@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>니에코라 마을</title>
-  <link rel="stylesheet" href="village.css?v=20270101c">
+  <link rel="stylesheet" href="village.css?v=20270102a">
   <link rel="stylesheet" href="meeting.css">
 </head>
 <body>
@@ -26,6 +26,12 @@
     <span id="village-season">1계절</span>
     <span id="village-weather">맑음</span>
     <span id="village-time-sync" class="time-sync" title="시간 동기화 상태">sync:…</span>
+  </div>
+
+  <!-- P3-2 Tier 1: deterministic village resources (system placeholders, not Canon) -->
+  <div class="time-row time-row-resources" aria-label="마을 자원">
+    <span class="time-label">마을 자원</span>
+    <span id="village-resources">🌾 곡식 0 · 🐟 물고기 0 · 🪵 목재 0 · 🪨 광석 0</span>
   </div>
 
   <div class="time-row">
@@ -282,9 +288,9 @@
   <script src="../vendor/supabase.js"></script>
   <script src="village-world.js"></script>
   <script src="rite-slice-core.js"></script>
-  <script src="time-system.js?v=20270101c"></script>
-  <script src="time-sync.js?v=20270101c"></script>
-  <script src="village.js?v=20270101c"></script
+  <script src="time-system.js?v=20270102a"></script>
+  <script src="world-loop.js?v=20270102a"></script>
+  <script src="village.js?v=20270102a"></script>
   <script src="rite-slice.js"></script>
   <script src="meeting-engine.js"></script>
   <script src="meeting-store.js"></script>
