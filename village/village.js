@@ -1023,6 +1023,10 @@
 
   function updateResourcesHud() {
     if (!villageResourcesEl || !worldLoop || typeof worldLoop.formatResources !== "function") return;
+    if (typeof updateEconomyHud === "function") {
+      updateEconomyHud();
+      return;
+    }
     villageResourcesEl.textContent = worldLoop.formatResources(getCurrentResources());
   }
 
@@ -2834,4 +2838,185 @@
       if (activeNpcId === DEFAULT_NPC_ID) renderConversation();
     }
   };
+
+  // === P3-3/P3-4/P3-5/P3-6: 경제(순수 모듈) + 사건/기록 + 플레이어 행동 + 리플레이 ===
+  // village-world.js / Canon / NPC 데이터는 건드리지 않는다.
+  var economy = window.NyekoraEconomy || null;
+  var economyHelpBtn = document.getElementById("economy-help-toggle");
+  var PLAYER_ACTIONS_KEY = "nyekora-village:player-actions:v1";
+  var ECONOMY_LOG_KEY = "nyekora-village:day-economy-log:v1";
+
+  function economyDayKey() {
+    var snap = window.ruwataVillageState && window.ruwataVillageState.getSnapshot
+      ? window.ruwataVillageState.getSnapshot()
+      : null;
+    return snap && snap.day != null ? String(snap.day) : "day-unknown";
+  }
+
+  function loadPlayerActions() {
+    try {
+      var raw = globalThis.localStorage && globalThis.localStorage.getItem(PLAYER_ACTIONS_KEY);
+      var data = raw ? JSON.parse(raw) : null;
+      if (!data || data.day !== economyDayKey() || !Array.isArray(data.actions)) {
+        return { day: economyDayKey(), actions: [] };
+      }
+      return data;
+    } catch (e) {
+      return { day: economyDayKey(), actions: [] };
+    }
+  }
+
+  function savePlayerActions(state) {
+    try {
+      if (globalThis.localStorage) {
+        globalThis.localStorage.setItem(PLAYER_ACTIONS_KEY, JSON.stringify(state));
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function currentAppetite() {
+    // 동적 캐릭터 속성: 기본 normal. (시간/세월/캐릭터 상태에 따라 확장 가능)
+    if (ruwataState && typeof ruwataState.appetite === "string") return ruwataState.appetite;
+    return "normal";
+  }
+
+  function getEconomyResult() {
+    var base = getCurrentResources();
+    var actions = loadPlayerActions().actions;
+    var snap = window.ruwataVillageState && window.ruwataVillageState.getSnapshot
+      ? window.ruwataVillageState.getSnapshot()
+      : { day: null, absoluteMinute: getWorldAbsoluteMinute() };
+    if (!economy || typeof economy.deriveEconomy !== "function") {
+      return {
+        minute: snap.absoluteMinute,
+        day: snap.day,
+        resources: base,
+        stockChange: 0,
+        dailyConsumption: 0,
+        dailySurplus: 0,
+        keywords: [],
+        appliedActions: []
+      };
+    }
+    return economy.deriveEconomy(base, {
+      population: (ruwataState && ruwataState.population) || 5,
+      appetite: currentAppetite(),
+      actions: actions,
+      day: snap.day,
+      minute: snap.absoluteMinute
+    });
+  }
+
+  function getEconomySnapshot() {
+    var result = getEconomyResult();
+    if (economy && typeof economy.snapshotForLog === "function") {
+      return economy.snapshotForLog(result);
+    }
+    return {
+      minute: result.minute,
+      stockChange: result.stockChange || 0,
+      dailyConsumption: result.dailyConsumption || 0,
+      dailySurplus: result.dailySurplus || 0,
+      grain: (result.resources && result.resources.grain) || 0,
+      fish: (result.resources && result.resources.fish) || 0,
+      wood: (result.resources && result.resources.wood) || 0,
+      ore: (result.resources && result.resources.ore) || 0,
+      appetite: result.appetite || "normal",
+      keywords: result.keywords || [],
+      appliedActions: result.appliedActions || []
+    };
+  }
+
+  function saveEconomySnapshotLog() {
+    var snap = getEconomySnapshot();
+    var existing = "";
+    try { existing = globalThis.localStorage && globalThis.localStorage.getItem(ECONOMY_LOG_KEY) || ""; } catch (e) { existing = ""; }
+    var logs = [];
+    try { logs = JSON.parse(existing); } catch (e) { logs = []; }
+    if (!Array.isArray(logs)) logs = [];
+    var last = logs.length ? logs[logs.length - 1] : null;
+    if (last && String(last.day) === String(snap.day) && Number(last.minute) === Number(snap.minute)) return snap;
+    logs.push(snap);
+    if (logs.length > 30) logs = logs.slice(logs.length - 30);
+    try {
+      if (globalThis.localStorage) globalThis.localStorage.setItem(ECONOMY_LOG_KEY, JSON.stringify(logs));
+    } catch (e) { /* ignore */ }
+    return snap;
+  }
+
+  function recordEconomyProposal() {
+    if (!economy || typeof economy.buildEconomyProposal !== "function") {
+      return "Proposal: 경제·자원 배분 제안\n데이터 없음";
+    }
+    var proposal = economy.buildEconomyProposal(getEconomyResult());
+    return proposal.text;
+  }
+
+  function updateEconomyHud() {
+    if (!villageResourcesEl) return;
+    var base = getCurrentResources();
+    var baseText = worldLoop && typeof worldLoop.formatResources === "function"
+      ? worldLoop.formatResources(base)
+      : "";
+    var snap = getEconomySnapshot();
+    var kw = snap.keywords && snap.keywords.length ? " · " + snap.keywords.join("·") : "";
+    var actionCount = (snap.appliedActions || []).length;
+    var actionText = actionCount ? " · 도움 " + actionCount + "회" : "";
+    villageResourcesEl.textContent = baseText + " | 소비 " + snap.dailyConsumption + " 잔여 " + snap.dailySurplus + kw + actionText;
+    villageResourcesEl.title = "P3-3/4/5: 생산=deriveResources, 소비/재고변화=deriveEconomy, 기록은 명시적 행동 시 저장";
+  }
+
+  function recordPlayerAction(type) {
+    var state = loadPlayerActions();
+    var snap = window.ruwataVillageState && window.ruwataVillageState.getSnapshot
+      ? window.ruwataVillageState.getSnapshot()
+      : { day: null, absoluteMinute: getWorldAbsoluteMinute() };
+    state.day = economyDayKey();
+    state.actions.push({ type: type, amount: 1, day: snap.day, minute: snap.absoluteMinute });
+    savePlayerActions(state);
+    saveEconomySnapshotLog(); // P3-4: 명시적 행동 시에만 저장(주기적 쓰기 없음)
+    updateEconomyHud();
+    return state;
+  }
+
+  if (economyHelpBtn) {
+    economyHelpBtn.addEventListener("click", function () {
+      // P3-5 최소 참여: 클릭 1회 = 마을 돕기 1회(명시적 행동)
+      recordPlayerAction("help_farm");
+      economyHelpBtn.textContent = "일 돕기 완료";
+      window.setTimeout(function () {
+        economyHelpBtn.textContent = "일 돕기";
+      }, 1200);
+    });
+  }
+
+  // P3-6 리플레이 확인(개발자 콘솔용, 자동 실행/타이머 없음)
+  function runEconomyReplayTests() {
+    if (!economy || typeof economy.runReplayCheck !== "function") return [];
+    var cases = [
+      { name: "풍년", input: { stock: { grain: 10, fish: 6, wood: 5, ore: 2 }, population: 5, appetite: "normal", actions: [] } },
+      { name: "보통", input: { stock: { grain: 4, fish: 2, wood: 4, ore: 1 }, population: 5, appetite: "normal", actions: [] } },
+      { name: "빈곤", input: { stock: { grain: 1, fish: 0, wood: 1, ore: 0 }, population: 5, appetite: "normal", actions: [] } },
+      { name: "플레이어도움", input: { stock: { grain: 4, fish: 2, wood: 4, ore: 1 }, population: 5, appetite: "normal", actions: [{ type: "help_farm", amount: 1 }] } }
+    ];
+    var results = economy.runReplayCheck(cases);
+    results.forEach(function (r) {
+      console.log("[P3-6 경제 리플레이] " + r.name + ": " + (r.pass ? "PASS" : "FAIL") +
+        " stockChange=" + r.stockChange + " surplus=" + r.dailySurplus + " consumption=" + r.dailyConsumption +
+        " keywords=" + (r.keywords || []).join(","));
+    });
+    return results;
+  }
+
+  window.NyekoraVillageEconomyState = {
+    getEconomyResult: getEconomyResult,
+    getEconomySnapshot: getEconomySnapshot,
+    saveEconomySnapshotLog: saveEconomySnapshotLog,
+    recordEconomyProposal: recordEconomyProposal,
+    recordPlayerAction: recordPlayerAction,
+    runEconomyReplayTests: runEconomyReplayTests
+  };
+
+  // 초기 HUD 1회 갱신(타이머 없음)
+  updateEconomyHud();
 })();
