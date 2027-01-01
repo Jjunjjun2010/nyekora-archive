@@ -953,6 +953,8 @@
   var timeSync = window.NyekoraVillageTimeSync || null;
   var timeSyncClient = null;
   var timeSyncStatus = "local"; // local | supabase | none
+  var timeChannel = null;
+  try { timeChannel = new BroadcastChannel("nyekora-village-time"); } catch (e) { timeChannel = null; }
   var timeState = timeSystem
     ? timeSystem.restore((function () { try { return localStorage.getItem(TIME_STORAGE_KEY); } catch (e) { return null; } })(), { minuteOfDay: 6 * 60, dayIndex: 0, paused: true, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30 })
     : { minuteOfDay: 6 * 60, dayIndex: 0, paused: true, minutesPerTick: 10, tickMs: 1000, seasonLengthDays: 30 };
@@ -987,6 +989,43 @@
     villageTimeSyncEl.title = "시간 동기화 상태: " + status;
   }
 
+  function absoluteMinute(s) {
+    return (Math.max(0, Math.floor(Number(s.dayIndex) || 0)) * 1440) + (Math.max(0, Math.floor(Number(s.minuteOfDay) || 0)) % 1440);
+  }
+
+  // The seed row (day0 06:00 paused, no anchor) means "not initialized yet".
+  function isUninitializedRemote(resolved) {
+    var a = resolved && resolved.anchor;
+    return !!(a && a.paused && a.anchor_real_ms == null &&
+      a.day_index === 0 && a.minute_of_day === 360);
+  }
+
+  // Remote anchor is authoritative. Exception: first migration from the untouched seed row,
+  // where a browser with more advanced local time seeds the global clock instead of resetting.
+  function applyRemoteTime(resolved) {
+    if (!resolved || !resolved.state) return false;
+    if (isUninitializedRemote(resolved) && absoluteMinute(timeState) > 360) {
+      if (timeSyncStatus === "supabase") persistTimeAnchor(!timeState.paused);
+      return false;
+    }
+    applyResolvedTimeState(resolved.state);
+    return true;
+  }
+
+  async function pullGlobalTime() {
+    if (!timeSync || typeof timeSync.pull !== "function") return false;
+    try {
+      var res = await timeSync.pull(timeSyncClient, timeSystem);
+      if (res && res.client) timeSyncClient = res.client;
+      if (res && res.source) timeSyncStatus = res.source;
+      var applied = applyRemoteTime(res && res.resolved);
+      updateTimeSyncHud();
+      return applied;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function persistTimeAnchor(running) {
     // Always persist local snapshot first.
     saveTimeState();
@@ -996,6 +1035,9 @@
       if (res && res.client) timeSyncClient = res.client;
       if (res && res.source) timeSyncStatus = res.source;
       updateTimeSyncHud();
+      if (res && res.ok && timeChannel) {
+        try { timeChannel.postMessage({ type: "time-saved", t: Date.now() }); } catch (e) {}
+      }
       return res;
     }).catch(function () {
       timeSyncStatus = "local";
@@ -1465,8 +1507,13 @@
     // Initialize label from restored state
     timeToggle.textContent = timeState.paused ? "시간 재개" : "시간 일시정지";
 
-    timeToggle.addEventListener("click", function () {
-      timeState.paused = !timeState.paused;
+    timeToggle.addEventListener("click", async function () {
+      var resuming = timeState.paused;
+      // On resume, adopt the latest global anchor first so all windows continue from the same time.
+      if (resuming && timeSync && typeof timeSync.pull === "function") {
+        await pullGlobalTime();
+      }
+      timeState.paused = !resuming;
       if (timeSystem) timeState = timeSystem.setPaused(timeState, timeState.paused);
       syncLegacyTime();
       saveTimeState();
@@ -1519,7 +1566,7 @@
         if (loaded && loaded.client) timeSyncClient = loaded.client;
         if (loaded && loaded.source) timeSyncStatus = loaded.source;
         if (loaded && loaded.resolved && loaded.resolved.state) {
-          applyResolvedTimeState(loaded.resolved.state);
+          applyRemoteTime(loaded.resolved);
           saveTimeState();
         }
       } catch (e) {
@@ -1540,8 +1587,21 @@
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden") {
       persistTimeAnchor(!timeState.paused);
+    } else {
+      // Re-sync when the tab becomes visible again (other window may have changed time).
+      pullGlobalTime();
     }
   });
+
+  // Same-browser tabs: instant notify. Cross-profile/incognito: Supabase poll below.
+  if (timeChannel) {
+    timeChannel.onmessage = function () { pullGlobalTime(); };
+  }
+
+  // Lightweight read-only poll (no writes, no server process). Keeps two open windows aligned.
+  var timeSyncPoll = window.setInterval(function () {
+    if (document.visibilityState !== "hidden") pullGlobalTime();
+  }, 15000);
 
   initVillageTime();
 

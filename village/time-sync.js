@@ -140,22 +140,26 @@
     }
   }
 
+  async function pull(client, timeSystem) {
+    if (!client) client = createClient();
+    if (!client) return { source: "none", row: null, resolved: null, client: null };
+    try {
+      var res = await client.from(TABLE).select("*").eq("id", ROW_ID).maybeSingle();
+      if (!res.error && res.data) {
+        var normalized = normalizeRow(res.data);
+        setLocalAnchor(normalized);
+        return { source: "supabase", row: normalized, resolved: resolveAnchor(normalized, nowMs(), timeSystem), client: client };
+      }
+    } catch (e) {
+      // fall through
+    }
+    return { source: "local", row: null, resolved: null, client: client };
+  }
+
   async function load(timeSystem) {
     var client = createClient();
-    // Try Supabase first
-    if (client) {
-      try {
-        var res = await client.from(TABLE).select("*").eq("id", ROW_ID).maybeSingle();
-        if (!res.error && res.data) {
-          var normalized = normalizeRow(res.data);
-          setLocalAnchor(normalized);
-          return { source: "supabase", row: normalized, resolved: resolveAnchor(normalized, nowMs(), timeSystem), client: client };
-        }
-        // If table missing / no row, fall through to local anchor
-      } catch (e) {
-        // fall through
-      }
-    }
+    var remote = await pull(client, timeSystem);
+    if (remote && remote.source === "supabase") return remote;
 
     // Fallback to local anchor
     var local = normalizeRow(getLocalAnchor());
@@ -192,6 +196,7 @@
     LS_KEY: LS_KEY,
     createClient: createClient,
     load: load,
+    pull: pull,
     save: save,
     makeAnchorFromState: makeAnchorFromState,
     resolveAnchor: resolveAnchor,
